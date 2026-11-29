@@ -12,6 +12,8 @@
  *  2. what is left goes into an **accumulator** and is spent as identical
  *     **fixed steps** of {@link FIXED_STEP_SECONDS}; the leftover (a fraction of
  *     a step, in [0, 1)) is carried to the next frame.
+ *  3. each plant/garden step is further split at {@link MAX_PLANT_STEP_DAYS},
+ *     including its soil, tissue and crystal, when the chosen speed requires it.
  *
  * So the plant after N seconds of play is a function of N and the speed, not of
  * how those seconds were cut into frames.
@@ -35,6 +37,8 @@ import type { WeatherState } from '../stores/simStore'
 export const MAX_FRAME_SECONDS = 0.1
 /** Real seconds per simulation step (at speed 1 = 1 simulated day per second ÷ 30). */
 export const FIXED_STEP_SECONDS = 1 / 30
+/** Maximum simulated days per plant, soil, tissue and crystal integration step. */
+export const MAX_PLANT_STEP_DAYS = 0.05
 
 /** Absorbs float error so 0.1 s ÷ (1/30 s) is exactly 3 steps, not 2.9999999999999996. */
 const STEP_EPSILON = 1e-9
@@ -88,6 +92,19 @@ export function advanceClock<T>(
   let s = state
   for (let i = 0; i < whole; i++) s = step(s, days)
   return { state: s, accumulator: remainder, steps: whole }
+}
+
+/** Subdivide a simulated interval without discarding its final fractional step. */
+export function stepInDays<T>(state: T, days: number, step: (state: T, days: number) => T): T {
+  if (!(days > 0) || !Number.isFinite(days)) return state
+  const nearest = Math.round(days / MAX_PLANT_STEP_DAYS)
+  const isExact = nearest > 0 && Math.abs(days - nearest * MAX_PLANT_STEP_DAYS) <= Number.EPSILON * Math.max(days, MAX_PLANT_STEP_DAYS)
+  const whole = isExact ? nearest : Math.floor(days / MAX_PLANT_STEP_DAYS)
+  let next = state
+  for (let i = 0; i < whole; i++) next = step(next, MAX_PLANT_STEP_DAYS)
+  const remainder = isExact ? 0 : days - whole * MAX_PLANT_STEP_DAYS
+  if (remainder > 0) next = step(next, remainder)
+  return next
 }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +171,7 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
 }
 
 /**
- * One integration step of `days` simulated days. Pure: the input is not mutated.
+ * Advance `days` simulated days in steps of at most 0.05 days. Pure: the input is not mutated.
  * (The steps it composes — physiology, soil, tissue, crystal — are pure too.)
  *
  * The growth law itself is `physiology.ts`; this only sequences it with the
@@ -166,6 +183,10 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
  * develops in lockstep with biomass and height. Nothing sets it from outside.
  */
 export function stepPlant(s: PlantSnapshot, days: number): PlantSnapshot {
+  return stepInDays(s, days, stepPlantOnce)
+}
+
+function stepPlantOnce(s: PlantSnapshot, days: number): PlantSnapshot {
   const { species, weather, waterStatus, gemstone, geology, soilProfile } = s
 
   const grown = stepPhysiology(s, weather, days)

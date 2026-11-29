@@ -12,7 +12,7 @@
  * shared, but uptake and moisture are local; selecting a plant only changes
  * which slice is shown. Lateral exchange between slots is not modelled.
  */
-import { stepPlant, type PlantSnapshot } from './clock'
+import { stepInDays, stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
 import { createPhysiology, followSoil, growthFactors, stepPhysiology, type PhysiologyState } from './physiology'
 import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
@@ -72,8 +72,17 @@ export function createPlot(focusSpecies: SpeciesId = BED_LAYOUT[0].species, soil
   return BED_LAYOUT.map((b, i) => plantIndividual(i, i === 0 ? focusSpecies : b.species, soilProfile))
 }
 
-/** One fixed step for a non-focus individual: kernel → soil → tissue, as `stepPlant` does for the focus. */
+/** Advance a non-focus individual with the same substeps as `stepPlant` for the focus. */
 export function stepIndividual(
+  ind: Individual,
+  weather: WeatherState,
+  soilProfile: SoilProfileId,
+  days: number,
+): Individual {
+  return stepInDays(ind, days, (state, stepDays) => stepIndividualOnce(state, weather, soilProfile, stepDays))
+}
+
+function stepIndividualOnce(
   ind: Individual,
   weather: WeatherState,
   soilProfile: SoilProfileId,

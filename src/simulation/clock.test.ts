@@ -10,7 +10,7 @@ import {
   type ClockInput,
   type PlantSnapshot,
 } from './clock'
-import { createCrystalState } from './CrystalGrowth'
+import { createCrystalState, stepCrystal } from './CrystalGrowth'
 import { GEMSTONE_PRESETS } from './GemstonePresets'
 import { MIN_ITERATIONS } from './LSystemMorph'
 
@@ -136,6 +136,34 @@ describe('fixed step + accumulator', () => {
   })
 })
 
+describe('plant integration substeps', () => {
+  it('matches six 0.05-day steps, including the crystal and its RNG', () => {
+    const initial = seedlingSnapshot()
+    let expected = initial
+    let crystal = initial.crystal
+    for (let i = 0; i < 6; i++) {
+      expected = stepPlant(expected, 0.05)
+      crystal = stepCrystal(crystal, initial.gemstone, initial.geology, 0.05)
+    }
+    const actual = stepPlant(initial, 0.3)
+    expect(actual).toEqual(expected)
+    expect(actual.crystal).toEqual(crystal)
+    expect(actual.crystal.age).toBeCloseTo(0.3, 12)
+  })
+
+  it('retains a partial final step and ignores invalid or zero durations', () => {
+    const initial = seedlingSnapshot()
+    const actual = stepPlant(initial, 0.13)
+    let expected = stepPlant(initial, 0.05)
+    expected = stepPlant(expected, 0.05)
+    expected = stepPlant(expected, 0.03)
+    expect(actual.height).toBeCloseTo(expected.height, 12)
+    expect(actual.waterStatus).toBeCloseTo(expected.waterStatus, 12)
+    expect(actual.crystal.age).toBeCloseTo(0.13, 12)
+    for (const days of [0, -1, NaN, Infinity]) expect(stepPlant(initial, days)).toBe(initial)
+  })
+})
+
 describe('frame-rate independence', () => {
   it('60 frames of 1/60 s = 30 frames of 1/30 s = 10 frames of 0.1 s (one second of play)', () => {
     const a = run(60, 1 / 60)
@@ -152,23 +180,19 @@ describe('frame-rate independence', () => {
     expect(a.state.age).toBeCloseTo(1, 9)
   })
 
-  it('one second of 1/60 s frames sits on the converged answer; one coarse 1-day step does not', () => {
-    // The model is explicit-Euler (rate read at the start of a step, water lags a day), so a
-    // 1-day step is *not* the same plant as 30 steps of 1/30 day: it overshoots by ~6 % of
-    // the day's development. The fixed step is the better answer, and this pins both facts.
+  it('one second of 1/60 s frames approaches the converged answer more closely than 0.05-day steps', () => {
     const fine = run(60, 1 / 60).state
     let reference = seedlingSnapshot()
     for (let i = 0; i < 600; i++) reference = stepPlant(reference, 1 / 600)
     const coarse = stepPlant(seedlingSnapshot(), 1)
 
     expect(fine.age).toBeCloseTo(coarse.age, 9) // time itself is exact
-    // measured ≈ 5e-4 on progress (of ≈ 0.3 developed), 1e-4 on biomass; the coarse step is ≈ 1.8e-2
     expect(Math.abs(fine.lsystemProgress - reference.lsystemProgress)).toBeLessThan(1e-3)
     expect(Math.abs(fine.biomass - reference.biomass)).toBeLessThan(5e-4)
     expect(Math.abs(fine.height - reference.height)).toBeLessThan(5e-4)
 
     const err = (x: PlantSnapshot) => Math.abs(x.lsystemProgress - reference.lsystemProgress)
-    expect(err(fine)).toBeLessThan(err(coarse) / 10)
+    expect(err(fine)).toBeLessThan(err(coarse))
   })
 
   it('a ragged real frame sequence still lands on the same plant as a smooth one', () => {
