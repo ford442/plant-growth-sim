@@ -30,6 +30,15 @@ A beautiful, educational, and scientifically grounded web app that lets you:
 3. **Tissue / Cellular** – a stem cross-section showing cambium, xylem/phloem and growth rings, with the cells dividing, enlarging and hardening (see [Cellular view](#cellular-view)); stomata still to come
 4. **Roots** – a soil slice under the plant: water, dissolved minerals, cement and nodules, with the root system drawing on it (see [Roots view](#roots-view)); root hairs still to come
 
+Macro draws a six-plant bed with bounded, instanced stem and leaf meshes. Click a
+plant or choose it in the **Bed** panel; Architecture, Cellular and Roots follow
+that individual's physiology, tissue and soil. Each plant has a stable seed and
+its own root-zone slice, stepped on the same clock under the same weather and
+soil profile. Root uptake can leave two plants with different water status;
+selection never changes which roots draw water. The slices do not exchange
+water laterally. Changing the soil profile rebuilds all slices; choosing a
+species replants only the selected slot, including its root zone.
+
 ### Plant Species (initial targets)
 | Species | Type | Growth model focus |
 |---------|------|--------------------|
