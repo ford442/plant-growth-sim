@@ -122,6 +122,31 @@ describe('the bed', () => {
     expect(new Set(next.plot.map((p) => p.soil.water)).size).toBe(next.plot.length)
   })
 
+  it('subdivides every plant and the crystal identically for large steps regardless of focus', () => {
+    const initial = sim() as unknown as GardenSnapshot
+    let expected = initial
+    for (let i = 0; i < 6; i++) expected = stepGarden(expected, 0.05)
+    const actual = stepGarden(initial, 0.3)
+    expect(actual.plot).toEqual(expected.plot)
+    expect(actual.crystal).toEqual(expected.crystal)
+
+    sim().setFocus(initial.plot[1].id)
+    const other = stepGarden(sim() as unknown as GardenSnapshot, 0.3)
+    expect(other.plot).toEqual(actual.plot)
+    expect(other.crystal).toEqual(actual.crystal)
+  })
+
+  it('at maximum speed the store advances the bed and crystal by six substeps per frame', () => {
+    const initial = sim() as unknown as GardenSnapshot
+    let expected = initial
+    for (let i = 0; i < 6; i++) expected = stepGarden(expected, 0.05)
+    useTimeStore.getState().setSpeed(3)
+    sim().tick(0.1)
+    expect(sim().plot).toEqual(expected.plot)
+    expect(sim().crystal).toEqual(expected.crystal)
+    expect(sim().time).toBeCloseTo(0.3, 12)
+  })
+
   it('local drought slows water status, growth and ring advance in otherwise identical plants', () => {
     const initial = deepFreeze(sim() as unknown as GardenSnapshot)
     const dry = { ...initial.plot[0], soil: { ...initial.soil, water: initial.soil.water.map(() => 0.01) } }
