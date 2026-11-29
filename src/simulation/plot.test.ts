@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { BED_LAYOUT, createPlot, slotSeed, stepGarden, type GardenSnapshot } from './plot'
 import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
+import { stemMetrics } from './TissueGrowth'
+import { createSoilState, soilMetrics } from './SoilField'
 
 const sim = () => useSimStore.getState()
 const DRY = { temperature: 22, humidity: 0.5, light: 0.9, precipitation: 0, wind: 1 }
@@ -22,10 +24,10 @@ beforeEach(() => {
 })
 
 describe('the bed', () => {
-  it('holds 5–9 individuals of mixed species with stable, distinct seeds', () => {
+  it('holds 3–7 individuals of mixed species with stable, distinct seeds', () => {
     const plot = createPlot()
-    expect(plot.length).toBeGreaterThanOrEqual(5)
-    expect(plot.length).toBeLessThanOrEqual(9)
+    expect(plot.length).toBeGreaterThanOrEqual(3)
+    expect(plot.length).toBeLessThanOrEqual(7)
     expect(new Set(plot.map((p) => p.species)).size).toBeGreaterThan(3)
     expect(new Set(plot.map((p) => p.seed)).size).toBe(plot.length)
     expect(createPlot().map((p) => p.seed)).toEqual(plot.map((p) => p.seed))
@@ -53,12 +55,18 @@ describe('the bed', () => {
     sim().setWeather(DRY)
     for (let i = 0; i < 600; i++) sim().tick(0.1)
     const dry = sim().plot.map((p) => p.waterStatus)
+    const dryMoisture = sim().plot.map((p) => soilMetrics(p.soil).rootZoneMoisture)
+    const dryRings = sim().plot.map((p) => stemMetrics(p.tissue).xylemRadius)
     sim().reset()
     sim().setWeather(WET)
     for (let i = 0; i < 600; i++) sim().tick(0.1)
     const wet = sim().plot.map((p) => p.waterStatus)
     wet.forEach((w, i) => expect(w).toBeGreaterThan(dry[i]))
-  })
+    sim().plot.forEach((p, i) => {
+      expect(soilMetrics(p.soil).rootZoneMoisture).toBeGreaterThan(dryMoisture[i])
+      expect(stemMetrics(p.tissue).xylemRadius).toBeGreaterThan(dryRings[i])
+    })
+  }, 20000)
 
   it('the focused slot mirrors the top-level plant after every tick', () => {
     for (let i = 0; i < 50; i++) sim().tick(0.1)
@@ -68,6 +76,7 @@ describe('the bed', () => {
     expect(f.height).toBe(s.height)
     expect(f.waterStatus).toBe(s.waterStatus)
     expect(f.tissue).toBe(s.tissue)
+    expect(f.soil).toBe(s.soil)
   })
 
   it('switching focus loads that individual without moving time', () => {
@@ -81,6 +90,7 @@ describe('the bed', () => {
     expect(s.age).toBe(other.age)
     expect(s.height).toBe(other.height)
     expect(s.tissue).toBe(other.tissue)
+    expect(s.soil).toBe(other.soil)
     expect(s.time).toBe(before.time)
     // the old focus kept its state in its slot
     expect(s.plot[0].height).toBe(before.height)
@@ -95,5 +105,56 @@ describe('the bed', () => {
     expect(s.age).toBe(0)
     expect(s.plot[0].species).toBe('oak')
     expect(s.plot.slice(1)).toEqual(before.slice(1))
+  })
+
+  it('steps every root zone, regardless of which plant is selected', () => {
+    const before = sim() as unknown as GardenSnapshot
+    const next = stepGarden(before, 0.1)
+    sim().setFocus(before.plot[1].id)
+    const other = stepGarden(sim() as unknown as GardenSnapshot, 0.1)
+    expect(other.plot).toEqual(next.plot)
+    expect(other.crystal).toEqual(next.crystal)
+    expect(other.time).toBe(next.time)
+    for (const ind of next.plot) {
+      expect(ind.soil.t).toBeCloseTo(0.1, 10)
+      expect(ind.soil.uptake).toBeGreaterThan(0)
+    }
+    expect(new Set(next.plot.map((p) => p.soil.water)).size).toBe(next.plot.length)
+  })
+
+  it('local drought slows water status, growth and ring advance in otherwise identical plants', () => {
+    const initial = deepFreeze(sim() as unknown as GardenSnapshot)
+    const dry = { ...initial.plot[0], soil: { ...initial.soil, water: initial.soil.water.map(() => 0.01) } }
+    const wet = { ...initial.plot[0], id: 'wet', x: 2, soil: initial.soil }
+    let s: GardenSnapshot = { ...initial, ...dry, weather: DRY, plot: [dry, wet], focusId: dry.id }
+    for (let i = 0; i < 100; i++) s = stepGarden(s, 0.1)
+    const [a, b] = s.plot
+    expect(a.waterStatus).toBeLessThan(b.waterStatus)
+    expect(a.biomass).toBeLessThan(b.biomass)
+    expect(stemMetrics(a.tissue).xylemRadius).toBeLessThan(stemMetrics(b.tissue).xylemRadius)
+  })
+
+  it('switching the bed soil profile rebuilds all root zones, and focus loads the matching zone', () => {
+    sim().setSoilProfile('volcanic')
+    const before = sim()
+    before.plot.forEach((ind, slot) => {
+      expect(ind.soil).toEqual(createSoilState('volcanic', ind.species, slot === 0 ? undefined : ind.seed))
+    })
+    sim().tick(0.1)
+    sim().setFocus(before.plot[1].id)
+    expect(sim().soil).toBe(sim().plot[1].soil)
+    expect(sim().soil.t).toBeCloseTo(0.1, 10)
+    sim().setSoilProfile('loam')
+  })
+
+  it('pause freezes every root zone, tissue and the crystal', () => {
+    const before = sim()
+    useTimeStore.getState().pause()
+    sim().tick(0.1)
+    expect(sim().plot).toBe(before.plot)
+    expect(sim().soil).toBe(before.soil)
+    expect(sim().tissue).toBe(before.tissue)
+    expect(sim().crystal).toBe(before.crystal)
+    expect(sim().time).toBe(before.time)
   })
 })

@@ -141,6 +141,26 @@ describe('roots', () => {
 })
 
 describe('water', () => {
+  it('rain raises a surface cell while a dry spell lowers it', () => {
+    const s = deepFreeze(createSoilState('loam', 'sunflower'))
+    const plant: SoilPlant = { species: 'sunflower', biomass: 0.1, growth: 0, activity: 0 }
+    const wet = stepSoil(s, 'loam', RAIN, plant, 0.1)
+    const dry = stepSoil(s, 'loam', DRY, plant, 0.1)
+    const surface = cellIndex(0, 0)
+    expect(wet.water[surface]).toBeGreaterThan(s.water[surface])
+    expect(dry.water[surface]).toBeLessThan(s.water[surface])
+  })
+
+  it('root uptake dries the crown neighborhood, not the unrooted edge', () => {
+    const s = deepFreeze(createSoilState('loam', 'sunflower'))
+    const plant: SoilPlant = { species: 'sunflower', biomass: 0.5, growth: 0, activity: 0 }
+    const rooted = stepSoil(s, 'loam', DRY, plant, 0.1)
+    const unrooted = stepSoil({ ...s, roots: s.roots.map(() => 0) }, 'loam', DRY, plant, 0.1)
+    const crown = cellIndex(SOIL_COLS / 2, 0)
+    expect(rooted.water[crown]).toBeLessThan(unrooted.water[crown])
+    expect(rooted.water[cellIndex(0, 0)]).toBe(unrooted.water[cellIndex(0, 0)])
+  })
+
   it('meets the full demand in wet soil (rain reaches the plant through the soil)', () => {
     const { soil, minWater } = run('loam', 10, () => RAIN)
     expect(soil.supply).toBe(1)

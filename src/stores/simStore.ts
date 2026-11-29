@@ -69,10 +69,10 @@ export interface SimState {
   // stem tissue (cambium / xylem / phloem cell files; the cellular view derives its geometry from this)
   tissue: TissueState
 
-  // soil slice under the plant: water, dissolved minerals, cement, nodules, roots
+  // focused plant's soil slice: water, dissolved minerals, cement, nodules, roots
   // (SoilField.ts). Rain reaches the plant only through it.
   soilProfile: SoilProfileId
-  /** Switch soil parent material: rebuilds the soil field (the plant keeps growing). */
+  /** Switch soil parent material: rebuilds every root zone (the plants keep growing). */
   setSoilProfile: (p: SoilProfileId) => void
   soil: SoilState
 
@@ -144,7 +144,7 @@ export const useSimStore = create<SimState>((set, get) => ({
   replantFocus: (species) => {
     const s = get()
     const slot = s.plot.findIndex((p) => p.id === s.focusId)
-    const fresh = plantIndividual(slot, species)
+    const fresh = plantIndividual(slot, species, s.soilProfile)
     set({ plot: s.plot.map((p, i) => (i === slot ? fresh : p)), ...focusFields(fresh) })
   },
 
@@ -165,9 +165,9 @@ export const useSimStore = create<SimState>((set, get) => ({
   reset: () => {
     useTimeStore.getState().play()
     const { species, soilProfile } = get()
-    const plot = createPlot(species)
+    const plot = createPlot(species, soilProfile)
     // slot 0 is the focus after a reset; its tissue seed matches createSeedling's default
-    set({ ...createSeedling(species, soilProfile), plot, focusId: plot[0].id, tissue: plot[0].tissue, clockAccumulator: 0 })
+    set({ ...createSeedling(species, soilProfile), plot, focusId: plot[0].id, tissue: plot[0].tissue, soil: plot[0].soil, clockAccumulator: 0 })
   },
 
   weather: defaultWeather,
@@ -187,8 +187,14 @@ export const useSimStore = create<SimState>((set, get) => ({
   tissue: seedling.tissue,
 
   soilProfile: defaultSoil,
-  setSoilProfile: (soilProfile) => set((s) => ({ soilProfile, soil: createSoilState(soilProfile, s.species) })),
-  soil: seedling.soil,
+  setSoilProfile: (soilProfile) => set((s) => {
+    const plot = syncFocus(s.plot, s.focusId, s).map((ind, slot) => ({
+      ...ind,
+      soil: createSoilState(soilProfile, ind.species, slot === 0 ? undefined : ind.seed),
+    }))
+    return { soilProfile, plot, soil: plot.find((ind) => ind.id === s.focusId)!.soil }
+  }),
+  soil: plot0[0].soil,
 
   gemstone: defaultGemstone,
   setGemstone: (gemstone) => {

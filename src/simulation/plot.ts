@@ -8,14 +8,14 @@
  * are stepped here with the same kernel (`stepPhysiology` → `followSoil`) and
  * their own stem tissue, once per individual per fixed step.
  *
- * The soil slice is shared by the bed (v0): every plant's water follows the same
- * `soil.supply`, so rain or drought reaches every individual through the kernel.
- * Per-plant root zones are #10's.
+ * Each slot owns a soil slice under its crown. Weather and the soil profile are
+ * shared, but uptake and moisture are local; selecting a plant only changes
+ * which slice is shown. Lateral exchange between slots is not modelled.
  */
 import { stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
-import { createPhysiology, followSoil, stepPhysiology, type PhysiologyState } from './physiology'
-import type { SoilState } from './SoilField'
+import { createPhysiology, followSoil, growthFactors, stepPhysiology, type PhysiologyState } from './physiology'
+import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
 import { createTissueState, stepTissue, type TissueState } from './TissueGrowth'
 import type { WeatherState } from '../stores/simStore'
@@ -33,6 +33,7 @@ export interface Individual extends PhysiologyState {
   yaw: number
   age: number // days since it was planted
   tissue: TissueState
+  soil: SoilState
 }
 
 /** Fixed bed layout: mixed species, stable positions. Slot 0 is the default focus. */
@@ -50,7 +51,7 @@ export function slotSeed(slot: number): number {
   return slot === 0 ? FIRST_SEED : (FIRST_SEED + Math.imul(slot, 0x9e3779b9)) >>> 0 || 1
 }
 
-export function plantIndividual(slot: number, species: SpeciesId): Individual {
+export function plantIndividual(slot: number, species: SpeciesId, soilProfile: SoilProfileId = 'loam'): Individual {
   const { x, z } = BED_LAYOUT[slot % BED_LAYOUT.length]
   const seed = slotSeed(slot)
   return {
@@ -62,27 +63,37 @@ export function plantIndividual(slot: number, species: SpeciesId): Individual {
     yaw: ((seed % 3600) / 3600) * Math.PI * 2,
     age: 0,
     tissue: createTissueState(species, seed),
+    soil: createSoilState(soilProfile, species, slot === 0 ? undefined : seed),
   }
 }
 
 /** A fresh bed; `focusSpecies` replaces slot 0's species (the species picker). */
-export function createPlot(focusSpecies: SpeciesId = BED_LAYOUT[0].species): Individual[] {
-  return BED_LAYOUT.map((b, i) => plantIndividual(i, i === 0 ? focusSpecies : b.species))
+export function createPlot(focusSpecies: SpeciesId = BED_LAYOUT[0].species, soilProfile: SoilProfileId = 'loam'): Individual[] {
+  return BED_LAYOUT.map((b, i) => plantIndividual(i, i === 0 ? focusSpecies : b.species, soilProfile))
 }
 
 /** One fixed step for a non-focus individual: kernel → soil → tissue, as `stepPlant` does for the focus. */
 export function stepIndividual(
   ind: Individual,
   weather: WeatherState,
-  soil: Pick<SoilState, 'supply' | 'nutrient'>,
+  soilProfile: SoilProfileId,
   days: number,
 ): Individual {
   const grown = stepPhysiology(ind, weather, days)
+  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus)
+  const soil = stepSoil(
+    ind.soil,
+    soilProfile,
+    weather,
+    { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus },
+    days,
+  )
   const plant = followSoil(grown, soil, days)
   return {
     ...ind,
     ...plant,
     age: ind.age + days,
+    soil,
     tissue: stepTissue(
       ind.tissue,
       ind.species,
@@ -95,7 +106,7 @@ export function stepIndividual(
 /** The fields an individual shares with the top-level (focused) plant. */
 export type FocusFields = Pick<
   PlantSnapshot,
-  'species' | 'age' | 'height' | 'biomass' | 'waterStatus' | 'nutrientStatus' | 'growthRate' | 'lsystemProgress' | 'lsystemIterations' | 'tissue'
+  'species' | 'age' | 'height' | 'biomass' | 'waterStatus' | 'nutrientStatus' | 'growthRate' | 'lsystemProgress' | 'lsystemIterations' | 'tissue' | 'soil'
 >
 
 export function focusFields(ind: Individual): FocusFields {
@@ -110,6 +121,7 @@ export function focusFields(ind: Individual): FocusFields {
     lsystemProgress: ind.lsystemProgress,
     lsystemIterations: stageOf(ind.lsystemProgress),
     tissue: ind.tissue,
+    soil: ind.soil,
   }
 }
 
@@ -129,6 +141,7 @@ export function syncFocus(plot: readonly Individual[], focusId: string, f: Focus
           growthRate: f.growthRate,
           lsystemProgress: f.lsystemProgress,
           tissue: f.tissue,
+          soil: f.soil,
         },
   )
 }
@@ -142,10 +155,11 @@ export interface GardenSnapshot extends PlantSnapshot {
 /**
  * One fixed step of the whole bed. The focus (with the soil, tissue and crystal)
  * goes through `stepPlant`; every other individual through {@link stepIndividual}
- * against the soil that step produced. Pure.
+ * against its own root zone. Selecting another plant does not change growth
+ * or water consumption anywhere in the bed. Pure.
  */
 export function stepGarden(s: GardenSnapshot, days: number): GardenSnapshot {
   const next = stepPlant(s, days)
-  const plot = s.plot.map((ind) => (ind.id === s.focusId ? ind : stepIndividual(ind, s.weather, next.soil, days)))
+  const plot = s.plot.map((ind) => (ind.id === s.focusId ? ind : stepIndividual(ind, s.weather, s.soilProfile, days)))
   return { ...next, plot: syncFocus(plot, s.focusId, next), focusId: s.focusId }
 }
