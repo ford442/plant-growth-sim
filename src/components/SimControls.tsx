@@ -14,6 +14,7 @@ import { ACTION_SECONDS_PER_SECOND, LESION_HOURS_PER_SECOND, REFERENCE_SPEED } f
 
 export function SimControls() {
   const isPlaying = useTimeStore((s) => s.isPlaying)
+  const contextLost = useTimeStore((s) => s.contextLost)
   const play = useTimeStore((s) => s.play)
   const pause = useTimeStore((s) => s.pause)
   const reset = useSimStore((s) => s.reset)
@@ -57,7 +58,7 @@ export function SimControls() {
       <h3>Simulation</h3>
 
       <div className="btn-row">
-        <button className="btn primary" onClick={isPlaying ? pause : play}>
+        <button className="btn primary" onClick={isPlaying ? pause : play} disabled={contextLost}>
           {isPlaying ? '⏸ Pause' : '▶ Play'}
         </button>
         <button

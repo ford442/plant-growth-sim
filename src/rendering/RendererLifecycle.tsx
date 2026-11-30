@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useThree } from '@react-three/fiber'
-import { attachGpuLossHandlers, type GpuLossKind } from './gpuLossRecovery'
+import { type GpuLossKind } from './gpuLossRecovery'
+import { attachSimulationRecovery } from './simulationRecovery'
 import { describeRenderer, type ActiveRenderer } from './createRenderer'
 
 interface Props {
@@ -30,7 +31,7 @@ export function RendererLifecycle({ onDeviceLost, onActive }: Props) {
   }, [gl, onActive])
 
   useEffect(() => {
-    const detach = attachGpuLossHandlers(gl, {
+    const detach = attachSimulationRecovery(gl, {
       onLost: (kind, detail) => console.warn(`[Renderer] GPU ${kind}`, detail ?? ''),
       onRestored: (kind) => {
         // WebGL restores in place; a lost WebGPU device needs a fresh Canvas

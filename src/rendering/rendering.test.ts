@@ -59,6 +59,8 @@ describe('context flags', () => {
     expect(CONTEXT_FLAGS).toEqual({
       antialias: true,
       alpha: false,
+      powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: false,
       depth: true,
       stencil: false,
       logarithmicDepthBuffer: true,

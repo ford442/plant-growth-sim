@@ -5,7 +5,7 @@ import { PlantViewer } from './components/PlantViewer'
 import { BedPanel } from './components/BedPanel'
 import { SoilPanel } from './components/SoilPanel'
 import type { SoilOverlay } from './components/soil/palette'
-import { CrystalViewer, GemLightformers, GEM_VIEW_TARGET, type GemViewOptions, type GemViewScale } from './components/CrystalViewer'
+import { CrystalViewer, GemLightformers, type GemViewOptions, type GemViewScale } from './components/CrystalViewer'
 import { WeatherPanel } from './components/WeatherPanel'
 import { GeologyPanel } from './components/GeologyPanel'
 import { TissueHud, TissuePanel } from './components/TissuePanel'
@@ -59,7 +59,7 @@ import {
 import { GEMSTONE_PRESETS } from './simulation/GemstonePresets'
 import { SOIL_PROFILES } from './simulation/SoilField'
 import { COMPARTMENT_LABEL } from './simulation/parasite/stages'
-import { SCALE_CAMERA, type ViewScale } from './simulation/scales'
+import { GEM_SCALE_CAMERA, SCALE_CAMERA, type ViewScale } from './simulation/scales'
 import './App.css'
 
 
@@ -146,7 +146,8 @@ function App() {
             // the `gl` factory only runs when the Canvas is created, so a backend change remounts it
             key={`${canvasKey}:${backend}`}
             camera={{ position: [0, 4, 8], fov: 45 }}
-            dpr={[1, 2]}
+            // MSAA plus a 2x framebuffer is costly for dense plant geometry.
+            dpr={[1, 1.5]}
             gl={rendererFactory({ backend, capability })}
             // creates the shadow map; only lights that set `castShadow` use it (plant mode's key light).
             // 'percentage' = PCFShadowMap: R3F's bare `shadows` asks for PCFSoft, removed in three r186
@@ -168,7 +169,7 @@ function App() {
                   intensity={1.2}
                   // plant mode only: the plant casts onto the ground disk. Gem has no ground to
                   // shadow and its meshes were never set up for it; parasite lights live elsewhere
-                  castShadow={!isGem}
+                  castShadow={!isGem && (scale === 'architecture' || scale === 'macro')}
                   shadow-mapSize={KEY_LIGHT_SHADOW.mapSize}
                   shadow-camera-left={-KEY_LIGHT_SHADOW.extent}
                   shadow-camera-right={KEY_LIGHT_SHADOW.extent}
@@ -200,11 +201,11 @@ function App() {
                 isParasite
                   ? PARASITE_VIEW_TARGET[parasiteScale]
                   : isGem
-                    ? GEM_VIEW_TARGET[gemScale]
+                    ? GEM_SCALE_CAMERA[gemScale].target
                     : SCALE_CAMERA[scale].target
               }
-              minDistance={!isParasite && !isGem ? SCALE_CAMERA[scale].minDistance : 1.5}
-              maxDistance={isParasite ? 45 : isGem ? 30 : SCALE_CAMERA[scale].maxDistance}
+              minDistance={isParasite ? 1.5 : isGem ? GEM_SCALE_CAMERA[gemScale].minDistance : SCALE_CAMERA[scale].minDistance}
+              maxDistance={isParasite ? 45 : isGem ? GEM_SCALE_CAMERA[gemScale].maxDistance : SCALE_CAMERA[scale].maxDistance}
               maxPolarAngle={isParasite ? Math.PI : Math.PI * 0.85}
               enableDamping
               dampingFactor={0.08}

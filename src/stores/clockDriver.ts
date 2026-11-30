@@ -66,6 +66,11 @@ function frame(nowMs: number): void {
 /** Number of components currently holding the clock (for tests / diagnostics). */
 export const clockUsers = (): number => users
 
+/** Drop elapsed wall time across a renderer context loss or restoration. */
+export function resetClockBaseline(): void {
+  lastMs = null
+}
+
 /**
  * Start (or join) the shared clock. Returns a function that releases it; the
  * loop stops when the last holder lets go.
