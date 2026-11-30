@@ -3,7 +3,11 @@ import { useTimeStore } from '../stores/timeStore'
 import { attachGpuLossHandlers, type GpuLossCallbacks } from './gpuLossRecovery'
 
 /** Suspend the shared clock for an in-place WebGL context restoration. */
-export function attachSimulationRecovery(renderer: unknown, callbacks: GpuLossCallbacks): () => void {
+export function attachSimulationRecovery(
+  renderer: unknown,
+  callbacks: GpuLossCallbacks,
+  restoreOnDetach = true,
+): () => void {
   let contextLost = false
   const restore = () => {
     if (!contextLost) return
@@ -27,6 +31,13 @@ export function attachSimulationRecovery(renderer: unknown, callbacks: GpuLossCa
   })
   return () => {
     detach()
-    restore()
+    if (restoreOnDetach) restore()
   }
+}
+
+/** A node renderer on WebGL2 needs a new canvas after context loss. */
+export function resumeAfterCanvasReplacement(): void {
+  if (!useTimeStore.getState().contextLost) return
+  resetClockBaseline()
+  useTimeStore.getState().restoreContext()
 }

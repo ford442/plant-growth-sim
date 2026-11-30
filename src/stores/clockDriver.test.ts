@@ -4,7 +4,7 @@ import { useModeStore } from './modeStore'
 import { useSimStore } from './simStore'
 import { useTimeStore } from './timeStore'
 import { MAX_FRAME_SECONDS } from '../simulation/clock'
-import { attachSimulationRecovery } from '../rendering/simulationRecovery'
+import { attachSimulationRecovery, resumeAfterCanvasReplacement } from '../rendering/simulationRecovery'
 
 /** A hand-cranked requestAnimationFrame: nothing runs until the test says so. */
 function fakeEnv() {
@@ -170,6 +170,32 @@ describe('time controls stay on the stores', () => {
       detach()
       expect(useTimeStore.getState().contextLost).toBe(false)
       expect(useTimeStore.getState().isPlaying).toBe(true)
+    })
+
+    it('keeps the clock paused until a lost node-renderer canvas is replaced', () => {
+      const f = fakeEnv()
+      const stop = startSimClock(f.env)
+      const canvas = new EventTarget()
+      const detach = attachSimulationRecovery(
+        { domElement: canvas },
+        { onLost: () => {}, onRestored: () => {} },
+        false,
+      )
+      f.flush(0)
+      f.flush(100)
+      const age = sim().age
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      detach()
+      f.flush(5_000)
+      expect(useTimeStore.getState().isPlaying).toBe(false)
+      expect(sim().age).toBe(age)
+      resumeAfterCanvasReplacement()
+      f.flush(10_000)
+      expect(useTimeStore.getState().isPlaying).toBe(true)
+      expect(sim().age).toBe(age)
+      f.flush(10_100)
+      expect(sim().age).toBeGreaterThan(age)
+      stop()
     })
   })
 
