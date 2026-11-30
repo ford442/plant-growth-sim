@@ -116,7 +116,7 @@ npm run dev       # Vite dev server
 npm run build     # tsc -b && vite build
 npm run preview
 ```
-`npm run lint` (`eslint .`) currently has no `eslint.config.js`, so it will fail until one is added.
+`npm run lint` checks source and toolchain configs with ESLint's flat config. `npm run build` typechecks both TypeScript projects (including Vite and ESLint configs) before bundling.
 
 Tests (pure simulation only, no DOM):
 ```bash

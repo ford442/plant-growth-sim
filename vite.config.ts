@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
+// Use relative imports: keep TypeScript paths and Vite aliases unset together.
 export default defineConfig({
   plugins: [react()],
   base: './', // good for GitHub Pages
@@ -10,6 +11,6 @@ export default defineConfig({
     open: true,
   },
   build: {
-    target: 'esnext',
+    target: 'esnext', // Intentional bundle target, independent of TypeScript's ES2022 target.
   },
 })
