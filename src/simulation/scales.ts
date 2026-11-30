@@ -6,6 +6,7 @@
  * macro bed's far plane can share it without z-fighting.
  */
 export type ViewScale = 'macro' | 'architecture' | 'cellular' | 'roots'
+export type GemViewScale = 'formation' | 'crystal' | 'lattice'
 
 export interface ScaleCamera {
   position: [number, number, number]
@@ -26,4 +27,10 @@ export const SCALE_CAMERA: Record<ViewScale, ScaleCamera> = {
   cellular: { position: [0, 0, 6], target: [0, 0, 0], fov: 35, near: 0.001, far: 100, minDistance: 0.05, maxDistance: 20 },
   // the root volume, face-on to the soil slice
   roots: { position: [0.6, 0.4, 7.2], target: [0, -0.7, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
+}
+
+export const GEM_SCALE_CAMERA: Record<GemViewScale, ScaleCamera> = {
+  formation: { position: [0, 4, 8], target: [0, 0.6, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
+  crystal: { position: [0, 3, 8], target: [0, 1.2, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
+  lattice: { position: [0, 3, 8], target: [0, -0.2, 0], fov: 45, near: 0.001, far: 100, minDistance: 0.1, maxDistance: 30 },
 }

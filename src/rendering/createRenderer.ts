@@ -38,15 +38,16 @@ export interface RendererOptions {
 /**
  * Every flag the app relies on when the GL context is created. They cannot be
  * changed afterwards (a canvas keeps the attributes of its first context), so
- * this is the one place to read them. `powerPreference` and
- * `failIfMajorPerformanceCaveat` come from the capability probe instead
- * (`probeGraphicsCapability.ts`: `high-performance` on a capable GPU).
+ * this is the one place to read them. The probe uses its own stricter and
+ * relaxed envelopes to identify degraded devices.
  */
 export const CONTEXT_FLAGS = {
   /** MSAA on the default framebuffer: branches and leaf edges alias badly without it. */
   antialias: true,
   /** Opaque canvas. Each mode paints its own `<color attach="background">`, and no mode composites over the page. */
   alpha: false,
+  powerPreference: 'high-performance',
+  failIfMajorPerformanceCaveat: false,
   /** Depth buffer on: every scene needs it. */
   depth: true,
   /** Off until something needs a stencil (e.g. a clip plane or section cap); saves memory and a clear. */
@@ -108,7 +109,7 @@ export function configureOutput(renderer: unknown): void {
 
 /** Returns an R3F-compatible `gl` prop: `gl={rendererFactory(opts)}`. */
 export function rendererFactory({ backend, capability }: RendererOptions): GLProps {
-  const { antialias, powerPreference, failIfMajorPerformanceCaveat } = capability.envelope
+  const { antialias, powerPreference } = capability.envelope
 
   return async (props: { canvas: unknown }): Promise<THREE.WebGLRenderer> => {
     const canvas = props.canvas as HTMLCanvasElement
@@ -142,8 +143,6 @@ export function rendererFactory({ backend, capability }: RendererOptions): GLPro
       canvas,
       // plant/gem always asked for MSAA; keep that regardless of probe tier
       ...CONTEXT_FLAGS,
-      powerPreference,
-      failIfMajorPerformanceCaveat,
     })
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { Html, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { useSimStore } from '../stores/simStore'
@@ -12,8 +12,9 @@ import { lerpColor } from '../simulation/color'
 import { HabitGeometry } from './gem/habitGeometry'
 import { useGemMaterial } from './gem/useGemMaterial'
 import { LatticeView } from './LatticeView'
+import { GEM_SCALE_CAMERA, type GemViewScale } from '../simulation/scales'
 
-export type GemViewScale = 'formation' | 'crystal' | 'lattice'
+export type { GemViewScale } from '../simulation/scales'
 
 export interface GemViewOptions {
   faceIndexing: boolean
@@ -456,12 +457,6 @@ function FaceLabel({
 // them a gradient sweep (and, in the crystal view, softboxes) to work with.
 // ---------------------------------------------------------------------------
 
-/** Orbit target per gem view (App passes it to OrbitControls). */
-export const GEM_VIEW_TARGET: Record<GemViewScale, [number, number, number]> = {
-  formation: [0, 0.6, 0],
-  crystal: [0, 1.2, 0],
-  lattice: [0, -0.2, 0],
-}
 const CRYSTAL_Y = 1.25
 
 function GradientDome() {
@@ -544,6 +539,15 @@ function Backlight({ color }: { color: string }) {
 export function CrystalViewer({ scale, options }: { scale: GemViewScale; options: GemViewOptions }) {
   const gemstone = useSimStore((s) => s.gemstone)
   const def = GEMSTONE_PRESETS[gemstone]
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  useEffect(() => {
+    const c = GEM_SCALE_CAMERA[scale]
+    camera.position.set(...c.position)
+    camera.fov = c.fov
+    camera.near = c.near
+    camera.far = c.far
+    camera.updateProjectionMatrix()
+  }, [camera, scale])
   return (
     <>
       <GradientDome />
