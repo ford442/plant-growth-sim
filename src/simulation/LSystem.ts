@@ -257,6 +257,8 @@ export interface TurtleState {
   u: [number, number, number]
   length: number
   thickness: number
+  /** Index of the segment the turtle stands at the end of (−1 before the first). Restored with the rest of the frame at `]`. */
+  seg: number
 }
 
 /** Rotate frame vectors `a` and `b` by `angle` in their shared plane: a' = a·cos + b·sin, b' = b·cos − a·sin. */
@@ -270,13 +272,25 @@ function turn(a: [number, number, number], b: [number, number, number], angle: n
   }
 }
 
+/**
+ * One drawn twig. Its **id is its index** in `Interpretation.segments`, which is the
+ * order the drawing symbols appear along the string, so `src` rises with it.
+ */
 export interface Segment {
   start: [number, number, number]
   end: [number, number, number]
   thickness: number
+  /** Bracket depth the segment was drawn at (0 = trunk). */
   generation: number
   /** Index of the drawing symbol (`F`/`G`) in the interpreted string that produced this segment. */
   src: number
+  /**
+   * Id of the segment this one grows from: the one the turtle stood at the end of
+   * when it was drawn (a branch opened by `[` hangs off the segment before the
+   * bracket), or −1 for the base. Always smaller than its own id, and this
+   * segment's `start` is exactly its parent's `end`.
+   */
+  parent: number
 }
 
 export interface Leaf {
@@ -299,9 +313,10 @@ export interface Interpretation {
 }
 
 /**
- * Deterministic stand-in for Math.random(): the same leaf ordinal always gets
- * the same size, so a generation interprets identically every time and two
- * generations can be morphed into each other.
+ * Deterministic stand-in for Math.random(): the same integer always hashes to
+ * the same number in [0, 1), so a generation interprets identically every time
+ * and two generations can be morphed into each other. Seeded callers go through
+ * {@link leafNoise}.
  */
 export function hash01(n: number): number {
   let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b)
@@ -311,7 +326,30 @@ export function hash01(n: number): number {
   return (h >>> 0) / 4294967296
 }
 
-export function interpretLSystem(str: string, def: LSystemDef): Interpretation {
+/**
+ * Seed of an interpretation nobody seeded (unit tests, tools): the leaf stream a
+ * plant had before it carried its own seed. A plant's real seed is its
+ * `Individual.seed` (`simulation/plot.ts`); views pass it down, never invent one.
+ */
+export const DEFAULT_PLANT_SEED = 0
+
+/**
+ * Uniform [0, 1) for leaf number `ordinal` of the plant grown from `seed`.
+ * Counter-based (a hash of the pair, not a stream that has to be replayed), so a
+ * leaf's size depends only on its seed and its place in the string: the same seed
+ * and iteration give the same leaves, in any order, on any device, and another
+ * seed gives another plant. Seed 0 is {@link DEFAULT_PLANT_SEED}, the plain `hash01(ordinal)` stream.
+ */
+export function leafNoise(seed: number, ordinal: number): number {
+  return hash01((Math.imul(seed, 0x9e3779b1) + ordinal) | 0)
+}
+
+/**
+ * Walk the turtle over `str`. Pure and deterministic: the geometry follows from
+ * the string and `def`, and the only chance in it, each leaf's size, is drawn from
+ * `seed` ({@link leafNoise}) — never from `Math.random`.
+ */
+export function interpretLSystem(str: string, def: LSystemDef, seed: number = DEFAULT_PLANT_SEED): Interpretation {
   const segments: Segment[] = []
   const leaves: Leaf[] = []
   const stack: TurtleState[] = []
@@ -326,6 +364,7 @@ export function interpretLSystem(str: string, def: LSystemDef): Interpretation {
     u: [0, 0, 1],
     length: def.length,
     thickness: def.thickness,
+    seg: -1,
   }
 
   const angleRad = (def.angle * Math.PI) / 180
@@ -357,7 +396,9 @@ export function interpretLSystem(str: string, def: LSystemDef): Interpretation {
           thickness: state.thickness,
           generation,
           src: i,
+          parent: state.seg,
         })
+        state.seg = segments.length - 1
 
         state.x = end[0]
         state.y = end[1]
@@ -402,7 +443,7 @@ export function interpretLSystem(str: string, def: LSystemDef): Interpretation {
           leaves.push({
             position: [state.x, state.y, state.z],
             direction: [dx, dy, dz],
-            size: (0.12 + hash01(leaves.length) * 0.08) * leaf.size,
+            size: (0.12 + leafNoise(seed, leaves.length) * 0.08) * leaf.size,
             src: i,
           })
           state = stack.pop()!
@@ -430,4 +471,53 @@ export function interpretLSystem(str: string, def: LSystemDef): Interpretation {
   }
 
   return { segments, leaves, charPos }
+}
+
+/**
+ * One plant, described once: the interpreted geometry plus what produced it. This
+ * is the stable description the mesh, the morph and the exporter read, so none of
+ * them re-derives (or re-rolls) anything.
+ *
+ * Segments are identified by index (`parent`, `generation` and `src` are on each),
+ * leaf sizes come from `seed`, and `iterationsApplied` says how far the rewrite
+ * actually went — the species' segment budget, not the sim's request, decides it.
+ */
+export interface Architecture extends Interpretation {
+  /** The plant seed the leaf sizes were drawn from. */
+  seed: number
+  /** Iteration the caller asked for, whole and clamped to `[0, ceiling]`. */
+  iterationsRequested: number
+  /** Iteration actually rewritten and drawn: never past {@link architectureCap}. */
+  iterationsApplied: number
+  /** Symbols in the rewritten string. */
+  symbols: number
+  /** The segment budget this plant was held to (`def.maxSegments`). */
+  segmentBudget: number
+  /** True when the budget held the plant below the requested iteration. */
+  simplified: boolean
+}
+
+/**
+ * Interpret `def` for `seed` at `requested` iterations (clamped to `ceiling`).
+ * The string is only rewritten as far as {@link architectureCap} allows — the
+ * counts are known without building it — so an over-budget plant never allocates
+ * the geometry it would then hide.
+ */
+export function buildArchitecture(
+  def: LSystemDef,
+  requested: number,
+  ceiling: number,
+  seed: number = DEFAULT_PLANT_SEED,
+): Architecture {
+  const stats = architectureStats(def, requested, ceiling)
+  const str = generateLSystem(def.axiom, def.rules, stats.iterations)
+  return {
+    ...interpretLSystem(str, def, seed),
+    seed,
+    iterationsRequested: Math.max(0, Math.min(ceiling, Math.floor(requested))),
+    iterationsApplied: stats.iterations,
+    symbols: str.length,
+    segmentBudget: def.maxSegments ?? DEFAULT_MAX_SEGMENTS,
+    simplified: stats.simplified,
+  }
 }

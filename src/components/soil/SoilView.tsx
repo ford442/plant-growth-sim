@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
+import { focusSeed } from '../../simulation/plot'
 import { useSimStore } from '../../stores/simStore'
 import {
   CELL_H,
@@ -151,8 +152,11 @@ function RootLines({ pose }: { pose: RootPose }) {
 /** The root system (drawn) and the water moving through it, on one shared pose. */
 function RootSystem({ flow }: { flow: boolean }) {
   const species = useSimStore((s) => s.species)
+  // the plant's own seed, so the roots are the same ones every render, reload and reset
+  // (not a function of the species name: two species could then draw the same roots)
+  const seed = useSimStore(focusSeed)
   const def = rootSystem(species)
-  const pose = useMemo(() => new RootPose(rootSkeleton(def, species.length), def), [def, species])
+  const pose = useMemo(() => new RootPose(rootSkeleton(def, seed), def), [def, seed])
   return (
     <>
       <RootLines pose={pose} />

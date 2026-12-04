@@ -8,6 +8,7 @@ import {
   type SoilState,
 } from '../../simulation/SoilField'
 import type { SpeciesId } from '../../stores/simStore'
+import { createPlot, slotSeed } from '../../simulation/plot'
 import { poseRoots, rootSkeleton } from './rootSkeleton'
 
 const SPECIES = Object.keys(SPECIES_ROOTS) as SpeciesId[]
@@ -48,6 +49,20 @@ describe('root skeleton', () => {
   it('is deterministic', () => {
     const def = rootSystem('oak')
     expect(rootSkeleton(def, 3)).toEqual(rootSkeleton(def, 3))
+  })
+
+  it('follows the plant seed: the same seed redraws the same roots, another seed another system', () => {
+    for (const id of SPECIES) {
+      const def = rootSystem(id)
+      const roots = createPlot().map((p) => JSON.stringify(rootSkeleton(def, p.seed)))
+      expect(roots, id).toEqual(createPlot().map((p) => JSON.stringify(rootSkeleton(def, p.seed))))
+      expect(new Set(roots).size, id).toBe(roots.length)
+      // every skeleton is still a tree rooted at the stem base
+      for (const seed of [slotSeed(0), slotSeed(5)]) {
+        const sk = rootSkeleton(def, seed)
+        expect(sk.every((s, i) => s.parent < i)).toBe(true)
+      }
+    }
   })
 })
 
