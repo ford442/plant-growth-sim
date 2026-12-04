@@ -6,12 +6,12 @@ import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
 import { morphFactor, stageOf } from '../../simulation/LSystemMorph'
 import type { Individual } from '../../simulation/plot'
 import { getMorphedPlant, type MorphedPlant } from './MorphedPlant'
+import { LEAF_PBR, STEM_PBR, WILT, plantColors } from './plantColors'
 
 /** Bed plants are drawn smaller than the single-plant view so the whole plot fits. */
 const BED_SCALE = 0.8
 const MIN_SCALE = 0.25
 const MAX_SCALE = 1.6
-const WILT = 0.35
 
 /** Display scale for an individual (the single-plant view uses `height / 1.8` too). */
 function bedScale(height: number): number {
@@ -41,10 +41,7 @@ interface BedPlantProps {
 
 /** Meshes only: no frame callback and no store subscription of its own. */
 function BedPlant({ ind, plant, focused, register }: BedPlantProps) {
-  const def = SPECIES_LSYSTEMS[ind.species]
-  const dry = ind.waterStatus < WILT
-  const stem = dry ? '#6b4a2a' : def.color
-  const leaf = dry ? '#8a7a3a' : (def.leafColor ?? '#3d8b3d')
+  const { stem, leaf } = plantColors(SPECIES_LSYSTEMS[ind.species], ind.waterStatus)
   const setFocus = useSimStore((s) => s.setFocus)
   return (
     <group position={[ind.x, 0, ind.z]}>
@@ -52,12 +49,12 @@ function BedPlant({ ind, plant, focused, register }: BedPlantProps) {
         <instancedMesh key={`b:${plant.key}`} args={[undefined, undefined, plant.segmentCount]} frustumCulled={false} castShadow>
           <primitive object={plant.branchMatrices} attach="instanceMatrix" />
           <primitive object={plant.branchGeometry} attach="geometry" />
-          <meshStandardMaterial color={stem} roughness={0.9} metalness={0} />
+          <meshStandardMaterial color={stem} {...STEM_PBR} />
         </instancedMesh>
         <instancedMesh key={`l:${plant.key}`} args={[undefined, undefined, plant.leafCount]} frustumCulled={false} castShadow>
           <primitive object={plant.leafMatrices} attach="instanceMatrix" />
           <primitive object={plant.leafGeometry} attach="geometry" />
-          <meshStandardMaterial color={leaf} side={THREE.DoubleSide} roughness={0.7} metalness={0.05} />
+          <meshStandardMaterial color={leaf} side={THREE.DoubleSide} {...LEAF_PBR} />
         </instancedMesh>
       </group>
       {/* click target (the instanced meshes' bounds move every frame, so they are not picked) */}

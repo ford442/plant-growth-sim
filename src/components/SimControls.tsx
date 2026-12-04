@@ -12,6 +12,9 @@ import { SPECIES_PHYSIOLOGY, growthFactors, type LimitingFactor } from '../simul
 import { specimenMetrics } from '../simulation/CrystalGrowth'
 import { ACTION_SECONDS_PER_SECOND, LESION_HOURS_PER_SECOND, REFERENCE_SPEED } from '../simulation/parasite/stages'
 
+/** What the GLB is, said next to the button: it is the focused plant's current pose, not the animated view. */
+const EXPORT_NOTE = "GLB: the focused plant's current pose. Static; wind sway is a viewer effect and is not in the file."
+
 export function SimControls() {
   const isPlaying = useTimeStore((s) => s.isPlaying)
   const contextLost = useTimeStore((s) => s.contextLost)
@@ -77,12 +80,13 @@ export function SimControls() {
             className="btn"
             onClick={exportGLB}
             disabled={exporting}
-            title="Download the current plant scene as a .glb (static snapshot, no animation)"
+            title={EXPORT_NOTE}
           >
             ⭳ Export GLB
           </button>
         )}
       </div>
+      {mode === 'plant' && <div className="muted small export-note">{EXPORT_NOTE}</div>}
       {exportError && <div className="stat-label">Export failed: {exportError}</div>}
 
       <div className="control">

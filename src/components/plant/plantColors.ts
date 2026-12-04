@@ -1,0 +1,39 @@
+import type { LSystemDef } from '../../simulation/LSystem'
+
+/**
+ * The colours a plant is drawn in on the classic (non-TSL) materials. One rule,
+ * shared by the single-plant view, the bed and the GLB export, so the file a user
+ * downloads is the colour they were looking at.
+ *
+ * Pure: it knows the species' colours and one number from the simulation.
+ */
+
+/** Below this `waterStatus` the plant is drawn wilted (dry stem, straw-coloured leaf). */
+export const WILT = 0.35
+
+/** PBR parameters of the standard branch / leaf materials (colour comes from {@link plantColors}). */
+export const STEM_PBR = { roughness: 0.9, metalness: 0 } as const
+export const LEAF_PBR = { roughness: 0.7, metalness: 0.05 } as const
+
+export const DRY_STEM = '#6b4a2a'
+export const DRY_LEAF = '#8a7a3a'
+/** Leaf colour for a species preset that does not set one. */
+export const DEFAULT_LEAF_COLOR = '#3d8b3d'
+
+export interface PlantColors {
+  stem: string
+  /** Leaf colour for the standard material: the species' own, or straw when wilting. */
+  leaf: string
+  /** The species' own leaf colour whatever the water status (the TSL leaf tints itself continuously, so it wants this). */
+  healthyLeaf: string
+}
+
+export function plantColors(def: Pick<LSystemDef, 'color' | 'leafColor'>, waterStatus: number): PlantColors {
+  const dry = waterStatus < WILT
+  const healthyLeaf = def.leafColor ?? DEFAULT_LEAF_COLOR
+  return {
+    stem: dry ? DRY_STEM : def.color,
+    leaf: dry ? DRY_LEAF : healthyLeaf,
+    healthyLeaf,
+  }
+}

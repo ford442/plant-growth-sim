@@ -490,6 +490,8 @@
 .panel h3 .muted { text-transform: none; letter-spacing: 0; }
 .mode-plant .muted { color: #5a7a5a; }
 .small { font-size: 0.66rem; line-height: 1.4; }
+/* one-line note under the Simulation buttons: pull it up into the button row's bottom margin */
+.export-note { margin: -0.35rem 0 0.85rem; }
 
 /* ------------------------------------------------------------------------ */
 /* Geology panel                                                            */

@@ -7,9 +7,10 @@ import { morphFactor } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
 import { SCALE_CAMERA, type ViewScale } from '../simulation/scales'
 import { BedView } from './plant/BedView'
-import { registerPlantRoot } from './plantExport'
 import { CellularView } from './CellularView'
 import { getMorphedPlant, type MorphedPlant } from './plant/MorphedPlant'
+import { heroScale } from './plant/heroScale'
+import { LEAF_PBR, STEM_PBR, plantColors } from './plant/plantColors'
 import { useLeafNodeMaterial } from './plant/useLeafNodeMaterial'
 import { SoilView } from './soil/SoilView'
 import type { SoilOverlay } from './soil/palette'
@@ -54,7 +55,7 @@ function Branches({ plant, color }: { plant: MorphedPlant; color: string }) {
       <primitive object={plant.branchMatrices} attach="instanceMatrix" />
       {/* shared between plants, so a primitive: R3F must not dispose it on unmount */}
       <primitive object={plant.branchGeometry} attach="geometry" />
-      <meshStandardMaterial color={color} roughness={0.9} metalness={0} />
+      <meshStandardMaterial color={color} {...STEM_PBR} />
     </instancedMesh>
   )
 }
@@ -82,12 +83,7 @@ function Leaves({ plant, color, nodeMaterial }: LeavesProps) {
         // owned (and disposed) by useLeafNodeMaterial, which outlives this re-keyed mesh
         <primitive object={nodeMaterial} attach="material" />
       ) : (
-        <meshStandardMaterial
-          color={color}
-          side={THREE.DoubleSide}
-          roughness={0.7}
-          metalness={0.05}
-        />
+        <meshStandardMaterial color={color} side={THREE.DoubleSide} {...LEAF_PBR} />
       )}
     </instancedMesh>
   )
@@ -132,12 +128,10 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   })
 
   // scale whole plant by current height for growth feel
-  const scale = Math.max(0.3, height / 1.8)
+  const scale = heroScale(height)
 
-  // slight color shift when water stressed
-  const healthyLeaf = def.leafColor ?? '#3d8b3d'
-  const stemColor = waterStatus < 0.35 ? '#6b4a2a' : def.color
-  const leafColor = waterStatus < 0.35 ? '#8a7a3a' : healthyLeaf
+  // slight color shift when water stressed (one rule, shared with the bed and the GLB export)
+  const { stem: stemColor, leaf: leafColor, healthyLeaf } = plantColors(def, waterStatus)
 
   // TSL leaf (WebGPURenderer only, see docs/design/webgpu-tsl.md). It does its own
   // water-stress tint continuously, so it takes the species colour, not `leafColor`.
@@ -170,9 +164,9 @@ function RootsView({ overlay, flow }: { overlay: SoilOverlay; flow: boolean }) {
 
 // The simulation tick lives in <SimClock /> (outside the Canvas, shared by every mode).
 export function PlantViewer({ scale, soilOverlay = 'moisture', soilFlow = true }: Props) {
-  // Root group is registered so the UI can export the on-screen scene as GLB.
+  // GLB export does not read this scene graph (see plantExport.ts): it rebuilds the focused plant from the sim.
   return (
-    <group ref={registerPlantRoot} name="plant-scene">
+    <group name="plant-scene">
       <PlantCameraRig scale={scale} />
       {scale === 'macro' && <BedView />}
       {scale === 'architecture' && <ArchitectureView />}
