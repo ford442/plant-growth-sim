@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useSimStore } from '../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../simulation/LSystem'
 import { morphFactor } from '../simulation/LSystemMorph'
+import { focusSeed } from '../simulation/plot'
 import { SCALE_CAMERA, type ViewScale } from '../simulation/scales'
 import { BedView } from './plant/BedView'
 import { registerPlantRoot } from './plantExport'
@@ -94,6 +95,8 @@ function Leaves({ plant, color, nodeMaterial }: LeavesProps) {
 
 function ArchitectureView({ ground = true }: { ground?: boolean }) {
   const species = useSimStore((s) => s.species)
+  // the focused individual's seed: the leaves drawn here are the ones the bed draws for it
+  const seed = useSimStore(focusSeed)
   // whole iteration only: React re-renders when the stage steps, not per tick
   const stage = useSimStore((s) => s.lsystemIterations)
   const height = useSimStore((s) => s.height)
@@ -105,10 +108,10 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   // iteration step and is shared by every plant on screen. Growth *between*
   // steps is a cheap re-pose of that geometry in useFrame below.
   const plant = useMemo(() => {
-    const p = getMorphedPlant(species, stage)
+    const p = getMorphedPlant(species, stage, seed)
     p.setMorph(morphFactor(useSimStore.getState().lsystemProgress, p.stage))
     return p
-  }, [species, stage])
+  }, [species, stage, seed])
 
   // gentle sway from wind
   const group = useRef<THREE.Group>(null)

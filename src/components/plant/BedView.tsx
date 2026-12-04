@@ -19,15 +19,16 @@ function bedScale(height: number): number {
 }
 
 /**
- * What React needs to re-render for: who is in the bed, their whole L-system stage
- * and whether they are wilting. A string, so the selector only fires when it changes
- * — growth between stages is a re-pose in the one useFrame below.
+ * What React needs to re-render for: who is in the bed (and which seed each grows
+ * from), their whole L-system stage and whether they are wilting. A string, so the
+ * selector only fires when it changes — growth between stages is a re-pose in the
+ * one useFrame below.
  */
 function bedKey(s: { plot: Individual[]; focusId: string }): string {
   return (
     s.focusId +
     '|' +
-    s.plot.map((p) => `${p.id}:${p.species}:${stageOf(p.lsystemProgress)}:${p.waterStatus < WILT ? 1 : 0}`).join('|')
+    s.plot.map((p) => `${p.id}:${p.species}:${p.seed}:${stageOf(p.lsystemProgress)}:${p.waterStatus < WILT ? 1 : 0}`).join('|')
   )
 }
 
@@ -94,7 +95,12 @@ export function BedView() {
   const entries = useMemo(() => {
     void key
     const { plot, focusId } = useSimStore.getState()
-    return plot.map((ind) => ({ ind, plant: getMorphedPlant(ind.species, stageOf(ind.lsystemProgress)), focused: ind.id === focusId }))
+    // one interpretation per individual (species + its own seed), shared with the focused plant's architecture view
+    return plot.map((ind) => ({
+      ind,
+      plant: getMorphedPlant(ind.species, stageOf(ind.lsystemProgress), ind.seed),
+      focused: ind.id === focusId,
+    }))
   }, [key])
 
   const register = useMemo(

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { BED_LAYOUT, createPlot, slotSeed, stepGarden, type GardenSnapshot } from './plot'
+import { BED_LAYOUT, createPlot, focusSeed, slotSeed, stepGarden, type GardenSnapshot } from './plot'
 import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { stemMetrics } from './TissueGrowth'
@@ -181,5 +181,32 @@ describe('the bed', () => {
     expect(sim().tissue).toBe(before.tissue)
     expect(sim().crystal).toBe(before.crystal)
     expect(sim().time).toBe(before.time)
+  })
+})
+
+describe('the focused plant carries its seed', () => {
+  it('is the seed of the slot in focus, and follows the focus', () => {
+    expect(focusSeed(sim())).toBe(slotSeed(0))
+    sim().setFocus('p3')
+    expect(focusSeed(sim())).toBe(slotSeed(3))
+    sim().setFocus('p0')
+    expect(focusSeed(sim())).toBe(slotSeed(0))
+  })
+
+  it('stays with its slot when the species is replanted, and comes back after a reset', () => {
+    sim().setFocus('p2')
+    sim().replantFocus('oak')
+    expect(sim().plot[2].species).toBe('oak')
+    expect(focusSeed(sim())).toBe(slotSeed(2)) // same slot, same seed: replanting does not reroll its leaves
+    sim().reset()
+    expect(sim().plot.map((p) => p.seed)).toEqual(BED_LAYOUT.map((_, i) => slotSeed(i)))
+    expect(focusSeed(sim())).toBe(slotSeed(0))
+  })
+
+  it('does not change while the bed grows', () => {
+    const before = sim().plot.map((p) => p.seed)
+    sim().setWeather(WET)
+    for (let i = 0; i < 100; i++) sim().tick(0.1)
+    expect(sim().plot.map((p) => p.seed)).toEqual(before)
   })
 })

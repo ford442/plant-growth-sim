@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { smoothstep } from '../../simulation/color'
+import { focusSeed } from '../../simulation/plot'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
 import type { RootPose } from './rootSkeleton'
@@ -62,7 +63,7 @@ export function WaterFlowLayer({ pose }: { pose: RootPose }) {
     }
 
     if (clock.current === 0) {
-      stemTop.current = stemTopOf(sim.species, sim.lsystemIterations, sim.height)
+      stemTop.current = stemTopOf(sim.species, sim.lsystemIterations, focusSeed(sim), sim.height)
       label.current?.position.set(0.12, stemTop.current * 0.75, 0)
     }
     flow.step(useTimeStore.getState().isPlaying ? dt : 0, posed, stemTop.current)

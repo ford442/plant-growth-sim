@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { SPECIES_LSYSTEMS, architectureCap, leafSpec, type LeafSpec } from '../../simulation/LSystem'
+import { BED_LAYOUT } from '../../simulation/plot'
 import type { SpeciesId } from '../../simulation/species'
 import {
   LEAF_STRIDE,
@@ -24,15 +25,18 @@ const T_EPSILON = 1e-4
  * instance of a shared cylinder (`branchGeometry`), a leaf one of the species'
  * shared blade (`leafGeometry`).
  *
- * It is shared by every plant on screen at the same stage (the macro view
- * draws three of the same species), so a frame costs one re-pose rather than
- * one per plant — `setMorph` is a no-op for a t it already holds. Because the
- * buffers always hold the current pose, GLB export (plantExport.ts) captures
- * the plant exactly as it appears on screen.
+ * It is shared by every view of the same plant (species + seed) at the same
+ * stage — the bed and the architecture view of the focused individual — so a
+ * frame costs one re-pose per plant rather than one per view, and the plant is
+ * interpreted once however many views draw it; `setMorph` is a no-op for a t it
+ * already holds. Because the buffers always hold the current pose, GLB export
+ * (plantExport.ts) captures the plant exactly as it appears on screen.
  */
 export class MorphedPlant {
   /** Whole iteration shown at t = 0 (t = 1 is the next one). */
   readonly stage: number
+  /** The plant seed its leaf sizes were drawn from. */
+  readonly seed: number
   readonly key: string
   readonly leafCount: number
   readonly segmentCount: number
@@ -49,8 +53,9 @@ export class MorphedPlant {
   private readonly leafPose: Float32Array
   private lastT = NaN
 
-  constructor(key: string, morph: LSystemMorph, leaf: LeafSpec) {
+  constructor(key: string, seed: number, morph: LSystemMorph, leaf: LeafSpec) {
     this.key = key
+    this.seed = seed
     this.morph = morph
     this.stage = morph.iterations
     this.leafCount = morph.leafCount
@@ -138,21 +143,31 @@ function getLeafGeometry(leaf: LeafSpec, rows: number): THREE.BufferGeometry {
 
 // --- shared cache -----------------------------------------------------------
 
-/** Current morph plus the one(s) just left behind; older ones are disposed. */
-const MAX_CACHED = 3
-const builders = new Map<string, MorphBuilder>()
+/**
+ * Every individual of the bed can be drawn at two stages at once (the one it is
+ * leaving and the one it just reached), and the focused plant's architecture view
+ * shares its bed entry. Holding fewer than that would rebuild plants that are
+ * still on screen every time the focus or a stage changes.
+ */
+const MAX_CACHED = BED_LAYOUT.length * 2
+const builders = new Map<string, MorphBuilder>() // insertion order = least → most recently used
 const plants = new Map<string, MorphedPlant>() // insertion order = least → most recently used
 
 /**
- * The morph for `species` starting at `stage`, built once and shared. The
- * strings, lineage and geometry are the expensive part and only happen when the
- * stage steps, never per frame.
+ * The morph for the plant `species` grown from `seed`, starting at `stage`, built
+ * once and shared. The seed is part of the identity: it decides each leaf's size,
+ * so two individuals of one species are two plants (each interpreted once, under
+ * the species' segment budget), and a plant that is redrawn — focus moves, the
+ * view changes, React re-renders — is the same plant. The strings, lineage and
+ * geometry are the expensive part and only happen when the stage steps, never per
+ * frame.
  */
-export function getMorphedPlant(species: SpeciesId, stage: number): MorphedPlant {
+export function getMorphedPlant(species: SpeciesId, stage: number, seed: number): MorphedPlant {
   const def = SPECIES_LSYSTEMS[species] ?? SPECIES_LSYSTEMS.sunflower
   // past the species' segment budget every stage draws the same capped plant: share one entry
   const n = Math.max(0, Math.min(architectureCap(def, MAX_ITERATIONS), Math.floor(stage)))
-  const key = `${species}:${n}`
+  const plantKey = `${species}:${seed}`
+  const key = `${plantKey}:${n}`
 
   const hit = plants.get(key)
   if (hit) {
@@ -161,12 +176,13 @@ export function getMorphedPlant(species: SpeciesId, stage: number): MorphedPlant
     return hit
   }
 
-  let builder = builders.get(species)
-  if (!builder) {
-    builder = createMorphBuilder(def)
-    builders.set(species, builder)
-  }
-  const plant = new MorphedPlant(key, builder.morph(n), leafSpec(def))
+  let builder = builders.get(plantKey)
+  if (builder) builders.delete(plantKey)
+  else builder = createMorphBuilder(def, seed)
+  builders.set(plantKey, builder)
+  while (builders.size > MAX_CACHED * 2) builders.delete(builders.keys().next().value as string)
+
+  const plant = new MorphedPlant(key, seed, builder.morph(n), leafSpec(def))
   plants.set(key, plant)
 
   while (plants.size > MAX_CACHED) {

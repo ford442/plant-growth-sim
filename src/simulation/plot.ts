@@ -51,6 +51,15 @@ export function slotSeed(slot: number): number {
   return slot === 0 ? FIRST_SEED : (FIRST_SEED + Math.imul(slot, 0x9e3779b9)) >>> 0 || 1
 }
 
+/**
+ * Seed of the focused individual — the one whose fields are the store's top level.
+ * The architecture and roots views draw from it, so they show the same plant the
+ * bed does. A selector: stable until the focus or a replant changes it.
+ */
+export function focusSeed(s: { plot: readonly Individual[]; focusId: string }): number {
+  return (s.plot.find((p) => p.id === s.focusId) ?? s.plot[0]).seed
+}
+
 export function plantIndividual(slot: number, species: SpeciesId, soilProfile: SoilProfileId = 'loam'): Individual {
   const { x, z } = BED_LAYOUT[slot % BED_LAYOUT.length]
   const seed = slotSeed(slot)

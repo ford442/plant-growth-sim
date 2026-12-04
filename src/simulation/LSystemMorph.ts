@@ -32,6 +32,7 @@
  * simulation itself never sees the interpolation factor.
  */
 import {
+  DEFAULT_PLANT_SEED,
   architectureCap,
   generateLSystem,
   interpretLSystem,
@@ -125,8 +126,8 @@ interface Generation {
 
 const isDraw = (ch: string) => ch === 'F' || ch === 'G'
 
-function buildGeneration(str: string, def: LSystemDef): Generation {
-  const { segments, leaves, charPos } = interpretLSystem(str, def)
+function buildGeneration(str: string, def: LSystemDef, seed: number): Generation {
+  const { segments, leaves, charPos } = interpretLSystem(str, def, seed)
 
   const segPos = new Float32Array(segments.length * 6)
   const segSrc = new Int32Array(segments.length)
@@ -345,17 +346,19 @@ export interface MorphBuilder {
 }
 
 /**
- * Builds morphs for one species. Generations are cached in compact form, so
- * advancing from morph n to n + 1 only has to interpret one new generation.
+ * Builds morphs for one plant: a species and the seed its leaf sizes come from
+ * (`Individual.seed`; the same seed and iteration always give the same plant).
+ * Generations are cached in compact form, so advancing from morph n to n + 1 only
+ * has to interpret one new generation.
  */
-export function createMorphBuilder(def: LSystemDef): MorphBuilder {
+export function createMorphBuilder(def: LSystemDef, seed: number = DEFAULT_PLANT_SEED): MorphBuilder {
   const gens = new Map<number, Generation>()
   const cap = architectureCap(def, MAX_ITERATIONS)
 
   const generation = (n: number, str?: string) => {
     let g = gens.get(n)
     if (!g) {
-      g = buildGeneration(str ?? generateLSystem(def.axiom, def.rules, n), def)
+      g = buildGeneration(str ?? generateLSystem(def.axiom, def.rules, n), def, seed)
       gens.set(n, g)
     }
     return g
