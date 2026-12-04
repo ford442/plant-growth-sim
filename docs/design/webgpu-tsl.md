@@ -139,9 +139,11 @@ the formation view's fluid shimmer is now an instanced basic-material mesh.
 4. `positionNode` runs **after** the instance matrix: `positionLocal` and
    `normalLocal` are already in the parent's space (so offsets are not in
    leaf-local units).
-5. Mirror `color` / `roughness` / `metalness` onto the plain properties. Node
-   materials still report `isMeshStandardMaterial`, so `plantExport.ts` (GLB)
-   exports them as ordinary PBR — verified.
+5. Mirror `color` / `roughness` / `metalness` onto the plain properties. (The GLB
+   export no longer depends on this: `plantExport.ts` builds the hero plant's
+   scene with its own plain `MeshStandardMaterial` from `plantColors`, so a node
+   material's look — veins, translucency, tint — is never in the file. The
+   mirror is still good practice for anything else that reads the material.)
 6. Create the material in a component that **outlives** re-keyed meshes
    (`ArchitectureView`, not `Leaves`), and dispose it yourself — R3F does not
    dispose `<primitive>` objects.
@@ -167,7 +169,7 @@ native WebGPU backend was never exercised.
 | Back-scatter translucency | ⚠️ compiled and running, but the measured effect at the test light angle is small (+2…5 per channel). Needs a look on a real GPU and tuning |
 | Wet *gloss* (specular) | ⚠️ roughness is lowered, but no highlight was visible at the tested angles |
 | Toggle WebGL ⇄ WebGPU, mode round-trips, URL sync | ✅ |
-| GLB export with the node leaf material | ✅ plain PBR green, roughness 0.7 (same exporter warning as the default path: it comes from the line-material branches) |
+| GLB export with the node leaf material | Superseded: the export is built from the hero plant with a plain `MeshStandardMaterial` (species leaf colour, roughness 0.7) and never sees the live leaf material, so it is the same file under either renderer. The old scene-graph exporter's line-material warning is gone with it. Checked on classic WebGL only; not re-run under `?renderer=webgpu` |
 | WebGPU chunk blocked → falls back to `WebGLRenderer` | ✅ renders identically to the default |
 | Leaf chunk blocked → standard leaves stay | ✅ warning logged |
 | Native WebGPU device: WGSL output, UBO-instancing path, device disposal | ❌ **not tested** |
