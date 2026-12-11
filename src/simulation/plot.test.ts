@@ -1,26 +1,23 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { BED_LAYOUT, createPlot, focusSeed, slotSeed, stepGarden, type GardenSnapshot } from './plot'
+import { BED_LAYOUT, createPlot, focusSeed, slotSeed, stepGarden, stepIndividual, type GardenSnapshot } from './plot'
 import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { stemMetrics } from './TissueGrowth'
 import { createSoilState, soilMetrics } from './SoilField'
+import { PLANT_STEP_DAYS, PLANT_STEPS_PER_CRYSTAL_STEP, CRYSTAL_STEP_DAYS } from './clock'
+import { createCrystalState, stepCrystal } from './CrystalGrowth'
+import { GEMSTONE_PRESETS } from './GemstonePresets'
+import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const sim = () => useSimStore.getState()
 const DRY = { temperature: 22, humidity: 0.5, light: 0.9, precipitation: 0, wind: 1 }
 const WET = { ...DRY, precipitation: 6 }
 
-function deepFreeze<T>(o: T): T {
-  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
-    Object.freeze(o)
-    for (const v of Object.values(o)) deepFreeze(v)
-  }
-  return o
-}
-
 beforeEach(() => {
   useTimeStore.getState().play()
   useTimeStore.getState().setSpeed(1)
   sim().reset()
+  sim().resetCrystal() // the crystal is not the plant's: reset() leaves it, and its cadence counts from here
 })
 
 describe('the bed', () => {
@@ -37,11 +34,12 @@ describe('the bed', () => {
   it('steps every individual once per fixed step, purely', () => {
     const s = sim()
     const snap = deepFreeze({ ...s } as unknown as GardenSnapshot)
-    const next = stepGarden(snap, 1)
+    const next = stepGarden(snap, PLANT_STEP_DAYS)
     for (const [i, ind] of next.plot.entries()) {
-      expect(ind.age).toBeCloseTo(snap.plot[i].age + 1, 9)
+      expect(ind.age).toBeCloseTo(snap.plot[i].age + PLANT_STEP_DAYS, 9)
       expect(ind.height).toBeGreaterThanOrEqual(snap.plot[i].height)
     }
+    expectNotMutated(snap) // the soil's typed arrays cannot be frozen, so check them byte for byte
   })
 
   it('individuals of different species diverge under one weather', () => {
@@ -53,13 +51,13 @@ describe('the bed', () => {
 
   it('rain reaches every individual through the soil and the kernel', () => {
     sim().setWeather(DRY)
-    for (let i = 0; i < 600; i++) sim().tick(0.1)
+    for (let i = 0; i < 600; i++) sim().tick(0.1) // 60 days
     const dry = sim().plot.map((p) => p.waterStatus)
     const dryMoisture = sim().plot.map((p) => soilMetrics(p.soil).rootZoneMoisture)
     const dryRings = sim().plot.map((p) => stemMetrics(p.tissue).xylemRadius)
     sim().reset()
     sim().setWeather(WET)
-    for (let i = 0; i < 600; i++) sim().tick(0.1)
+    for (let i = 0; i < 600; i++) sim().tick(0.1) // 60 days
     const wet = sim().plot.map((p) => p.waterStatus)
     wet.forEach((w, i) => expect(w).toBeGreaterThan(dry[i]))
     sim().plot.forEach((p, i) => {
@@ -109,42 +107,43 @@ describe('the bed', () => {
 
   it('steps every root zone, regardless of which plant is selected', () => {
     const before = sim() as unknown as GardenSnapshot
-    const next = stepGarden(before, 0.1)
+    const next = stepGarden(before, PLANT_STEP_DAYS)
     sim().setFocus(before.plot[1].id)
-    const other = stepGarden(sim() as unknown as GardenSnapshot, 0.1)
+    const other = stepGarden(sim() as unknown as GardenSnapshot, PLANT_STEP_DAYS)
     expect(other.plot).toEqual(next.plot)
-    expect(other.crystal).toEqual(next.crystal)
     expect(other.time).toBe(next.time)
     for (const ind of next.plot) {
-      expect(ind.soil.t).toBeCloseTo(0.1, 10)
+      expect(ind.soil.t).toBeCloseTo(PLANT_STEP_DAYS, 10)
       expect(ind.soil.uptake).toBeGreaterThan(0)
     }
     expect(new Set(next.plot.map((p) => p.soil.water)).size).toBe(next.plot.length)
   })
 
-  it('subdivides every plant and the crystal identically for large steps regardless of focus', () => {
+  it('a step is one fixed quantum for every individual, whichever one is focused', () => {
     const initial = sim() as unknown as GardenSnapshot
-    let expected = initial
-    for (let i = 0; i < 6; i++) expected = stepGarden(expected, 0.05)
-    const actual = stepGarden(initial, 0.3)
-    expect(actual.plot).toEqual(expected.plot)
-    expect(actual.crystal).toEqual(expected.crystal)
-
+    const actual = stepGarden(initial, PLANT_STEP_DAYS)
     sim().setFocus(initial.plot[1].id)
-    const other = stepGarden(sim() as unknown as GardenSnapshot, 0.3)
+    const other = stepGarden(sim() as unknown as GardenSnapshot, PLANT_STEP_DAYS)
     expect(other.plot).toEqual(actual.plot)
-    expect(other.crystal).toEqual(actual.crystal)
+    // …and stepIndividual is that same step for the non-focused ones
+    expect(stepIndividual(initial.plot[1], initial.weather, initial.soilProfile)).toEqual(actual.plot[1])
+    for (const days of [0, -1, NaN, Infinity]) expect(stepIndividual(initial.plot[1], initial.weather, initial.soilProfile, days)).toBe(initial.plot[1])
   })
 
-  it('at maximum speed the store advances the bed and crystal by six substeps per frame', () => {
+  it('at maximum speed one frame advances the bed by whole 1/48-day steps, and the crystal by its own', () => {
     const initial = sim() as unknown as GardenSnapshot
     let expected = initial
-    for (let i = 0; i < 6; i++) expected = stepGarden(expected, 0.05)
+    for (let i = 0; i < 14; i++) expected = stepGarden(expected, PLANT_STEP_DAYS)
     useTimeStore.getState().setSpeed(3)
-    sim().tick(0.1)
+    sim().tick(0.1) // 0.1 s × 3 d/s × 48 steps/d = 14.4 steps
     expect(sim().plot).toEqual(expected.plot)
-    expect(sim().crystal).toEqual(expected.crystal)
-    expect(sim().time).toBeCloseTo(0.3, 12)
+    expect(sim().time).toBeCloseTo(14 * PLANT_STEP_DAYS, 12)
+    expect(sim().clockAccumulator).toBeCloseTo(0.4, 9)
+    // 14 plant steps = one crystal step (12 plant steps = 0.25 d), two plant steps owed
+    const crystal0 = createCrystalState(sim().gemstone, GEMSTONE_PRESETS[sim().gemstone].defaults)
+    expect(14 >= PLANT_STEPS_PER_CRYSTAL_STEP).toBe(true)
+    expect(sim().crystal).toEqual(stepCrystal(crystal0, sim().gemstone, sim().geology, CRYSTAL_STEP_DAYS))
+    expect(sim().crystalOwed).toBe(14 - PLANT_STEPS_PER_CRYSTAL_STEP)
   })
 
   it('local drought slows water status, growth and ring advance in otherwise identical plants', () => {
@@ -152,7 +151,7 @@ describe('the bed', () => {
     const dry = { ...initial.plot[0], soil: { ...initial.soil, water: initial.soil.water.map(() => 0.01) } }
     const wet = { ...initial.plot[0], id: 'wet', x: 2, soil: initial.soil }
     let s: GardenSnapshot = { ...initial, ...dry, weather: DRY, plot: [dry, wet], focusId: dry.id }
-    for (let i = 0; i < 100; i++) s = stepGarden(s, 0.1)
+    for (let i = 0; i < 480; i++) s = stepGarden(s)
     const [a, b] = s.plot
     expect(a.waterStatus).toBeLessThan(b.waterStatus)
     expect(a.biomass).toBeLessThan(b.biomass)
@@ -165,10 +164,10 @@ describe('the bed', () => {
     before.plot.forEach((ind, slot) => {
       expect(ind.soil).toEqual(createSoilState('volcanic', ind.species, slot === 0 ? undefined : ind.seed))
     })
-    sim().tick(0.1)
+    sim().tick(0.1) // 4 whole steps owed of 4.8
     sim().setFocus(before.plot[1].id)
     expect(sim().soil).toBe(sim().plot[1].soil)
-    expect(sim().soil.t).toBeCloseTo(0.1, 10)
+    expect(sim().soil.t).toBeCloseTo(4 * PLANT_STEP_DAYS, 10)
     sim().setSoilProfile('loam')
   })
 

@@ -16,7 +16,7 @@ import { FLOW, PHASE_FREE, PHASE_ROOT, PHASE_SOIL, PHASE_STEM, WaterFlow } from 
 
 const def = rootSystem('sunflower')
 const skeleton = rootSkeleton(def, 'sunflower'.length)
-const fullFront = () => ({ rootDepth: def.maxDepth, rootFront: new Array<number>(SOIL_COLS).fill(def.maxDepth) })
+const fullFront = () => ({ rootDepth: def.maxDepth, rootFront: new Float64Array(SOIL_COLS).fill(def.maxDepth) })
 const posed = poseRoots(skeleton, def, fullFront())
 const STEM_TOP = 1
 
@@ -171,7 +171,7 @@ describe('WaterFlow', () => {
     f.setSources(posed, uniform)
     run(f, 3)
     expect(f.alive).toBeGreaterThan(0)
-    const seedling = poseRoots(skeleton, def, { rootDepth: 0.01, rootFront: new Array<number>(SOIL_COLS).fill(0.01) })
+    const seedling = poseRoots(skeleton, def, { rootDepth: 0.01, rootFront: new Float64Array(SOIL_COLS).fill(0.01) })
     f.setSources(seedling, new Array<number>(SOIL_CELLS).fill(0))
     for (let t = 0; t < 8; t += 1 / 30) f.step(1 / 30, seedling, STEM_TOP)
     expect(f.alive).toBe(0)

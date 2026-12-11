@@ -3,7 +3,7 @@ import { clockUsers, startSimClock, tickSimulations, type ClockEnv } from './clo
 import { useModeStore } from './modeStore'
 import { useSimStore } from './simStore'
 import { useTimeStore } from './timeStore'
-import { MAX_FRAME_SECONDS } from '../simulation/clock'
+import { MAX_FRAME_SECONDS, PLANT_STEP_DAYS } from '../simulation/clock'
 import { attachSimulationRecovery, resumeAfterCanvasReplacement } from '../rendering/simulationRecovery'
 
 /** A hand-cranked requestAnimationFrame: nothing runs until the test says so. */
@@ -78,7 +78,8 @@ describe('one shared clock', () => {
     f.flush(600_000) // first frame has no predecessor → dt 0
     expect(sim().age).toBe(ageBefore)
     f.flush(600_100)
-    expect(sim().age - ageBefore).toBeLessThanOrEqual(MAX_FRAME_SECONDS + 1e-9)
+    // one clamped frame (plus at most the fraction of a step the accumulator was already holding)
+    expect(sim().age - ageBefore).toBeLessThanOrEqual(MAX_FRAME_SECONDS + PLANT_STEP_DAYS + 1e-9)
     stop2()
   })
 
@@ -201,8 +202,9 @@ describe('time controls stay on the stores', () => {
 
   it('speed scales days per second; reset() returns the seedling and zeroes the carried time', () => {
     useTimeStore.getState().setSpeed(2)
-    tickSimulations(0.1)
-    expect(sim().age).toBeCloseTo(0.2, 9)
+    tickSimulations(0.1) // 0.1 s × 2 d/s = 0.2 d = 9.6 steps: nine run, 0.6 of a step is owed
+    expect(sim().age).toBeCloseTo(9 * PLANT_STEP_DAYS, 9)
+    expect(sim().clockAccumulator).toBeCloseTo(0.6, 9)
     tickSimulations(0.01) // a part-step is owed…
     expect(sim().clockAccumulator).toBeGreaterThan(0)
 
@@ -214,7 +216,7 @@ describe('time controls stay on the stores', () => {
   })
 
   it('changing the species / soil / mode does not reset age (only reset() does)', () => {
-    tickSimulations(0.1)
+    tickSimulations(0.1) // 4.8 steps: four run, 0.8 is owed
     const age = sim().age
     sim().setSpecies('oak')
     sim().setSoilProfile('limestone')
@@ -222,6 +224,6 @@ describe('time controls stay on the stores', () => {
     expect(sim().age).toBe(age)
     useModeStore.setState({ mode: 'plant' })
     tickSimulations(0.1)
-    expect(sim().age).toBeCloseTo(age + 0.1, 9)
+    expect(sim().age).toBeCloseTo(age + 5 * PLANT_STEP_DAYS, 9) // 0.8 owed + 4.8 = 5.6: five run
   })
 })

@@ -22,17 +22,10 @@ import {
   type SoilState,
   type SoilWeather,
 } from './SoilField'
+import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const DRY: SoilWeather = { temperature: 22, humidity: 0.6, light: 0.85, precipitation: 0, wind: 1.2 }
 const RAIN: SoilWeather = { ...DRY, precipitation: 4 }
-
-function deepFreeze<T>(o: T): T {
-  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
-    Object.freeze(o)
-    for (const v of Object.values(o)) deepFreeze(v)
-  }
-  return o
-}
 
 /**
  * A plant on the soil with the store's coupling (water status follows supply
@@ -62,7 +55,11 @@ function run(
   return { soil, water, minWater }
 }
 
-const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
+const sum = (a: ArrayLike<number>) => {
+  let t = 0
+  for (let i = 0; i < a.length; i++) t += a[i]
+  return t
+}
 const wetCycles = (day: number) => (Math.floor(day / 6) % 3 === 0 ? RAIN : DRY)
 
 describe('chemistry', () => {
@@ -76,7 +73,7 @@ describe('chemistry', () => {
 })
 
 describe('roots', () => {
-  const zeros = () => new Array<number>(SOIL_CELLS).fill(0)
+  const zeros = () => new Float64Array(SOIL_CELLS)
 
   it('fill the soil down to the front and nowhere below it', () => {
     const { roots, blockedAt } = rootField(rootSystem('sunflower'), 0.9, zeros(), zeros())
@@ -149,6 +146,7 @@ describe('water', () => {
     const surface = cellIndex(0, 0)
     expect(wet.water[surface]).toBeGreaterThan(s.water[surface])
     expect(dry.water[surface]).toBeLessThan(s.water[surface])
+    expectNotMutated(s)
   })
 
   it('root uptake dries the crown neighborhood, not the unrooted edge', () => {
@@ -322,6 +320,22 @@ describe('purity & determinism', () => {
     const plant: SoilPlant = { species: 'sunflower', biomass: 2, growth: 0.6, activity: 0.8 }
     expect(() => stepSoil(s0, 'volcanic', DRY, plant, 0.3)).not.toThrow()
     expect(() => stepSoil(s0, 'volcanic', RAIN, plant, 0.3)).not.toThrow()
+    expectNotMutated(s0) // typed arrays cannot be frozen: compare them byte for byte
+  })
+
+  it('returns arrays of its own: none of the result aliases the input or the scratch the step reuses', () => {
+    const s0 = createSoilState('volcanic', 'sunflower')
+    const plant: SoilPlant = { species: 'sunflower', biomass: 2, growth: 0.6, activity: 0.8 }
+    const a = stepSoil(s0, 'volcanic', DRY, plant, 0.05)
+    const kept = Array.from(a.uptakeField)
+    const b = stepSoil(a, 'volcanic', RAIN, plant, 0.05) // reuses the same scratch buffers
+    const fields = ['water', 'silica', 'calcium', 'exchange', 'cementSilica', 'cementCalcite', 'roots', 'rootFront', 'rootReach', 'uptakeField'] as const
+    for (const f of fields) {
+      expect(a[f]).toBeInstanceOf(Float64Array)
+      expect(a[f]).not.toBe(s0[f])
+      expect(b[f]).not.toBe(a[f])
+    }
+    expect(Array.from(a.uptakeField)).toEqual(kept)
   })
 
   it('replays exactly for the same inputs', () => {
@@ -329,6 +343,30 @@ describe('purity & determinism', () => {
     const b = run('volcanic', 50, () => DRY).soil
     expect(b.nodules).toEqual(a.nodules)
     expect(b.water).toEqual(a.water)
+  })
+
+  it('reproduces the trajectory recorded before the fields became typed arrays (allocation changes must not move the physics)', () => {
+    // 40 days at 0.1 d steps, recorded from the `number[]` implementation. Only the arrays and
+    // scratch buffers changed in that refactor, so these are exact to rounding.
+    const expected = {
+      volcanic: { nodules: 3, water: 206.1062458134137, silica: 228.85126749498892, calcium: 109.36404373452383, exchange: 471.2346200066675, cementSi: 3.430863719121254, cementCa: 0, roots: 37.763173342776696, rootDepth: 1.5003426303251526, rng: 1154463644, leachedSilica: 51.1092464291995 },
+      limestone: { nodules: 0, water: 294.8832213010326, silica: 60.88385102821643, calcium: 280.0995231820876, exchange: 1106.6425774265538, cementSi: 0, cementCa: 0.224322213780423, roots: 39.18384364081514, rootDepth: 1.5003426303251526, rng: 1322454352, leachedSilica: 128.52235851863819 },
+    }
+    for (const [profile, weather] of [['volcanic', () => DRY], ['limestone', wetCycles]] as const) {
+      const { soil } = run(profile, 40, weather)
+      const e = expected[profile]
+      expect(soil.nodules.length).toBe(e.nodules)
+      expect(soil.rng).toBe(e.rng) // every random draw happened in the same order
+      expect(sum(soil.water)).toBeCloseTo(e.water, 9)
+      expect(sum(soil.silica)).toBeCloseTo(e.silica, 9)
+      expect(sum(soil.calcium)).toBeCloseTo(e.calcium, 9)
+      expect(sum(soil.exchange)).toBeCloseTo(e.exchange, 9)
+      expect(sum(soil.cementSilica)).toBeCloseTo(e.cementSi, 9)
+      expect(sum(soil.cementCalcite)).toBeCloseTo(e.cementCa, 9)
+      expect(sum(soil.roots)).toBeCloseTo(e.roots, 9)
+      expect(soil.rootDepth).toBeCloseTo(e.rootDepth, 9)
+      expect(soil.leachedSilica).toBeCloseTo(e.leachedSilica, 9)
+    }
   })
 
   it('keeps every quantity finite and in range', () => {

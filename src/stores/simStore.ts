@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createCrystalState, type CrystalState } from '../simulation/CrystalGrowth'
 import { GEMSTONE_PRESETS, type GemstoneId, type GeologyState } from '../simulation/GemstonePresets'
-import { advanceClock, createSeedling } from '../simulation/clock'
+import { advanceClock, advanceCrystal, createSeedling } from '../simulation/clock'
 import { createPlot, focusFields, plantIndividual, stepGarden, syncFocus, type GardenSnapshot, type Individual } from '../simulation/plot'
 import { createSoilState, type SoilProfileId, type SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
@@ -44,6 +44,8 @@ export interface SimState {
   tick: (dt: number) => void
   /** Part of a fixed step already owed, in [0, 1); carried between frames by `tick`. */
   clockAccumulator: number
+  /** Plant steps run since the crystal last stepped (it steps every `PLANT_STEPS_PER_CRYSTAL_STEP`). */
+  crystalOwed: number
   reset: () => void
 
   // weather
@@ -104,8 +106,6 @@ function snapshotOf(s: SimState): GardenSnapshot {
     focusId: s.focusId,
     species: s.species,
     soilProfile: s.soilProfile,
-    gemstone: s.gemstone,
-    geology: s.geology,
     weather: s.weather,
     time: s.time,
     age: s.age,
@@ -118,7 +118,6 @@ function snapshotOf(s: SimState): GardenSnapshot {
     lsystemIterations: s.lsystemIterations,
     tissue: s.tissue,
     soil: s.soil,
-    crystal: s.crystal,
   }
 }
 
@@ -150,6 +149,7 @@ export const useSimStore = create<SimState>((set, get) => ({
 
   time: seedling.time,
   clockAccumulator: 0,
+  crystalOwed: 0,
   tick: (dt) => {
     const { isPlaying, speed } = useTimeStore.getState()
     const before = get()
@@ -160,7 +160,14 @@ export const useSimStore = create<SimState>((set, get) => ({
       if (r.accumulator !== before.clockAccumulator) set({ clockAccumulator: r.accumulator })
       return
     }
-    set({ ...r.state, clockAccumulator: r.accumulator })
+    // the crystal reads nothing from the bed, so it keeps its own, coarser cadence (every 12th step)
+    const c = advanceCrystal(before.crystal, before.gemstone, before.geology, before.crystalOwed, r.steps)
+    set({
+      ...r.state,
+      clockAccumulator: r.accumulator,
+      crystalOwed: c.owed,
+      ...(c.steps > 0 ? { crystal: c.crystal } : null),
+    })
   },
   reset: () => {
     useTimeStore.getState().play()
@@ -199,13 +206,13 @@ export const useSimStore = create<SimState>((set, get) => ({
   gemstone: defaultGemstone,
   setGemstone: (gemstone) => {
     const geology = { ...GEMSTONE_PRESETS[gemstone].defaults }
-    set({ gemstone, geology, crystal: createCrystalState(gemstone, geology) })
+    set({ gemstone, geology, crystal: createCrystalState(gemstone, geology), crystalOwed: 0 })
   },
   geology: { ...GEMSTONE_PRESETS[defaultGemstone].defaults },
   setGeology: (partial) => set((s) => ({ geology: { ...s.geology, ...partial } })),
   crystal: createCrystalState(defaultGemstone, GEMSTONE_PRESETS[defaultGemstone].defaults),
   resetCrystal: () => {
     useTimeStore.getState().play()
-    set((s) => ({ crystal: createCrystalState(s.gemstone, s.geology) }))
+    set((s) => ({ crystal: createCrystalState(s.gemstone, s.geology), crystalOwed: 0 }))
   },
 }))

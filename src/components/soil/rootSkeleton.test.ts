@@ -12,7 +12,7 @@ import { createPlot, slotSeed } from '../../simulation/plot'
 import { poseRoots, rootSkeleton } from './rootSkeleton'
 
 const SPECIES = Object.keys(SPECIES_ROOTS) as SpeciesId[]
-const frontEverywhere = (d: number) => new Array<number>(SOIL_COLS).fill(d)
+const frontEverywhere = (d: number) => new Float64Array(SOIL_COLS).fill(d)
 const column = (x: number) => Math.floor((x + SOIL_WIDTH / 2) / CELL_W)
 
 describe('root skeleton', () => {

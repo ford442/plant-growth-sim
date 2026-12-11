@@ -4,15 +4,15 @@
  * Each individual has its own species, seed and physiology. One of them is the
  * *focus*: its fields are mirrored at the top level of the sim store (so every
  * existing view — architecture, cellular, roots — reads the focused plant
- * unchanged), and it is stepped by `stepPlant` together with the soil. The others
- * are stepped here with the same kernel (`stepPhysiology` → `followSoil`) and
- * their own stem tissue, once per individual per fixed step.
+ * unchanged), and it is stepped by `stepPlant` together with its soil and tissue.
+ * The others are stepped here with the same kernel (`stepPhysiology` → `followSoil`)
+ * and their own soil and stem tissue, once per individual per fixed step.
  *
  * Each slot owns a soil slice under its crown. Weather and the soil profile are
  * shared, but uptake and moisture are local; selecting a plant only changes
  * which slice is shown. Lateral exchange between slots is not modelled.
  */
-import { stepInDays, stepPlant, type PlantSnapshot } from './clock'
+import { PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
 import { createPhysiology, followSoil, growthFactors, stepPhysiology, type PhysiologyState } from './physiology'
 import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
@@ -81,22 +81,19 @@ export function createPlot(focusSpecies: SpeciesId = BED_LAYOUT[0].species, soil
   return BED_LAYOUT.map((b, i) => plantIndividual(i, i === 0 ? focusSpecies : b.species, soilProfile))
 }
 
-/** Advance a non-focus individual with the same substeps as `stepPlant` for the focus. */
+/**
+ * Advance a non-focus individual by one step, the same way `stepPlant` does the
+ * focus (the clock passes {@link PLANT_STEP_DAYS}; there is no subdividing, so
+ * any other `days` is one coarser Euler step). An invalid duration hands the same
+ * individual back.
+ */
 export function stepIndividual(
   ind: Individual,
   weather: WeatherState,
   soilProfile: SoilProfileId,
-  days: number,
+  days: number = PLANT_STEP_DAYS,
 ): Individual {
-  return stepInDays(ind, days, (state, stepDays) => stepIndividualOnce(state, weather, soilProfile, stepDays))
-}
-
-function stepIndividualOnce(
-  ind: Individual,
-  weather: WeatherState,
-  soilProfile: SoilProfileId,
-  days: number,
-): Individual {
+  if (!(days > 0) || !Number.isFinite(days)) return ind
   const grown = stepPhysiology(ind, weather, days)
   const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus)
   const soil = stepSoil(
@@ -143,25 +140,26 @@ export function focusFields(ind: Individual): FocusFields {
   }
 }
 
+/** An individual with the top-level (focused) plant's fields copied into it. */
+function withFocusFields(ind: Individual, f: FocusFields): Individual {
+  return {
+    ...ind,
+    species: f.species,
+    age: f.age,
+    height: f.height,
+    biomass: f.biomass,
+    waterStatus: f.waterStatus,
+    nutrientStatus: f.nutrientStatus,
+    growthRate: f.growthRate,
+    lsystemProgress: f.lsystemProgress,
+    tissue: f.tissue,
+    soil: f.soil,
+  }
+}
+
 /** Copy the top-level plant back into its slot (new array; the input is untouched). */
 export function syncFocus(plot: readonly Individual[], focusId: string, f: FocusFields): Individual[] {
-  return plot.map((ind) =>
-    ind.id !== focusId
-      ? ind
-      : {
-          ...ind,
-          species: f.species,
-          age: f.age,
-          height: f.height,
-          biomass: f.biomass,
-          waterStatus: f.waterStatus,
-          nutrientStatus: f.nutrientStatus,
-          growthRate: f.growthRate,
-          lsystemProgress: f.lsystemProgress,
-          tissue: f.tissue,
-          soil: f.soil,
-        },
-  )
+  return plot.map((ind) => (ind.id !== focusId ? ind : withFocusFields(ind, f)))
 }
 
 /** Everything one bed step reads and writes. */
@@ -171,13 +169,17 @@ export interface GardenSnapshot extends PlantSnapshot {
 }
 
 /**
- * One fixed step of the whole bed. The focus (with the soil, tissue and crystal)
- * goes through `stepPlant`; every other individual through {@link stepIndividual}
- * against its own root zone. Selecting another plant does not change growth
+ * One fixed step of the whole bed. The focus (with its soil and tissue) goes
+ * through `stepPlant`; every other individual through {@link stepIndividual}
+ * against its own root zone. (The crystal is not part of the bed: it has its
+ * own cadence, `advanceCrystal`.) Selecting another plant does not change growth
  * or water consumption anywhere in the bed. Pure.
  */
-export function stepGarden(s: GardenSnapshot, days: number): GardenSnapshot {
+export function stepGarden(s: GardenSnapshot, days: number = PLANT_STEP_DAYS): GardenSnapshot {
   const next = stepPlant(s, days)
-  const plot = s.plot.map((ind) => (ind.id === s.focusId ? ind : stepIndividual(ind, s.weather, s.soilProfile, days)))
-  return { ...next, plot: syncFocus(plot, s.focusId, next), focusId: s.focusId }
+  // one pass over the bed: the focus takes the fields `stepPlant` just advanced, the rest step on their own
+  const plot = s.plot.map((ind) =>
+    ind.id === s.focusId ? withFocusFields(ind, next) : stepIndividual(ind, s.weather, s.soilProfile, days),
+  )
+  return { ...next, plot, focusId: s.focusId }
 }
