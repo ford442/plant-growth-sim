@@ -3,6 +3,7 @@ import { useSimStore } from './simStore'
 import { useTimeStore } from './timeStore'
 import { MAX_ITERATIONS, MIN_ITERATIONS } from '../simulation/LSystemMorph'
 import { SPECIES_PHYSIOLOGY } from '../simulation/physiology'
+import { PLANT_STEP_DAYS } from '../simulation/clock'
 
 const sim = () => useSimStore.getState()
 
@@ -27,8 +28,8 @@ describe('architecture development (L-system progress)', () => {
   })
 
   it('advances continuously: a small tick moves the stage by a small fraction', () => {
-    sim().tick(0.1) // 0.1 s at 1 day/s, ideal weather
-    expect(sim().lsystemProgress).toBeCloseTo(MIN_ITERATIONS + 0.1 / DAYS_PER_ITERATION, 8)
+    sim().tick(0.1) // 0.1 s at 1 day/s, ideal weather: 4.8 steps owed, four run
+    expect(sim().lsystemProgress).toBeCloseTo(MIN_ITERATIONS + (4 * PLANT_STEP_DAYS) / DAYS_PER_ITERATION, 8)
     expect(sim().lsystemIterations).toBe(MIN_ITERATIONS)
   })
 
@@ -52,8 +53,8 @@ describe('architecture development (L-system progress)', () => {
 
   it('scales with the speed control', () => {
     useTimeStore.getState().setSpeed(2)
-    sim().tick(0.1)
-    expect(sim().lsystemProgress).toBeCloseTo(MIN_ITERATIONS + 0.2 / DAYS_PER_ITERATION, 8)
+    sim().tick(0.1) // 9.6 steps owed, nine run
+    expect(sim().lsystemProgress).toBeCloseTo(MIN_ITERATIONS + (9 * PLANT_STEP_DAYS) / DAYS_PER_ITERATION, 8)
   })
 
   it('stalls when the weather stops growth (no light, or far too cold) even though age keeps running', () => {
@@ -63,7 +64,7 @@ describe('architecture development (L-system progress)', () => {
     sim().tick(0.1)
     expect(sim().lsystemProgress).toBe(MIN_ITERATIONS)
     expect(sim().biomass).toBeCloseTo(0.1, 10)
-    expect(sim().age).toBeGreaterThan(0.19)
+    expect(sim().age).toBeGreaterThan(0.18) // 0.2 s of play = 9 whole steps
   })
 
   it('is locked to the weather-driven growth rate: Δbiomass / Δprogress is constant', () => {
@@ -113,6 +114,31 @@ describe('architecture development (L-system progress)', () => {
   })
 })
 
+describe('speed independence through the store', () => {
+  /** The whole store (bed + crystal) after exactly 10 simulated days, at one speed and frame length. */
+  function dayTen(speed: number, dt: number, frames: number) {
+    useTimeStore.getState().setSpeed(speed)
+    sim().reset()
+    sim().setWeather(WET)
+    sim().resetCrystal()
+    for (let i = 0; i < frames; i++) sim().tick(dt)
+    return { plot: sim().plot, soil: sim().soil, tissue: sim().tissue, crystal: sim().crystal, time: sim().time, acc: sim().clockAccumulator, owed: sim().crystalOwed }
+  }
+
+  it('the bed, its soils and tissue, and the crystal are bit-identical at 0.5 and 3 d/s (480 steps)', () => {
+    const slow = dayTen(0.5, 1 / 30, 600) // 0.8 steps a frame
+    const fast = dayTen(3, 1 / 30, 100) // 4.8 steps a frame
+    expect(slow.time).toBeCloseTo(480 * PLANT_STEP_DAYS, 9)
+    expect(slow.owed).toBe(0) // 480 = 40 crystal steps exactly
+    expect(slow.crystal.age).toBeCloseTo(10, 9)
+    expect(fast.plot).toEqual(slow.plot)
+    expect(fast.soil).toEqual(slow.soil)
+    expect(fast.tissue).toEqual(slow.tissue)
+    expect(fast.crystal).toEqual(slow.crystal)
+    expect(fast.time).toBe(slow.time)
+  })
+})
+
 describe('soil coupling', () => {
   it('rain reaches the plant through the soil; a drought dries it out over weeks', () => {
     // keep it raining for a few days: the plant stays turgid
@@ -121,7 +147,7 @@ describe('soil coupling', () => {
     // then stop the rain: the root zone dries and the plant's water status follows
     sim().setWeather({ precipitation: 0, humidity: 0.4 })
     useTimeStore.getState().setSpeed(3)
-    for (let i = 0; i < 400; i++) sim().tick(0.1) // 120 days
+    for (let i = 0; i < 150; i++) sim().tick(0.1) // 45 days without rain
     expect(sim().waterStatus).toBeLessThan(0.7)
     expect(sim().soil.supply).toBeLessThan(0.7)
     // rain again: the soil refills and the plant recovers within a few days
@@ -133,10 +159,10 @@ describe('soil coupling', () => {
   it('calcium nutrition scales growth like water does', () => {
     useSimStore.setState({ nutrientStatus: 0.5 })
     sim().tick(0.1)
-    // 0.1 days is three fixed steps now, and nutrition relaxes towards the soil between
+    // 0.1 s is four fixed steps, and nutrition relaxes towards the soil between
     // them, so this is no longer exact — but it must still sit at ≈ half the full rate
     const dp = sim().lsystemProgress - MIN_ITERATIONS
-    const full = 0.1 / DAYS_PER_ITERATION
+    const full = (4 * PLANT_STEP_DAYS) / DAYS_PER_ITERATION
     expect(dp).toBeGreaterThan(0.5 * full)
     expect(dp).toBeLessThan(0.52 * full)
   })
@@ -160,7 +186,7 @@ describe('soil coupling', () => {
     sim().tick(0.1)
     expect(sim().soil.t).toBe(0)
     useTimeStore.getState().play()
-    sim().tick(0.1)
-    expect(sim().soil.t).toBeCloseTo(0.1, 10)
+    sim().tick(0.1) // four whole steps
+    expect(sim().soil.t).toBeCloseTo(4 * PLANT_STEP_DAYS, 10)
   })
 })

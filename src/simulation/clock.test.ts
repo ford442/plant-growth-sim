@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   advanceClock,
+  advanceCrystal,
   advancePlant,
   clampFrame,
+  CRYSTAL_STEP_DAYS,
   createSeedling,
-  FIXED_STEP_SECONDS,
   MAX_FRAME_SECONDS,
+  MAX_PLANT_STEPS_PER_FRAME,
+  PLANT_STEP_DAYS,
+  PLANT_STEPS_PER_CRYSTAL_STEP,
   stepPlant,
   type ClockInput,
   type PlantSnapshot,
@@ -13,6 +17,7 @@ import {
 import { createCrystalState, stepCrystal } from './CrystalGrowth'
 import { GEMSTONE_PRESETS } from './GemstonePresets'
 import { MIN_ITERATIONS } from './LSystemMorph'
+import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const WET = { temperature: 22, light: 1, precipitation: 5, humidity: 0.6, wind: 0 }
 
@@ -20,11 +25,8 @@ function seedlingSnapshot(): PlantSnapshot {
   return {
     species: 'sunflower',
     soilProfile: 'loam',
-    gemstone: 'quartz',
-    geology: { ...GEMSTONE_PRESETS.quartz.defaults },
     weather: WET,
     ...createSeedling('sunflower', 'loam'),
-    crystal: createCrystalState('quartz', GEMSTONE_PRESETS.quartz.defaults),
   }
 }
 
@@ -73,7 +75,7 @@ describe('hitches cannot jump the plant', () => {
   it('a 2.0 s frame advances no more than the clamp allows', () => {
     const r = advancePlant(seedlingSnapshot(), 0, play(2.0))
     expect(r.state.age).toBeLessThanOrEqual(MAX_FRAME_SECONDS + 1e-9) // speed 1 day/s
-    expect(r.steps).toBe(Math.round(MAX_FRAME_SECONDS / FIXED_STEP_SECONDS))
+    expect(r.steps).toBe(Math.floor((MAX_FRAME_SECONDS * 1) / PLANT_STEP_DAYS)) // 4.8 owed → 4 run
     // and it is exactly what a normal clamp-length frame does
     const normal = advancePlant(seedlingSnapshot(), 0, play(MAX_FRAME_SECONDS))
     expect(summary(r.state)).toEqual(summary(normal.state))
@@ -91,7 +93,7 @@ describe('hitches cannot jump the plant', () => {
     const hitch = advancePlant(seedlingSnapshot(), 0, play(5))
     const next = advancePlant(hitch.state, hitch.accumulator, play(1 / 60))
     expect(next.steps).toBeLessThanOrEqual(1)
-    expect(next.state.age - hitch.state.age).toBeLessThanOrEqual(FIXED_STEP_SECONDS + 1e-9)
+    expect(next.state.age - hitch.state.age).toBeLessThanOrEqual(PLANT_STEP_DAYS + 1e-9)
   })
 
   it('NaN / negative / infinite frames do nothing', () => {
@@ -105,82 +107,97 @@ describe('hitches cannot jump the plant', () => {
   })
 })
 
+describe('steps per frame are capped', () => {
+  it('a frame never runs more than MAX_PLANT_STEPS_PER_FRAME, whatever the speed', () => {
+    const r = advancePlant(seedlingSnapshot(), 0, play(MAX_FRAME_SECONDS, 50)) // 240 owed
+    expect(r.steps).toBe(MAX_PLANT_STEPS_PER_FRAME)
+    expect(r.state.age).toBeCloseTo(MAX_PLANT_STEPS_PER_FRAME * PLANT_STEP_DAYS, 12)
+  })
+
+  it('the dropped steps are not queued: only a fraction of a step is carried', () => {
+    const hitch = advancePlant(seedlingSnapshot(), 0, play(MAX_FRAME_SECONDS, 50.3)) // 241.44 owed
+    expect(hitch.steps).toBe(MAX_PLANT_STEPS_PER_FRAME)
+    expect(hitch.accumulator).toBeGreaterThanOrEqual(0)
+    expect(hitch.accumulator).toBeLessThan(1)
+    expect(hitch.accumulator).toBeCloseTo(0.44, 9)
+  })
+
+  it('a full clamped frame at the fastest slider speed (3 d/s) fits under the cap', () => {
+    const r = advancePlant(seedlingSnapshot(), 0, play(MAX_FRAME_SECONDS, 3))
+    expect(r.steps).toBe(14) // 14.4 owed
+    expect(r.steps).toBeLessThan(MAX_PLANT_STEPS_PER_FRAME)
+  })
+})
+
 describe('fixed step + accumulator', () => {
   it('a frame shorter than a step runs nothing but is remembered', () => {
     const s = seedlingSnapshot()
-    const a = advancePlant(s, 0, play(FIXED_STEP_SECONDS * 0.4))
+    const a = advancePlant(s, 0, play(PLANT_STEP_DAYS * 0.4))
     expect(a.steps).toBe(0)
     expect(a.state).toBe(s) // identical object → the store can skip a write
     expect(a.accumulator).toBeCloseTo(0.4, 12)
-    const b = advancePlant(a.state, a.accumulator, play(FIXED_STEP_SECONDS * 0.7))
+    const b = advancePlant(a.state, a.accumulator, play(PLANT_STEP_DAYS * 0.7))
     expect(b.steps).toBe(1) // 1.1 steps owed
     expect(b.accumulator).toBeCloseTo(0.1, 9)
   })
 
-  it('leftover time carries forward: 1/120 s frames run one step per four frames', () => {
-    const { steps, accumulator } = run(4 * 25, 1 / 120)
-    expect(steps).toBe(25)
+  it('leftover time carries forward: 1/120 s frames at 1 d/s run 2 steps per 5 frames', () => {
+    const { steps, accumulator } = run(5 * 20, 1 / 120)
+    expect(steps).toBe(40)
     expect(accumulator).toBeLessThan(1e-6)
   })
 
-  it('one step is FIXED_STEP_SECONDS × speed days', () => {
-    for (const speed of [0.5, 1, 2.5]) {
-      const r = advancePlant(seedlingSnapshot(), 0, play(FIXED_STEP_SECONDS, speed))
-      expect(r.steps).toBe(1)
-      expect(r.state.time).toBeCloseTo(FIXED_STEP_SECONDS * speed, 12)
+  it('one step is PLANT_STEP_DAYS days whatever the speed — the speed only changes how many run', () => {
+    for (const speed of [0.25, 0.5, 1, 2.5, 3]) {
+      // (a step at 0.05 d/s would need more than the 0.1 s frame clamp: see 'speed independence' below)
+      const one = advancePlant(seedlingSnapshot(), 0, play(PLANT_STEP_DAYS / speed, speed))
+      expect(one.steps).toBe(1)
+      expect(one.state.time).toBe(PLANT_STEP_DAYS)
+      const many = advancePlant(seedlingSnapshot(), 0, play(MAX_FRAME_SECONDS, speed))
+      if (many.steps > 0) expect(many.state.time / many.steps).toBeCloseTo(PLANT_STEP_DAYS, 12) // every step the same size
     }
   })
 
-  it('float error cannot swallow a step: 0.1 s is exactly 3 steps', () => {
-    expect(advancePlant(seedlingSnapshot(), 0, play(0.1)).steps).toBe(3)
+  it('float error cannot swallow a step: an exact number of steps owed runs them all', () => {
+    expect(advancePlant(seedlingSnapshot(), 0, play(PLANT_STEP_DAYS)).steps).toBe(1)
+    // 40 frames of 0.025 s at 1.5 d/s = 72 steps, however the sums round
+    expect(run(40, 0.025, 1.5).steps).toBe(72)
   })
 })
 
-describe('plant integration substeps', () => {
-  it('matches six 0.05-day steps, including the crystal and its RNG', () => {
+describe('a plant step', () => {
+  it('is one step of PLANT_STEP_DAYS by default and does not subdivide', () => {
     const initial = seedlingSnapshot()
-    let expected = initial
-    let crystal = initial.crystal
-    for (let i = 0; i < 6; i++) {
-      expected = stepPlant(expected, 0.05)
-      crystal = stepCrystal(crystal, initial.gemstone, initial.geology, 0.05)
-    }
-    const actual = stepPlant(initial, 0.3)
-    expect(actual).toEqual(expected)
-    expect(actual.crystal).toEqual(crystal)
-    expect(actual.crystal.age).toBeCloseTo(0.3, 12)
+    expect(stepPlant(initial)).toEqual(stepPlant(initial, PLANT_STEP_DAYS))
+    const coarse = stepPlant(initial, 0.13)
+    expect(coarse.soil.t).toBeCloseTo(0.13, 12)
+    expect(coarse.age).toBeCloseTo(0.13, 12)
   })
 
-  it('retains a partial final step and ignores invalid or zero durations', () => {
+  it('ignores invalid or zero durations', () => {
     const initial = seedlingSnapshot()
-    const actual = stepPlant(initial, 0.13)
-    let expected = stepPlant(initial, 0.05)
-    expected = stepPlant(expected, 0.05)
-    expected = stepPlant(expected, 0.03)
-    expect(actual.height).toBeCloseTo(expected.height, 12)
-    expect(actual.waterStatus).toBeCloseTo(expected.waterStatus, 12)
-    expect(actual.crystal.age).toBeCloseTo(0.13, 12)
     for (const days of [0, -1, NaN, Infinity]) expect(stepPlant(initial, days)).toBe(initial)
+  })
+
+  it('does not step the crystal — it has its own cadence', () => {
+    expect('crystal' in stepPlant(seedlingSnapshot())).toBe(false)
   })
 })
 
 describe('frame-rate independence', () => {
-  it('60 frames of 1/60 s = 30 frames of 1/30 s = 10 frames of 0.1 s (one second of play)', () => {
+  it('60 frames of 1/60 s = 30 frames of 1/30 s = 10 frames of 0.1 s (one second of play): bit-identical', () => {
     const a = run(60, 1 / 60)
     const b = run(30, 1 / 30)
     const c = run(10, 0.1)
-    expect(a.steps).toBe(30)
-    expect(b.steps).toBe(30)
-    expect(c.steps).toBe(30)
-    for (const other of [b, c]) {
-      const sa = summary(a.state)
-      const so = summary(other.state)
-      for (const k of Object.keys(sa) as (keyof typeof sa)[]) expect(so[k]).toBeCloseTo(sa[k], 9)
-    }
+    expect(a.steps).toBe(48)
+    expect(b.steps).toBe(48)
+    expect(c.steps).toBe(48)
+    expect(b.state).toEqual(a.state)
+    expect(c.state).toEqual(a.state)
     expect(a.state.age).toBeCloseTo(1, 9)
   })
 
-  it('one second of 1/60 s frames approaches the converged answer more closely than 0.05-day steps', () => {
+  it('one second of play approaches the converged answer more closely than one coarse 1-day step', () => {
     const fine = run(60, 1 / 60).state
     let reference = seedlingSnapshot()
     for (let i = 0; i < 600; i++) reference = stepPlant(reference, 1 / 600)
@@ -210,7 +227,43 @@ describe('frame-rate independence', () => {
     }
     const smooth = run(30, 0.1).state
     // the ragged run has at most one fixed step still owed
-    expect(Math.abs(state.age - smooth.age)).toBeLessThanOrEqual(FIXED_STEP_SECONDS + 1e-9)
+    expect(Math.abs(state.age - smooth.age)).toBeLessThanOrEqual(PLANT_STEP_DAYS + 1e-9)
+  })
+})
+
+describe('speed independence (the plant after N steps is the same plant)', () => {
+  /** Frames of `dt` s at `speed` d/s until exactly `days` simulated days (480 steps = 10 d) have run. */
+  const toDay = (days: number, speed: number, dt: number) => {
+    const target = Math.round(days / PLANT_STEP_DAYS)
+    let state = seedlingSnapshot()
+    let acc = 0
+    let steps = 0
+    while (steps < target) {
+      const r = advancePlant(state, acc, play(dt, speed))
+      state = r.state
+      acc = r.accumulator
+      steps += r.steps
+    }
+    expect(steps).toBe(target) // landed on it exactly, no overshoot
+    return state
+  }
+
+  it('the same seed to day 10 at 0.05, 0.5 and 3 d/s is bit-identical: plant, soil and tissue', () => {
+    const slow = toDay(10, 0.05, 0.1) // 0.24 steps a frame
+    const mid = toDay(10, 0.5, 1 / 30) // 0.8
+    const fast = toDay(10, 3, 1 / 30) // 4.8
+    expect(slow.time).toBeCloseTo(10, 9)
+    expect(slow.soil.t).toBeCloseTo(10, 9)
+    expect(slow.height).toBeGreaterThan(createSeedling('sunflower', 'loam').height)
+    for (const other of [mid, fast]) {
+      expect(other.height).toBe(slow.height)
+      expect(other.biomass).toBe(slow.biomass)
+      expect(other.lsystemProgress).toBe(slow.lsystemProgress)
+      expect(other.waterStatus).toBe(slow.waterStatus)
+      expect(other.soil).toEqual(slow.soil) // every field, every typed array, exactly
+      expect(other.tissue).toEqual(slow.tissue)
+      expect(other).toEqual(slow)
+    }
   })
 })
 
@@ -270,25 +323,68 @@ describe('reset state', () => {
 })
 
 describe('purity', () => {
-  const freeze = <T,>(o: T): T => {
-    if (o && typeof o === 'object' && !Object.isFrozen(o)) {
-      Object.freeze(o)
-      for (const v of Object.values(o as object)) freeze(v)
-    }
-    return o
-  }
-
   it('never mutates the snapshot it is given', () => {
-    const s = freeze(seedlingSnapshot())
+    const s = deepFreeze(seedlingSnapshot())
     expect(() => advancePlant(s, 0.3, play(0.1))).not.toThrow()
     expect(s.age).toBe(0)
+    expectNotMutated(s) // the soil's typed arrays cannot be frozen: compared byte for byte
   })
 })
 
 describe('the stepper shape is generic (gem / parasite can reuse it)', () => {
-  it('advanceClock steps any (state, days) => state', () => {
+  it('advanceClock steps any (state, days) => state, in the plant quantum by default', () => {
     const r = advanceClock(0, (n, days) => n + days, 0, play(0.1, 2))
-    expect(r.steps).toBe(3)
-    expect(r.state).toBeCloseTo(0.2, 12) // 0.1 s × 2 days/s
+    expect(r.steps).toBe(9) // 0.1 s × 2 d/s × 48 steps/d = 9.6 owed
+    expect(r.state).toBeCloseTo(9 * PLANT_STEP_DAYS, 12)
+    expect(r.accumulator).toBeCloseTo(0.6, 9)
+  })
+
+  it('takes its own step size and cap', () => {
+    const r = advanceClock(0, (n, days) => n + days, 0, play(0.1, 2), { stepDays: 0.05, maxSteps: 3 })
+    expect(r.steps).toBe(3) // 4 owed, capped
+    expect(r.state).toBeCloseTo(0.15, 12)
+  })
+})
+
+describe('the crystal has its own cadence', () => {
+  const quartz = () => createCrystalState('quartz', GEMSTONE_PRESETS.quartz.defaults)
+  const geo = GEMSTONE_PRESETS.quartz.defaults
+
+  it('is a crystal step every PLANT_STEPS_PER_CRYSTAL_STEP plant steps, of CRYSTAL_STEP_DAYS', () => {
+    expect(PLANT_STEPS_PER_CRYSTAL_STEP).toBe(12)
+    expect(CRYSTAL_STEP_DAYS).toBeCloseTo(PLANT_STEPS_PER_CRYSTAL_STEP * PLANT_STEP_DAYS, 12)
+    const c0 = quartz()
+    const idle = advanceCrystal(c0, 'quartz', geo, 0, 11)
+    expect(idle.crystal).toBe(c0) // same object: nothing to write
+    expect(idle).toMatchObject({ owed: 11, steps: 0 })
+    const due = advanceCrystal(c0, 'quartz', geo, idle.owed, 1)
+    expect(due).toMatchObject({ owed: 0, steps: 1 })
+    expect(due.crystal).toEqual(stepCrystal(c0, 'quartz', geo, CRYSTAL_STEP_DAYS))
+  })
+
+  it('does not depend on how the plant steps were split across frames', () => {
+    let one = { crystal: quartz(), owed: 0, steps: 0 }
+    for (let i = 0; i < 100; i++) one = advanceCrystal(one.crystal, 'quartz', geo, one.owed, 1)
+    const all = advanceCrystal(quartz(), 'quartz', geo, 0, 100)
+    expect(one.crystal).toEqual(all.crystal)
+    expect(one.owed).toBe(100 % 12)
+  })
+
+  it('pins the result: the crystal at day N matches the old per-plant-step cadence, within tolerance', () => {
+    // Before, the crystal took a step on every plant step (1/30 d at 1 d/s). Now it takes one every
+    // 0.25 d. Growth is an integral of the same rates, so day N agrees closely; the lattice counters
+    // and the nucleation count are stochastic in step size, so they are not pinned.
+    const days = 20
+    for (const id of Object.keys(GEMSTONE_PRESETS) as (keyof typeof GEMSTONE_PRESETS)[]) {
+      const g = GEMSTONE_PRESETS[id].defaults
+      let old = createCrystalState(id, g)
+      for (let i = 0; i < days * 30; i++) old = stepCrystal(old, id, g, 1 / 30)
+      const now = advanceCrystal(createCrystalState(id, g), id, g, 0, days * 48)
+      expect(now.owed).toBe(0)
+      expect(now.crystal.age).toBeCloseTo(old.age, 9)
+      const hero = (c: typeof old) => c.nuclei[0].radius
+      expect(Math.abs(hero(now.crystal) - hero(old)) / hero(old)).toBeLessThan(0.02)
+      now.crystal.h.forEach((h, f) => expect(Math.abs(h - old.h[f]) / old.h[f]).toBeLessThan(0.02))
+    }
   })
 })

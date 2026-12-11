@@ -189,7 +189,7 @@ export class RootPose {
   }
 
   update(soil: Pick<SoilState, 'rootDepth' | 'rootFront'>): PosedRoots {
-    const key = `${soil.rootDepth.toFixed(3)}|${soil.rootFront.map((f) => f.toFixed(2)).join(',')}`
+    const key = `${soil.rootDepth.toFixed(3)}|${Array.from(soil.rootFront, (f) => f.toFixed(2)).join(',')}`
     if (key !== this.key) {
       this.key = key
       poseRoots(this.skeleton, this.def, soil, this.posed)

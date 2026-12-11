@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSeedling, stepPlant, type PlantSnapshot } from './clock'
-import { createCrystalState } from './CrystalGrowth'
-import { GEMSTONE_PRESETS } from './GemstonePresets'
+import { createSeedling, PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
 import { SPECIES_LSYSTEMS, architectureCap } from './LSystem'
 import { MAX_ITERATIONS, MIN_ITERATIONS, stageOf } from './LSystemMorph'
 import {
@@ -361,16 +359,15 @@ describe('through the plant step (soil, tissue, crystal)', () => {
     return {
       species,
       soilProfile: 'loam',
-      gemstone: 'quartz',
-      geology: { ...GEMSTONE_PRESETS.quartz.defaults },
       weather,
       ...createSeedling(species, 'loam'),
-      crystal: createCrystalState('quartz', GEMSTONE_PRESETS.quartz.defaults),
     }
   }
-  const advance = (from: PlantSnapshot, steps: number, days = 1 / 30) => {
+  /** `n` simulated days of fixed plant steps (what the clock runs). */
+  const advance = (from: PlantSnapshot, n: number) => {
     let s = from
-    for (let i = 0; i < steps; i++) s = stepPlant(s, days)
+    const steps = Math.round(n / PLANT_STEP_DAYS)
+    for (let i = 0; i < steps; i++) s = stepPlant(s)
     return s
   }
   const weather = { temperature: 20, humidity: 0.5, light: 0.8, precipitation: 0, wind: 4 }
@@ -380,34 +377,34 @@ describe('through the plant step (soil, tissue, crystal)', () => {
   })
 
   it('two species left under the same weather for the same steps end at different heights and water status', () => {
-    const a = advance(snapshot('sunflower', weather), 30 * 60)
-    const b = advance(snapshot('oak', weather), 30 * 60)
+    const a = advance(snapshot('sunflower', weather), 60)
+    const b = advance(snapshot('oak', weather), 60)
     expect(Math.abs(a.height - b.height)).toBeGreaterThan(0.05)
     expect(Math.abs(a.waterStatus - b.waterStatus)).toBeGreaterThan(0.005)
     expect(a.age).toBe(b.age)
   })
 
   it('switching the species in the snapshot swaps the physiology the stepper uses', () => {
-    const base = advance(snapshot('sunflower', weather), 60)
-    const swapped = advance({ ...base, species: 'oak', ...createSeedling('oak', 'loam') }, 60)
-    const fresh = advance(snapshot('oak', weather), 60)
+    const base = advance(snapshot('sunflower', weather), 2)
+    const swapped = advance({ ...base, species: 'oak', ...createSeedling('oak', 'loam') }, 2)
+    const fresh = advance(snapshot('oak', weather), 2)
     expect(swapped.height).toBeCloseTo(fresh.height, 12)
     expect(swapped.lsystemProgress).toBeCloseTo(fresh.lsystemProgress, 12)
   })
 
   it('water falls in drought and recovers under rain, through the soil', () => {
     const dryWeather = { ...weather, precipitation: 0, humidity: 0.4 }
-    let s = advance(snapshot('sunflower', { ...weather, precipitation: 5 }), 30 * 5)
+    let s = advance(snapshot('sunflower', { ...weather, precipitation: 5 }), 5)
     expect(s.waterStatus).toBeGreaterThan(0.95)
-    s = advance({ ...s, weather: dryWeather }, 30 * 40, 0.1) // 120 days without rain
+    s = advance({ ...s, weather: dryWeather }, 120) // 120 days without rain
     const dry = s.waterStatus
     expect(dry).toBeLessThan(0.7)
-    s = advance({ ...s, weather: { ...weather, precipitation: 8 } }, 30 * 15)
+    s = advance({ ...s, weather: { ...weather, precipitation: 8 } }, 15)
     expect(s.waterStatus).toBeGreaterThan(dry + 0.15)
   })
 
   it('the soil is stepped at the physiology growth rate: a stalled plant sends no roots down', () => {
-    const cold = advance(snapshot('sunflower', { ...weather, temperature: 2 }), 30 * 30)
+    const cold = advance(snapshot('sunflower', { ...weather, temperature: 2 }), 30)
     expect(cold.biomass).toBeCloseTo(0.1, 12)
     expect(cold.lsystemIterations).toBe(MIN_ITERATIONS)
     expect(cold.soil.rootDepth).toBeCloseTo(snapshot('sunflower', weather).soil.rootDepth, 6)

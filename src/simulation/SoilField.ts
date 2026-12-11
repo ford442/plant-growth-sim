@@ -306,16 +306,19 @@ export interface SoilNodule {
 export interface SoilState {
   t: number // days
   temperature: number // °C (lags the air)
+  // The fields are Float64Arrays (SOIL_CELLS per cell field, SOIL_COLS per column field),
+  // row-major (`cellIndex`). A state is a value: `stepSoil` allocates the arrays of the state it
+  // returns and never writes into the ones it was given.
   /** Water as a fraction of the cell's original pore space (≤ 1 − cement). */
-  water: number[]
-  silica: number[] // dissolved silica amount (concentration × water)
-  calcium: number[] // dissolved calcium carbonate amount
-  exchange: number[] // exchangeable calcium on clay / humus
-  cementSilica: number[] // pore fraction filled by silica cement
-  cementCalcite: number[] // pore fraction filled by calcite cement
-  roots: number[] // root density 0–1
-  rootFront: number[] // per column: depth (m) the roots reach now
-  rootReach: number[] // per column: deepest the roots have ever reached (hardpans below it no longer stop them)
+  water: Float64Array
+  silica: Float64Array // dissolved silica amount (concentration × water)
+  calcium: Float64Array // dissolved calcium carbonate amount
+  exchange: Float64Array // exchangeable calcium on clay / humus
+  cementSilica: Float64Array // pore fraction filled by silica cement
+  cementCalcite: Float64Array // pore fraction filled by calcite cement
+  roots: Float64Array // root density 0–1
+  rootFront: Float64Array // per column: depth (m) the roots reach now
+  rootReach: Float64Array // per column: deepest the roots have ever reached (hardpans below it no longer stop them)
   rootDepth: number // m, where the deepest roots would be if nothing stopped them
   /** Depth (m) where a hardpan stops the main root, or null. */
   blockedAt: number | null
@@ -331,7 +334,7 @@ export interface SoilState {
    * `uptake` × the canopy width in columns, and it is what the Roots view's
    * water flow animates (a particle leaves each cell in proportion to it).
    */
-  uptakeField: number[]
+  uptakeField: Float64Array
   evaporation: number // bare-surface evaporation, slice mean
   drainage: number // deep drainage out of the slice, slice mean
   supply: number // 0–1 water uptake ÷ demand
@@ -370,24 +373,24 @@ export function createSoilState(
   temperature = 18,
 ): SoilState {
   const p = SOIL_PROFILES[profileId]
-  const water: number[] = []
-  const silica: number[] = []
-  const calcium: number[] = []
-  const exchange: number[] = []
+  const water = new Float64Array(SOIL_CELLS)
+  const silica = new Float64Array(SOIL_CELLS)
+  const calcium = new Float64Array(SOIL_CELLS)
+  const exchange = new Float64Array(SOIL_CELLS)
   for (let row = 0; row < SOIL_ROWS; row++) {
     // moister with depth: a soil a few days after rain
     const w = Math.min(0.95, p.fieldCapacity + 0.08 + 0.12 * (row / SOIL_ROWS))
     const ceqCa = calciteSolubility(temperature, 1)
     for (let col = 0; col < SOIL_COLS; col++) {
-      water.push(w)
-      silica.push(p.silica0 * silicaSolubility(temperature) * w)
-      calcium.push(p.calcium0 * ceqCa * w)
-      exchange.push(p.calcium0 * ceqCa * p.fieldCapacity * p.exchange)
+      const i = cellIndex(col, row)
+      water[i] = w
+      silica[i] = p.silica0 * silicaSolubility(temperature) * w
+      calcium[i] = p.calcium0 * ceqCa * w
+      exchange[i] = p.calcium0 * ceqCa * p.fieldCapacity * p.exchange
     }
   }
-  const zeros = () => new Array<number>(SOIL_CELLS).fill(0)
-  const cementSilica = zeros()
-  const cementCalcite = zeros()
+  const cementSilica = new Float64Array(SOIL_CELLS)
+  const cementCalcite = new Float64Array(SOIL_CELLS)
   const root = rootSystem(species)
   const field = rootField(root, SEEDLING_ROOT_DEPTH, cementSilica, cementCalcite)
   return {
@@ -409,7 +412,7 @@ export function createSoilState(
     rng: seed >>> 0,
     demand: 0,
     uptake: 0,
-    uptakeField: zeros(),
+    uptakeField: new Float64Array(SOIL_CELLS),
     evaporation: 0,
     drainage: 0,
     supply: 1,
@@ -429,7 +432,7 @@ export function createSoilState(
  * `below` (the depth roots there have already reached), or Infinity. A hardpan
  * stops roots that have not crossed it yet; roots it engulfs keep working.
  */
-function hardpanTop(cementSilica: number[], cementCalcite: number[], col: number, below: number): number {
+function hardpanTop(cementSilica: ArrayLike<number>, cementCalcite: ArrayLike<number>, col: number, below: number): number {
   for (let row = 0; row < SOIL_ROWS; row++) {
     const i = cellIndex(col, row)
     if (row * CELL_H >= below - 1e-9 && cementSilica[i] + cementCalcite[i] >= HARDPAN) return row * CELL_H
@@ -443,10 +446,15 @@ export function rootSpread(def: RootSystemDef, depth: number): number {
 }
 
 export interface RootFieldResult {
-  roots: number[] // density per cell
-  fronts: number[] // per column: depth (m) roots can reach there now (root front, or a hardpan above it)
-  reach: number[] // per column: deepest the roots have ever reached
+  roots: Float64Array // density per cell
+  fronts: Float64Array // per column: depth (m) roots can reach there now (root front, or a hardpan above it)
+  reach: Float64Array // per column: deepest the roots have ever reached
   blockedAt: number | null // hardpan depth under the stem, if it stops the main root
+}
+
+/** A {@link RootFieldResult} that {@link rootFieldInto} fills in place, plus whether `reach` moved. */
+interface RootFieldBuffers extends RootFieldResult {
+  reachChanged: boolean
 }
 
 /**
@@ -458,19 +466,44 @@ export interface RootFieldResult {
 export function rootField(
   def: RootSystemDef,
   depth: number,
-  cementSilica: number[],
-  cementCalcite: number[],
-  reach: number[] = new Array<number>(SOIL_COLS).fill(0),
+  cementSilica: ArrayLike<number>,
+  cementCalcite: ArrayLike<number>,
+  reach: ArrayLike<number> = new Float64Array(SOIL_COLS),
 ): RootFieldResult {
-  const roots = new Array<number>(SOIL_CELLS).fill(0)
-  const fronts = new Array<number>(SOIL_COLS).fill(0)
-  const nextReach = reach.slice()
+  const out: RootFieldBuffers = {
+    roots: new Float64Array(SOIL_CELLS),
+    fronts: new Float64Array(SOIL_COLS),
+    reach: new Float64Array(SOIL_COLS),
+    blockedAt: null,
+    reachChanged: false,
+  }
+  rootFieldInto(out, def, depth, cementSilica, cementCalcite, reach)
+  return out
+}
+
+/**
+ * {@link rootField} written into `out` instead of allocating. `out.reach` may be
+ * the very array passed as `reach` (each column reads its own entry before
+ * writing it); `out.roots` and `out.fronts` are cleared and refilled.
+ */
+function rootFieldInto(
+  out: RootFieldBuffers,
+  def: RootSystemDef,
+  depth: number,
+  cementSilica: ArrayLike<number>,
+  cementCalcite: ArrayLike<number>,
+  reach: ArrayLike<number>,
+): void {
+  const { roots, fronts, reach: nextReach } = out
+  roots.fill(0)
   const spread = rootSpread(def, depth)
   const centre = SOIL_COLS / 2 // the stem sits between cols centre-1 and centre
   let blockedAt: number | null = null
+  let reachChanged = false
   for (let col = 0; col < SOIL_COLS; col++) {
     const x = cellX(col)
-    const pan = hardpanTop(cementSilica, cementCalcite, col, reach[col])
+    const reachHere = reach[col]
+    const pan = hardpanTop(cementSilica, cementCalcite, col, reachHere)
     const front = Math.min(depth, pan)
     if ((col === centre || col === centre - 1) && pan < depth) blockedAt = blockedAt === null ? pan : Math.min(blockedAt, pan)
     const efold = def.concentration * front + 0.08
@@ -488,9 +521,12 @@ export function rootField(
       if (r > 0.04) deepest = z
     }
     fronts[col] = front
-    if (deepest > 0) nextReach[col] = Math.max(reach[col], Math.min(front, deepest + CELL_H / 2))
+    const next = deepest > 0 ? Math.max(reachHere, Math.min(front, deepest + CELL_H / 2)) : reachHere
+    if (next !== reachHere) reachChanged = true
+    nextReach[col] = next
   }
-  return { roots, fronts, reach: nextReach, blockedAt }
+  out.blockedAt = blockedAt
+  out.reachChanged = reachChanged
 }
 
 // ---------------------------------------------------------------------------
@@ -499,6 +535,67 @@ export function rootField(
 
 /** Concentration of an amount in a water fraction (guards dry cells). */
 const conc = (amount: number, water: number) => amount / Math.max(water, 1e-3)
+
+/** The two minerals in the order the chemistry visits them (and draws random numbers). */
+const MINERAL_ORDER: readonly SoilMineral[] = ['silica', 'calcite']
+
+/** Weatherable parent fraction per row, per profile: depends on nothing that changes. */
+const PARENT_BY_ROW: Record<SoilProfileId, Float64Array> = (() => {
+  const table = {} as Record<SoilProfileId, Float64Array>
+  for (const id of SOIL_PROFILE_IDS) {
+    const rows = new Float64Array(SOIL_ROWS)
+    for (let row = 0; row < SOIL_ROWS; row++) rows[row] = parentFraction(SOIL_PROFILES[id], cellZ(row))
+    table[id] = rows
+  }
+  return table
+})()
+
+/**
+ * Scratch space for one `stepSoil` call. `stepSoil` is synchronous and never
+ * re-enters itself, so these are allocated once at module load and reused by
+ * every call, whichever individual's soil it is stepping: nothing in them
+ * survives a call, and nothing returned from `stepSoil` aliases them.
+ */
+const scratch = {
+  cap: new Float64Array(SOIL_CELLS), // open pore fraction per cell, valid for the water phase of a substep
+  dw: new Float64Array(SOIL_CELLS), // capillary water exchange
+  dsi: new Float64Array(SOIL_CELLS),
+  dca: new Float64Array(SOIL_CELLS),
+  pot: new Float64Array(SOIL_CELLS), // root uptake potential
+  pco2: new Float64Array(SOIL_CELLS),
+  sat: new Float64Array(SOIL_CELLS), // water ÷ open pore fraction, per cell
+  cSi: new Float64Array(SOIL_CELLS), // dissolved concentrations at the start of the capillary pass
+  cCa: new Float64Array(SOIL_CELLS),
+  nodule: new Int32Array(SOIL_CELLS), // index into the nodule list per cell, −1 for none
+}
+
+/**
+ * Capillary flow and solute diffusion across one cell face (Jacobi: reads the
+ * water/solute fields and the per-cell `sat` / `cSi` / `cCa` the caller derived
+ * from them, accumulates into the `d*` buffers).
+ */
+function exchangeAcross(a: number, b: number, kw: number, ks: number, water: Float64Array): void {
+  const { cap, dw, dsi, dca, sat, cSi, cCa } = scratch
+  // water flows down the relative-saturation gradient, carrying solute upwind
+  const q = (kw * (sat[a] - sat[b]) * Math.min(cap[a], cap[b])) / 2
+  const src = q > 0 ? a : b
+  const csi = cSi[src]
+  const cca = cCa[src]
+  dw[a] -= q
+  dw[b] += q
+  dsi[a] -= q * csi
+  dsi[b] += q * csi
+  dca[a] -= q * cca
+  dca[b] += q * cca
+  // molecular diffusion
+  const wm = Math.min(water[a], water[b]) / 2
+  const fsi = ks * wm * (cSi[a] - cSi[b])
+  const fca = ks * wm * (cCa[a] - cCa[b])
+  dsi[a] -= fsi
+  dsi[b] += fsi
+  dca[a] -= fca
+  dca[b] += fca
+}
 
 export function stepSoil(
   state: SoilState,
@@ -511,18 +608,44 @@ export function stepSoil(
   const p = SOIL_PROFILES[profileId]
   const root = rootSystem(plant.species)
   const poreMM = p.porosity * CELL_MM // mm of water in a full cell
+  const parentRows = PARENT_BY_ROW[profileId]
+  const { cap, dw, dsi, dca, pot, pco2, sat, cSi, cCa, nodule } = scratch
 
+  // The state we return owns these arrays; the one we were given is never written.
   const water = state.water.slice()
   const silica = state.silica.slice()
   const calcium = state.calcium.slice()
   const exchange = state.exchange.slice()
   const cementSi = state.cementSilica.slice()
   const cementCa = state.cementCalcite.slice()
-  let roots = state.roots
-  let reach = state.rootReach
-  let nodules = state.nodules.map((n) => ({ ...n }))
-  const noduleAt = new Map<number, SoilNodule>()
-  for (const n of nodules) noduleAt.set(cellIndex(n.col, n.row), n)
+  const cellUptake = new Float64Array(SOIL_CELLS) // mm drawn from each cell over the step → uptakeField
+  // roots: read from the incoming state until the first substep has written our own
+  const field: RootFieldBuffers = {
+    roots: new Float64Array(SOIL_CELLS),
+    fronts: new Float64Array(SOIL_COLS),
+    reach: new Float64Array(SOIL_COLS),
+    blockedAt: state.blockedAt,
+    reachChanged: false,
+  }
+  let roots: Float64Array = state.roots
+  let reach: Float64Array = state.rootReach
+  let fieldWritten = false
+
+  // Nodules are copied only when one changes (and only the one that changes).
+  let nodules = state.nodules
+  let ownNodules = false
+  const ownList = () => {
+    if (!ownNodules) {
+      nodules = nodules.slice()
+      ownNodules = true
+    }
+  }
+  const indexNodules = () => {
+    nodule.fill(-1)
+    for (let k = 0; k < nodules.length; k++) nodule[cellIndex(nodules[k].col, nodules[k].row)] = k
+  }
+  indexNodules()
+
   let { rng, nextId, rootDepth } = state
   let temperature = state.temperature
   let leachedSilica = state.leachedSilica
@@ -531,20 +654,20 @@ export function stepSoil(
   let canopy = 1 // canopy width in columns (for per-area diagnostics)
   let sumDemand = 0
   let sumUptake = 0
-  const cellUptake = new Array<number>(SOIL_CELLS).fill(0) // mm drawn from each cell over the step
   let sumEvap = 0
   let sumDrain = 0
   let supply = state.supply
 
-  const cap = (i: number) => Math.max(0.02, 1 - cementSi[i] - cementCa[i])
   const steps = Math.max(1, Math.ceil(days / MAX_SUBSTEP))
   const dt = days / steps
-  const pco2 = new Array<number>(SOIL_CELLS)
 
   for (let s = 0; s < steps; s++) {
     // soil temperature lags the air by ~2 days
     temperature += (weather.temperature - temperature) * (1 - Math.exp(-dt / 2))
     const vpd = clamp01((temperature + 5) / 30) * (0.35 + 0.65 * (1 - weather.humidity)) * (1 + 0.05 * weather.wind)
+
+    // open pore fraction of every cell (cement only changes in the chemistry below)
+    for (let i = 0; i < SOIL_CELLS; i++) cap[i] = Math.max(0.02, 1 - cementSi[i] - cementCa[i])
 
     // --- 1a. infiltration: rain fills the top, the overflow cascades down ---
     const rain = (weather.precipitation * 24 * dt) / poreMM // in pore fractions
@@ -552,7 +675,7 @@ export function stepSoil(
       let add = rain
       for (let row = 0; row < 4 && add > 0; row++) {
         const i = cellIndex(col, row)
-        const room = Math.max(0, cap(i) - water[i])
+        const room = Math.max(0, cap[i] - water[i])
         const take = Math.min(room, add)
         water[i] += take
         add -= take
@@ -563,7 +686,7 @@ export function stepSoil(
     // --- 1b. surface evaporation (solutes stay behind) ---
     for (let col = 0; col < SOIL_COLS; col++) {
       const i = cellIndex(col, 0)
-      const e = Math.min(water[i] * 0.5, ((EVAP * vpd * (water[i] / cap(i))) * dt) / poreMM)
+      const e = Math.min(water[i] * 0.5, ((EVAP * vpd * (water[i] / cap[i])) * dt) / poreMM)
       water[i] -= e
       sumEvap += e * poreMM
     }
@@ -573,12 +696,12 @@ export function stepSoil(
     for (let row = SOIL_ROWS - 1; row >= 0; row--) {
       for (let col = 0; col < SOIL_COLS; col++) {
         const i = cellIndex(col, row)
-        const excess = water[i] - p.fieldCapacity * cap(i)
+        const excess = water[i] - p.fieldCapacity * cap[i]
         if (excess <= 0) continue
         // cemented pores also conduct less
-        let q = excess * kd * cap(i)
+        let q = excess * kd * cap[i]
         const below = row + 1 < SOIL_ROWS ? cellIndex(col, row + 1) : -1
-        if (below >= 0) q = Math.min(q, Math.max(0, cap(below) - water[below]))
+        if (below >= 0) q = Math.min(q, Math.max(0, cap[below] - water[below]))
         if (q <= 0) continue
         const f = q / water[i]
         const qs = silica[i] * f
@@ -600,39 +723,21 @@ export function stepSoil(
 
     // --- 1d. capillary redistribution + solute diffusion (Jacobi) ---
     {
-      const dw = new Array<number>(SOIL_CELLS).fill(0)
-      const dsi = new Array<number>(SOIL_CELLS).fill(0)
-      const dca = new Array<number>(SOIL_CELLS).fill(0)
+      dw.fill(0)
+      dsi.fill(0)
+      dca.fill(0)
+      for (let i = 0; i < SOIL_CELLS; i++) {
+        sat[i] = water[i] / cap[i]
+        cSi[i] = conc(silica[i], water[i])
+        cCa[i] = conc(calcium[i], water[i])
+      }
       const kw = DIFF_WATER * dt
       const ks = DIFF_SOLUTE * dt
-      const pair = (a: number, b: number) => {
-        const ca = cap(a)
-        const cb = cap(b)
-        // water flows down the relative-saturation gradient, carrying solute upwind
-        const q = (kw * (water[a] / ca - water[b] / cb) * Math.min(ca, cb)) / 2
-        const src = q > 0 ? a : b
-        const csi = conc(silica[src], water[src])
-        const cca = conc(calcium[src], water[src])
-        dw[a] -= q
-        dw[b] += q
-        dsi[a] -= q * csi
-        dsi[b] += q * csi
-        dca[a] -= q * cca
-        dca[b] += q * cca
-        // molecular diffusion
-        const wm = Math.min(water[a], water[b]) / 2
-        const fsi = ks * wm * (conc(silica[a], water[a]) - conc(silica[b], water[b]))
-        const fca = ks * wm * (conc(calcium[a], water[a]) - conc(calcium[b], water[b]))
-        dsi[a] -= fsi
-        dsi[b] += fsi
-        dca[a] -= fca
-        dca[b] += fca
-      }
       for (let row = 0; row < SOIL_ROWS; row++) {
         for (let col = 0; col < SOIL_COLS; col++) {
           const i = cellIndex(col, row)
-          if (col + 1 < SOIL_COLS) pair(i, i + 1)
-          if (row + 1 < SOIL_ROWS) pair(i, i + SOIL_COLS)
+          if (col + 1 < SOIL_COLS) exchangeAcross(i, i + 1, kw, ks, water)
+          if (row + 1 < SOIL_ROWS) exchangeAcross(i, i + SOIL_COLS, kw, ks, water)
         }
       }
       for (let i = 0; i < SOIL_CELLS; i++) {
@@ -648,12 +753,13 @@ export function stepSoil(
     const canopyCols = (2 * rootSpread(root, rootDepth) * Math.min(1, size)) / CELL_W
     const demand = DEMAND * size * clamp01(weather.light) * vpd * canopyCols
     let potential = 0
-    const pot = new Array<number>(SOIL_CELLS).fill(0)
+    pot.fill(0)
     const band = (p.fieldCapacity - WILT) || 0.3
     for (let i = 0; i < SOIL_CELLS; i++) {
       if (roots[i] <= 0) continue
       // hydraulic conductivity of drying soil collapses faster than its water content
-      const avail = clamp01((water[i] / cap(i) - WILT) / band) ** 1.5
+      const x = clamp01((water[i] / cap[i] - WILT) / band)
+      const avail = x > 0 && x < 1 ? x ** 1.5 : x // (0 and 1 are their own powers: wet and dry cells skip the pow)
       pot[i] = roots[i] * K_ROOT * avail
       potential += pot[i]
     }
@@ -662,7 +768,7 @@ export function stepSoil(
     if (actual > 0 && potential > 0) {
       for (let i = 0; i < SOIL_CELLS; i++) {
         if (pot[i] <= 0) continue
-        const floor = WILT * cap(i)
+        const floor = WILT * cap[i]
         const take = Math.min((actual * pot[i]) / potential / poreMM, Math.max(0, water[i] - floor))
         if (take <= 0) continue
         const cCa = conc(calcium[i], water[i])
@@ -681,13 +787,16 @@ export function stepSoil(
     const kx = 1 - Math.exp(-EXCHANGE_RATE * dt)
     const wr = weatheringRate(temperature)
     const ceqSi = silicaSolubility(temperature)
+    const calciteTemp = Math.exp(-0.012 * (temperature - 20)) // calciteSolubility's temperature factor
+    const dissolveK = 1 - Math.exp(-4 * dt) // share of the undersaturation a cell can dissolve this substep
     for (let i = 0; i < SOIL_CELLS; i++) {
       const row = Math.floor(i / SOIL_COLS)
       const R = roots[i]
       const w = water[i]
       pco2[i] = rhizospherePco2(R, plant.activity)
       if (w < 1e-3) continue
-      const ceqCa = calciteSolubility(temperature, pco2[i])
+      // (root-free soil air has pCO₂ = 1 and cbrt(1) = 1, so the cube root is only paid where roots are)
+      const ceqCa = R > 0 ? Math.cbrt(Math.max(0.05, pco2[i])) * calciteTemp : calciteTemp
 
       // exchangeable calcium buffers the solution: the pool holds `exchange`
       // times what a soil at field capacity holds in solution at the same concentration
@@ -699,25 +808,26 @@ export function stepSoil(
         calcium[i] += f
       }
 
-      const parent = parentFraction(p, cellZ(row))
-      for (const mineral of ['silica', 'calcite'] as const) {
-        const amount = mineral === 'silica' ? silica : calcium
-        const cement = mineral === 'silica' ? cementSi : cementCa
-        const ceq = mineral === 'silica' ? ceqSi : ceqCa
+      const parent = parentRows[row]
+      for (let m = 0; m < 2; m++) {
+        const mineral = MINERAL_ORDER[m]
+        const amount = m === 0 ? silica : calcium
+        const cement = m === 0 ? cementSi : cementCa
+        const ceq = m === 0 ? ceqSi : ceqCa
         const S = conc(amount[i], w) / ceq
-        const m = MINERALS[mineral]
+        const md = MINERALS[mineral]
         if (S < 1) {
           // dissolve earlier cement first, then parent material (root exudates attack silicates)
-          let room = (ceq * w - amount[i]) * (1 - Math.exp(-4 * dt))
+          let room = (ceq * w - amount[i]) * dissolveK
           const back = Math.min(cement[i], CEMENT_DISSOLVE * wr * (1 - S) * dt, room * CEMENT_PER_UNIT)
           cement[i] -= back
           amount[i] += back / CEMENT_PER_UNIT
           room -= back / CEMENT_PER_UNIT
-          const k = mineral === 'silica' ? p.silicaWeathering * (1 + ROOT_ACID * R) : p.calciteWeathering
+          const k = m === 0 ? p.silicaWeathering * (1 + ROOT_ACID * R) : p.calciteWeathering
           amount[i] += Math.max(0, Math.min(room, k * parent * wr * (1 - S) * ceq * w * dt))
-        } else if (S > m.cementS) {
-          const excess = (S - m.cementS) * ceq * w
-          const prec = excess * (1 - Math.exp(-m.cementRate * dt))
+        } else if (S > md.cementS) {
+          const excess = (S - md.cementS) * ceq * w
+          const prec = excess * (1 - Math.exp(-md.cementRate * dt))
           const room = (MAX_CEMENT - cementSi[i] - cementCa[i]) / CEMENT_PER_UNIT
           const take = Math.max(0, Math.min(prec, room))
           amount[i] -= take
@@ -725,11 +835,12 @@ export function stepSoil(
         }
 
         // nodules: growth / dissolution on an existing one, or nucleation
-        const n = noduleAt.get(i)
+        const k = nodule[i]
+        const n = k >= 0 ? nodules[k] : undefined
         const S2 = conc(amount[i], w) / ceq
         if (n && n.mineral === mineral) {
           const sigma = S2 - 1
-          let dr = m.growth * wr * growthLaw(sigma, m.sigmaCrit) * dt
+          let dr = md.growth * wr * growthLaw(sigma, md.sigmaCrit) * dt
           if (sigma < 0) dr *= 0.35 // dissolution only works at the outer rind
           const r0 = n.radius
           let r1 = Math.min(MAX_NODULE_RADIUS, Math.max(0, r0 + dr))
@@ -743,14 +854,23 @@ export function stepSoil(
             }
           }
           amount[i] = Math.max(0, amount[i] - dAmount)
-          n.radius = r1
+          if (r1 !== r0) {
+            ownList()
+            nodules[k] = { ...n, radius: r1 }
+          }
         } else if (!n && row > 0 && S2 > NUCLEATION_S && nodules.length < MAX_NODULES) {
           // (the surface row only crusts: nodules need a little burial)
-          const ln = Math.log(S2)
-          const J = m.j0 * (1 + m.rootTemplate * R) * Math.exp(-m.barrier / (ln * ln))
           let u: number
           ;[u, rng] = rand(rng)
-          if (u < J * dt) {
+          // J ≤ j0 · (1 + template · R) because exp(−B / ln²S) ≤ 1, so almost every draw is
+          // rejected without paying for the log and the exp
+          const ceilingJ = md.j0 * (1 + md.rootTemplate * R)
+          let nucleate = false
+          if (u < ceilingJ * dt) {
+            const ln = Math.log(S2)
+            nucleate = u < ceilingJ * Math.exp(-md.barrier / (ln * ln)) * dt
+          }
+          if (nucleate) {
             let jx: number, jz: number
             ;[jx, rng] = rand(rng)
             ;[jz, rng] = rand(rng)
@@ -765,32 +885,37 @@ export function stepSoil(
               jx: jx - 0.5,
               jz: jz - 0.5,
             }
+            ownList()
+            nodule[i] = nodules.length
             nodules.push(nod)
-            noduleAt.set(i, nod)
             amount[i] = Math.max(0, amount[i] - ((4 / 3) * Math.PI * 1.5 ** 3) / NODULE_MM3_PER_UNIT)
           }
         }
       }
       // cement squeezes water out of the pores it fills
-      water[i] = Math.min(water[i], cap(i))
+      water[i] = Math.min(water[i], Math.max(0.02, 1 - cementSi[i] - cementCa[i]))
     }
-    nodules = nodules.filter((n) => {
-      if (n.radius > 0.5) return true
-      noduleAt.delete(cellIndex(n.col, n.row))
-      return false
-    })
+    if (nodules.some((n) => n.radius <= 0.5)) {
+      ownList()
+      nodules = nodules.filter((n) => n.radius > 0.5)
+      indexNodules()
+    }
 
     // --- 4. roots deepen with growth, up to the species' depth ---
     rootDepth = Math.min(
       root.maxDepth,
       rootDepth + ROOT_SPEED * clamp01(plant.growth) * (1 - rootDepth / (root.maxDepth + 0.05)) * dt,
     )
-    const f = rootField(root, rootDepth, cementSi, cementCa, reach)
-    roots = f.roots
-    reach = f.reach
+    rootFieldInto(field, root, rootDepth, cementSi, cementCa, reach)
+    fieldWritten = true
+    roots = field.roots
+    reach = field.reach
   }
 
-  const field = rootField(root, rootDepth, cementSi, cementCa, reach)
+  // The loop's last root field was computed against the reach the roots had *before* it;
+  // when that moved, the field the plant sees afterwards is one more pass on the new reach.
+  // (When it did not, a second pass would return exactly the same numbers.)
+  if (fieldWritten && field.reachChanged) rootFieldInto(field, root, rootDepth, cementSi, cementCa, reach)
   // the plant cannot pull a taproot past a hardpan: the front waits on top of it
   if (field.blockedAt !== null) rootDepth = Math.min(rootDepth, field.blockedAt + CELL_H * 0.5)
 
@@ -806,6 +931,8 @@ export function stepSoil(
     pSum += R * pco2[i]
   }
   const nutrient = rSum > 0 ? clamp01(caSum / rSum / CA_NEED) : 0
+
+  for (let i = 0; i < SOIL_CELLS; i++) cellUptake[i] /= days
 
   return {
     t: state.t + days,
@@ -826,7 +953,7 @@ export function stepSoil(
     rng,
     demand: sumDemand / days / canopy,
     uptake: sumUptake / days / canopy,
-    uptakeField: cellUptake.map((mm) => mm / days),
+    uptakeField: cellUptake,
     evaporation: sumEvap / days / SOIL_COLS,
     drainage: sumDrain / days / SOIL_COLS,
     supply,

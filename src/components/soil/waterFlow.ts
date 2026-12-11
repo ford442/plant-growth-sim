@@ -121,7 +121,7 @@ export class WaterFlow {
    * reach (the sim's density is a smooth field, the drawing is a sketch of it)
    * hands its water to the nearest drawn root instead of losing it.
    */
-  setSources(posed: PosedRoots, uptakeField: readonly number[]): void {
+  setSources(posed: PosedRoots, uptakeField: ArrayLike<number>): void {
     const count = new Int32Array(SOIL_CELLS)
     const cellOfSeg = new Int32Array(posed.count).fill(-1)
     const connected: number[] = []

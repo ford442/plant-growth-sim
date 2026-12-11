@@ -37,7 +37,7 @@ export function WaterFlowLayer({ pose }: { pose: RootPose }) {
   const clock = useRef(REFRESH)
   const stemTop = useRef(0.5)
   const label = useRef<THREE.Group>(null)
-  const seen = useRef<{ version: number; field: readonly number[] | null }>({ version: -1, field: null })
+  const seen = useRef<{ version: number; field: ArrayLike<number> | null }>({ version: -1, field: null })
 
   useEffect(() => {
     // make sure the per-instance colour attribute exists before the first draw
