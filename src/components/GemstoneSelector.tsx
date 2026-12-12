@@ -1,9 +1,9 @@
-import { useSimStore } from '../stores/simStore'
+import { useGemStore } from '../stores/gemStore'
 import { GEMSTONE_IDS, GEMSTONE_PRESETS } from '../simulation/GemstonePresets'
 
 export function GemstoneSelector() {
-  const gemstone = useSimStore((s) => s.gemstone)
-  const setGemstone = useSimStore((s) => s.setGemstone)
+  const gemstone = useGemStore((s) => s.gemstone)
+  const setGemstone = useGemStore((s) => s.setGemstone)
 
   return (
     <div className="species-selector">

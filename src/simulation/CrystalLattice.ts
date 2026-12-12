@@ -213,6 +213,12 @@ export function unitCell(id: LatticeId): UnitCellAtom[] {
   return atoms
 }
 
+/** Complete layers to show beneath the growth front: ~10 Å of crystal (at least 6). */
+export function latticeDepth(id: LatticeId): number {
+  const s = STRUCTURES[id]
+  return Math.max(6, Math.round(10 / (s.cell.c / s.layersPerCell)))
+}
+
 /** Cell vectors in Y-up Cartesian Å (a ∥ X, c ∥ Y). */
 export function cellVectors(id: LatticeId): [Frac, Frac, Frac] {
   const { system, cell } = STRUCTURES[id]

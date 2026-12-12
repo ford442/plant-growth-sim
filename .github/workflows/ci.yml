@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # `eslint . --max-warnings 0` (package.json): a warning fails the build, so none accumulate
       - run: npm run lint
       - run: npm test
       - run: npm run build

@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { clockUsers, startSimClock, tickSimulations, type ClockEnv } from './clockDriver'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clockUsers, registerModeTicker, startSimClock, tickSimulations, type ClockEnv } from './clockDriver'
+import { useGemStore } from './gemStore'
+import { useLyticStore } from './lyticStore'
 import { useModeStore } from './modeStore'
+import { useParasiteStore } from './parasiteStore'
 import { useSimStore } from './simStore'
 import { useTimeStore } from './timeStore'
 import { MAX_FRAME_SECONDS, PLANT_STEP_DAYS } from '../simulation/clock'
@@ -226,4 +229,76 @@ describe('time controls stay on the stores', () => {
     tickSimulations(0.1)
     expect(sim().age).toBeCloseTo(age + 5 * PLANT_STEP_DAYS, 9) // 0.8 owed + 4.8 = 5.6: five run
   })
+})
+
+describe('per-mode tickers', () => {
+  afterEach(() => {
+    registerModeTicker('parasite', () => {}) // do not leak a test ticker into the next test
+    useLyticStore.getState().setActive(false)
+  })
+
+  it('the plant and the crystal tick in every mode, with no ticker registered', () => {
+    for (const mode of ['plant', 'gem', 'parasite'] as const) {
+      useModeStore.setState({ mode })
+      registerModeTicker('parasite', () => {}) // parasite mode with nothing to run still ticks the always-on stores
+      sim().reset()
+      useGemStore.getState().reset()
+      tickSimulations(0.1) // 0.1 d at 1 d/s: four plant steps and 0.4 of a crystal step
+      expect(sim().age).toBeCloseTo(4 * PLANT_STEP_DAYS, 9)
+      expect(useGemStore.getState().clockAccumulator).toBeCloseTo(0.4, 9)
+    }
+  })
+
+  it('a mode\'s ticker runs only while that mode is showing, and gets the clamped frame', () => {
+    const seen: number[] = []
+    registerModeTicker('parasite', (dt) => seen.push(dt))
+    tickSimulations(0.05) // plant mode
+    useModeStore.setState({ mode: 'gem' })
+    tickSimulations(0.05)
+    expect(seen).toEqual([])
+    useModeStore.setState({ mode: 'parasite' })
+    tickSimulations(0.05)
+    tickSimulations(5) // a backgrounded tab: the ticker must not see 5 s
+    tickSimulations(Number.NaN)
+    expect(seen).toEqual([0.05, MAX_FRAME_SECONDS, 0])
+  })
+
+  it('registering again replaces the ticker (a remounted chunk, a hot reload) rather than doubling it', () => {
+    let calls = 0
+    registerModeTicker('parasite', () => calls++)
+    registerModeTicker('parasite', () => calls++)
+    useModeStore.setState({ mode: 'parasite' })
+    tickSimulations(0.05)
+    expect(calls).toBe(1)
+  })
+
+  it('parasite mode: loading its chunk registers the ticker that drives the world, or the lytic sandbox instead of it', async () => {
+    const { tickParasiteMode } = await import('../modes/parasite/runtime') // what the lazy chunk does on load
+    useModeStore.setState({ mode: 'parasite' })
+    useParasiteStore.getState().reset()
+    useLyticStore.getState().replay()
+    const world0 = useParasiteStore.getState().world
+    const lytic0 = useLyticStore.getState().lytic
+
+    // the world is ticked …
+    useTimeStore.getState().setSpeed(3)
+    for (let i = 0; i < 10; i++) tickSimulations(0.1)
+    expect(useParasiteStore.getState().world).not.toBe(world0)
+    expect(useLyticStore.getState().lytic).toBe(lytic0)
+
+    // … until the sandbox view is mounted, which takes the clock instead of it
+    const world1 = useParasiteStore.getState().world
+    useLyticStore.getState().setActive(true)
+    for (let i = 0; i < 10; i++) tickSimulations(0.1)
+    expect(useParasiteStore.getState().world).toBe(world1)
+    expect(useLyticStore.getState().lytic).not.toBe(lytic0)
+
+    // outside parasite mode nothing of it runs
+    useLyticStore.getState().setActive(false)
+    useModeStore.setState({ mode: 'plant' })
+    const world2 = useParasiteStore.getState().world
+    tickSimulations(0.1)
+    expect(useParasiteStore.getState().world).toBe(world2)
+    expect(tickParasiteMode).toBeTypeOf('function')
+  }, 60_000)
 })

@@ -1,4 +1,4 @@
-import { useSimStore } from '../stores/simStore'
+import { useGemStore } from '../stores/gemStore'
 import { GEMSTONE_PRESETS, GEOLOGY_RANGES } from '../simulation/GemstonePresets'
 import { growthMode, GROWTH_MODE_LABEL, type CrystalStatus } from '../simulation/CrystalGrowth'
 import { PhaseDiagram } from './PhaseDiagram'
@@ -18,11 +18,11 @@ const STATUS_LABEL: Record<CrystalStatus, { text: string; tone: 'good' | 'warn' 
 const formatP = (p: number) => (p < 1 ? p.toFixed(2) : p < 10 ? p.toFixed(1) : p.toFixed(0))
 
 export function GeologyPanel() {
-  const gemstone = useSimStore((s) => s.gemstone)
-  const geology = useSimStore((s) => s.geology)
-  const setGeology = useSimStore((s) => s.setGeology)
-  const status = useSimStore((s) => s.crystal.status)
-  const peak = useSimStore((s) => s.crystal.peakTemperature)
+  const gemstone = useGemStore((s) => s.gemstone)
+  const geology = useGemStore((s) => s.geology)
+  const setGeology = useGemStore((s) => s.setGeology)
+  const status = useGemStore((s) => s.crystal.status)
+  const peak = useGemStore((s) => s.crystal.peakTemperature)
   const def = GEMSTONE_PRESETS[gemstone]
 
   const stability = def.stability(geology)

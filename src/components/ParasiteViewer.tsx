@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useParasiteStore } from '../stores/parasiteStore'
+import type { ParasiteViewScale } from '../simulation/scales'
 import { NICHE_DEFS } from '../simulation/parasite/hostImmunity'
 import { STAGE_DEFS, type AgentStage } from '../simulation/parasite/stages'
 import { tractionForce } from '../simulation/parasite/glideosome'
@@ -28,8 +29,6 @@ import { OrganelleView } from './parasite/OrganelleView'
 import { CellSandboxView } from './parasite/CellSandboxView'
 import { TissueSliceView } from './parasite/TissueSliceView'
 
-export type ParasiteViewScale = 'environment' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
-
 /** World units per micrometre, per view. */
 const UNIT: Record<ParasiteViewScale, number> = {
   environment: 0.075,
@@ -39,15 +38,6 @@ const UNIT: Record<ParasiteViewScale, number> = {
   cell: 0.17,
   organelle: 1,
   sandbox: 0.12,
-}
-
-export const PARASITE_VIEW_TARGET: Record<ParasiteViewScale, [number, number, number]> = {
-  environment: [0, 0, 0],
-  tissue: [0, 0, 0],
-  slice: [0, 0, 0],
-  cell: [0, 0, 0],
-  organelle: [0, 0, 0],
-  sandbox: [0, 0, 0],
 }
 
 /**

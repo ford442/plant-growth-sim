@@ -1,6 +1,26 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+/**
+ * Third-party code every mode needs, in three files that change only when a dependency does, so a
+ * redeploy of the app leaves them in the browser cache. By package name, not "all of node_modules":
+ * a catch-all would also pull `leva` (the lazy `?debug=1` panel) into a chunk the first load waits for.
+ *
+ * - `three` is the core build. `three.webgpu` / `three.tsl` stay out: they are opt-in
+ *   (`?renderer=webgpu`) and already their own lazy chunks. `three/examples` stays with the code
+ *   that imports it, because `fflate` lives in `vendor-r3f` and a chunk may not import its importer.
+ * - `vendor-react` is React plus `zustand` (the app's stores and R3F's both need it).
+ * - `vendor-r3f` is React Three Fiber, drei and what they bring.
+ */
+const VENDOR_CHUNKS: { chunk: string; test: RegExp }[] = [
+  { chunk: 'vendor-three', test: /\/node_modules\/three\/build\/(?!three\.(webgpu|tsl))/ },
+  { chunk: 'vendor-react', test: /\/node_modules\/(react|react-dom|scheduler|use-sync-external-store|zustand)\// },
+  {
+    chunk: 'vendor-r3f',
+    test: /\/node_modules\/(@react-three\/|three-stdlib\/|fflate\/|@monogrid\/|suspend-react\/|its-fine\/|react-use-measure\/|@babel\/runtime\/)/,
+  },
+]
+
 // https://vite.dev/config/
 // Use relative imports: keep TypeScript paths and Vite aliases unset together.
 export default defineConfig({
@@ -12,5 +32,15 @@ export default defineConfig({
   },
   build: {
     target: 'esnext', // Intentional bundle target, independent of TypeScript's ES2022 target.
+    // Deliberately above Vite's 500 kB default. `vendor-three` (~750 kB) and the opt-in
+    // `three.webgpu` (~715 kB) are one three.js build each and cannot be split further; they are
+    // cached across deploys (see VENDOR_CHUNKS). Every chunk of our own code is well under 500 kB
+    // (entry ~175 kB), so the limit still catches a mode or a dependency that grows into a monolith.
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => VENDOR_CHUNKS.find((v) => v.test.test(id))?.chunk,
+      },
+    },
   },
 })

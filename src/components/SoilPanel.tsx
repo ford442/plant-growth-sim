@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSimStore } from '../stores/simStore'
+import { useGemStore } from '../stores/gemStore'
 import { useModeStore } from '../stores/modeStore'
 import {
   largestGeode,
@@ -102,7 +103,7 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
   const profileId = useSimStore((s) => s.soilProfile)
   const setProfile = useSimStore((s) => s.setSoilProfile)
   const species = useSimStore((s) => s.species)
-  const setGemstone = useSimStore((s) => s.setGemstone)
+  const setGemstone = useGemStore((s) => s.setGemstone)
   const setMode = useModeStore((s) => s.setMode)
   const snap = useSoilSnapshot()
   const profile = SOIL_PROFILES[profileId]

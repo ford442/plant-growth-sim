@@ -171,8 +171,8 @@ export interface GardenSnapshot extends PlantSnapshot {
 /**
  * One fixed step of the whole bed. The focus (with its soil and tissue) goes
  * through `stepPlant`; every other individual through {@link stepIndividual}
- * against its own root zone. (The crystal is not part of the bed: it has its
- * own cadence, `advanceCrystal`.) Selecting another plant does not change growth
+ * against its own root zone. (The crystal is not part of the bed: it lives
+ * in `gemStore` and runs on the same clock with its own step, `advanceCrystal`.) Selecting another plant does not change growth
  * or water consumption anywhere in the bed. Pure.
  */
 export function stepGarden(s: GardenSnapshot, days: number = PLANT_STEP_DAYS): GardenSnapshot {

@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSimStore } from '../stores/simStore'
+import { useGemStore } from '../stores/gemStore'
 import type { GemstoneDef } from '../simulation/GemstonePresets'
 import type { GrowthZone } from '../simulation/CrystalGrowth'
 import {
   buildLatticeModel,
   ELEMENT_STYLE,
   layerArrivalTimes,
+  latticeDepth,
   layerGrowthMode,
   siteDefect,
-  STRUCTURES,
   zoneAtLayer,
   type Element,
   type LatticeModel,
@@ -24,12 +24,6 @@ const Y_BASE = 0.6
 /** Freshly landed atoms glow for this many layer-times, outlining the front. */
 const FRESH_SPAN = 1.1
 const FRESH_COLOR = new THREE.Color('#2ee6ff')
-
-/** Complete layers to show beneath the front: ~10 Å of crystal. */
-export function latticeDepth(def: GemstoneDef): number {
-  const s = STRUCTURES[def.lattice]
-  return Math.max(6, Math.round(10 / (s.cell.c / s.layersPerCell)))
-}
 
 interface Slots {
   base: number
@@ -70,7 +64,7 @@ function windowCapacity(model: LatticeModel, window: number) {
 }
 
 export function LatticeView({ def }: { def: GemstoneDef }) {
-  const depth = latticeDepth(def)
+  const depth = latticeDepth(def.lattice)
   const window = depth + 3
   const model = useMemo(() => buildLatticeModel(def.lattice, window), [def.lattice, window])
   const cap = useMemo(() => windowCapacity(model, window), [model, window])
@@ -192,7 +186,7 @@ export function LatticeView({ def }: { def: GemstoneDef }) {
   }
 
   useFrame((_, dt) => {
-    const { crystal } = useSimStore.getState()
+    const { crystal } = useGemStore.getState()
     const F = crystal.layerFront
     const base = Math.floor(F) - depth
     const st = slots.current

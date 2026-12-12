@@ -1,13 +1,11 @@
 import { create } from 'zustand'
-import { createCrystalState, type CrystalState } from '../simulation/CrystalGrowth'
-import { GEMSTONE_PRESETS, type GemstoneId, type GeologyState } from '../simulation/GemstonePresets'
-import { advanceClock, advanceCrystal, createSeedling } from '../simulation/clock'
+import { advanceClock, createSeedling } from '../simulation/clock'
 import { createPlot, focusFields, plantIndividual, stepGarden, syncFocus, type GardenSnapshot, type Individual } from '../simulation/plot'
 import { createSoilState, type SoilProfileId, type SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
 import { useTimeStore } from './timeStore'
 
-export type { GemstoneId, GeologyState, SoilProfileId }
+export type { SoilProfileId }
 
 export type { SpeciesId } from '../simulation/species'
 import type { SpeciesId } from '../simulation/species'
@@ -44,8 +42,6 @@ export interface SimState {
   tick: (dt: number) => void
   /** Part of a fixed step already owed, in [0, 1); carried between frames by `tick`. */
   clockAccumulator: number
-  /** Plant steps run since the crystal last stepped (it steps every `PLANT_STEPS_PER_CRYSTAL_STEP`). */
-  crystalOwed: number
   reset: () => void
 
   // weather
@@ -77,15 +73,6 @@ export interface SimState {
   /** Switch soil parent material: rebuilds every root zone (the plants keep growing). */
   setSoilProfile: (p: SoilProfileId) => void
   soil: SoilState
-
-  // gemstone growth (pure state; geometry is derived in the views)
-  gemstone: GemstoneId
-  /** Switch gemstone: loads its formation conditions and reseeds the crystal. */
-  setGemstone: (g: GemstoneId) => void
-  geology: GeologyState
-  setGeology: (partial: Partial<GeologyState>) => void
-  crystal: CrystalState
-  resetCrystal: () => void
 }
 
 const defaultWeather: WeatherState = {
@@ -96,7 +83,6 @@ const defaultWeather: WeatherState = {
   wind: 1.2,
 }
 
-const defaultGemstone: GemstoneId = 'quartz'
 const defaultSoil: SoilProfileId = 'loam'
 
 /** The slice of store state one plant step reads and writes (no actions). */
@@ -149,7 +135,6 @@ export const useSimStore = create<SimState>((set, get) => ({
 
   time: seedling.time,
   clockAccumulator: 0,
-  crystalOwed: 0,
   tick: (dt) => {
     const { isPlaying, speed } = useTimeStore.getState()
     const before = get()
@@ -160,14 +145,7 @@ export const useSimStore = create<SimState>((set, get) => ({
       if (r.accumulator !== before.clockAccumulator) set({ clockAccumulator: r.accumulator })
       return
     }
-    // the crystal reads nothing from the bed, so it keeps its own, coarser cadence (every 12th step)
-    const c = advanceCrystal(before.crystal, before.gemstone, before.geology, before.crystalOwed, r.steps)
-    set({
-      ...r.state,
-      clockAccumulator: r.accumulator,
-      crystalOwed: c.owed,
-      ...(c.steps > 0 ? { crystal: c.crystal } : null),
-    })
+    set({ ...r.state, clockAccumulator: r.accumulator })
   },
   reset: () => {
     useTimeStore.getState().play()
@@ -202,17 +180,4 @@ export const useSimStore = create<SimState>((set, get) => ({
     return { soilProfile, plot, soil: plot.find((ind) => ind.id === s.focusId)!.soil }
   }),
   soil: plot0[0].soil,
-
-  gemstone: defaultGemstone,
-  setGemstone: (gemstone) => {
-    const geology = { ...GEMSTONE_PRESETS[gemstone].defaults }
-    set({ gemstone, geology, crystal: createCrystalState(gemstone, geology), crystalOwed: 0 })
-  },
-  geology: { ...GEMSTONE_PRESETS[defaultGemstone].defaults },
-  setGeology: (partial) => set((s) => ({ geology: { ...s.geology, ...partial } })),
-  crystal: createCrystalState(defaultGemstone, GEMSTONE_PRESETS[defaultGemstone].defaults),
-  resetCrystal: () => {
-    useTimeStore.getState().play()
-    set((s) => ({ crystal: createCrystalState(s.gemstone, s.geology), crystalOwed: 0 }))
-  },
 }))
