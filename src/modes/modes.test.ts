@@ -1,0 +1,202 @@
+import ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+import { NODE_READY_MODES } from '../rendering/rendererPreference'
+import { MODE_LIST, MODES } from './registry'
+
+// `ts.sys` is the file system here, as in toolchain.test.ts: the project has no @types/node
+const root = ts.sys.getCurrentDirectory().split('\\').join('/')
+const at = (path: string) => `${root}/${path}`
+const exists = (file: string) => ts.sys.fileExists(file)
+const read = (file: string): string => {
+  const text = ts.sys.readFile(file)
+  if (text === undefined) throw new Error(`cannot read ${file}`)
+  return text
+}
+const rel = (file: string) => file.slice(root.length + 1)
+
+describe('the mode registry', () => {
+  it('has exactly one definition per SimMode, under its own id', () => {
+    expect(Object.keys(MODES).sort()).toEqual(Object.keys(NODE_READY_MODES).sort())
+    for (const [key, def] of Object.entries(MODES)) expect(def.id).toBe(key)
+    expect(MODE_LIST.map((m) => m.id)).toEqual(['plant', 'gem', 'parasite']) // the mode switch order
+  })
+
+  it.each(MODE_LIST.map((m) => [m.id, m] as const))('%s: tabs, default scale and chrome are coherent', (_id, def) => {
+    const ids = def.tabs.map((t) => t.id)
+    expect(ids.length).toBeGreaterThan(0)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain(def.defaultScale)
+    for (const text of [def.switchLabel, def.icon, def.title, def.subtitle, def.footer]) expect(text.trim()).not.toBe('')
+    expect(def.background).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(def.preload).toBeTypeOf('function') // not called: for a lazy mode it starts the real chunk download
+  })
+
+  it.each(MODE_LIST.map((m) => [m.id, m] as const))('%s: every tab has a usable camera envelope', (_id, def) => {
+    for (const tab of def.tabs) {
+      const c = def.cameraFor(tab.id)
+      expect(c.target).toHaveLength(3)
+      for (const v of [...c.target, c.minDistance, c.maxDistance, c.maxPolarAngle]) expect(Number.isFinite(v)).toBe(true)
+      expect(c.minDistance).toBeGreaterThan(0)
+      expect(c.maxDistance).toBeGreaterThan(c.minDistance)
+      expect(c.maxPolarAngle).toBeGreaterThan(Math.PI / 2)
+      expect(c.maxPolarAngle).toBeLessThanOrEqual(Math.PI)
+      // OrbitControls would re-apply a fresh array every render; the same view must give the same one
+      expect(def.cameraFor(tab.id).target).toBe(c.target)
+    }
+  })
+
+  it('keeps the fog and the clear colour of the old shell (plant and gem fog, parasite none)', () => {
+    expect(MODES.plant).toMatchObject({ background: '#0a0f0a', fog: { near: 12, far: 35 } })
+    expect(MODES.gem).toMatchObject({ background: '#08070d', fog: { near: 12, far: 35 } })
+    expect(MODES.parasite).toMatchObject({ background: '#05080c', fog: null })
+  })
+
+  it('every environment is a file we ship in public/env, never a CDN preset', () => {
+    const envs = MODE_LIST.map((m) => m.environment).filter((e) => e !== null)
+    expect(envs.length).toBeGreaterThan(0)
+    for (const env of envs) {
+      expect(env.file).toMatch(/^[\w.-]+\.hdr$/) // a bare file name: no URL, no path, no query
+      expect(exists(at(`public/env/${env.file}`))).toBe(true)
+    }
+    // the gem softboxes are classic-renderer only (the node renderer's cube camera rejects them)
+    expect(MODES.gem.environment).toMatchObject({ extrasClassicOnly: true })
+    expect(MODES.gem.environment?.Extras).toBeTypeOf('function')
+  })
+
+  it('documents every file in public/env/README.md with its licence', () => {
+    const readme = read(at('public/env/README.md'))
+    for (const env of MODE_LIST.map((m) => m.environment)) {
+      if (env) expect(readme).toContain(env.file)
+    }
+    expect(readme).toMatch(/CC0/)
+    expect(readme).toMatch(/polyhaven/i)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// What the first load can reach
+// ---------------------------------------------------------------------------
+
+const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx']
+
+function resolveLocal(from: string, specifier: string): string | null {
+  if (!specifier.startsWith('.')) return null // a package
+  const base = ts.sys.resolvePath(`${from.slice(0, from.lastIndexOf('/'))}/${specifier}`).split('\\').join('/')
+  for (const ext of ['', ...EXTENSIONS]) {
+    const candidate = base + ext
+    if (/\.(ts|tsx)$/.test(candidate) && exists(candidate)) return candidate
+  }
+  return null // a stylesheet, an asset…
+}
+
+/** The files `file` loads as soon as it is loaded: static imports and re-exports, not `import()` and not types. */
+function staticImports(file: string): string[] {
+  const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.ES2022, true)
+  const out: string[] = []
+  for (const st of source.statements) {
+    let specifier: ts.Expression | undefined
+    if (ts.isImportDeclaration(st)) {
+      const clause = st.importClause
+      if (clause?.isTypeOnly) continue
+      const named = clause?.namedBindings
+      const onlyInlineTypes =
+        clause && !clause.name && named && ts.isNamedImports(named) && named.elements.every((e) => e.isTypeOnly)
+      if (onlyInlineTypes) continue
+      specifier = st.moduleSpecifier
+    } else if (ts.isExportDeclaration(st) && st.moduleSpecifier && !st.isTypeOnly) {
+      specifier = st.moduleSpecifier
+    }
+    if (specifier && ts.isStringLiteral(specifier)) {
+      const target = resolveLocal(file, specifier.text)
+      if (target) out.push(target)
+    }
+  }
+  return out
+}
+
+function reachable(entry: string): Set<string> {
+  const seen = new Set<string>()
+  const queue = [entry]
+  while (queue.length) {
+    const file = queue.pop()!
+    if (seen.has(file)) continue
+    seen.add(file)
+    queue.push(...staticImports(file))
+  }
+  return seen
+}
+
+describe('the first load (static imports from main.tsx)', () => {
+  const first = reachable(at('src/main.tsx'))
+  const firstLoad = [...first].map(rel)
+  const has = (prefix: string) => firstLoad.some((f) => f === prefix || f.startsWith(prefix))
+
+  it('reaches plant mode, the shell and the stores', () => {
+    for (const f of [
+      'src/App.tsx',
+      'src/modes/registry.ts',
+      'src/modes/plant/PlantMode.tsx',
+      'src/components/PlantViewer.tsx',
+      'src/components/SimClock.tsx',
+      'src/stores/clockDriver.ts',
+      'src/stores/gemStore.ts', // the crystal ticks on the shared clock in every mode
+    ]) {
+      expect(firstLoad, f).toContain(f)
+    }
+  })
+
+  it('does not reach gem mode’s views', () => {
+    for (const f of [
+      'src/modes/gem/GemMode.tsx',
+      'src/components/CrystalViewer.tsx',
+      'src/components/LatticeView.tsx',
+      'src/components/GemInfoPanel.tsx',
+      'src/components/GeologyPanel.tsx',
+    ]) {
+      expect(firstLoad, f).not.toContain(f)
+    }
+  })
+
+  it('does not reach parasite mode: its views, its stores or its simulation', () => {
+    for (const f of [
+      'src/modes/parasite/ParasiteMode.tsx',
+      'src/modes/parasite/runtime.ts',
+      'src/components/ParasiteViewer.tsx',
+      'src/components/ParasitePanels.tsx',
+      'src/stores/parasiteStore.ts',
+      'src/stores/lyticStore.ts',
+    ]) {
+      expect(firstLoad, f).not.toContain(f)
+    }
+    expect(has('src/simulation/parasite/')).toBe(false)
+    expect(has('src/components/parasite/')).toBe(false)
+  })
+
+  it.each([
+    ['gem', () => import('./gem/GemMode')],
+    ['parasite', () => import('./parasite/ParasiteMode')],
+  ] as const)('the %s entry module (what its dynamic import loads) exports the four per-mode components', async (_mode, load) => {
+    const views = await load()
+    for (const name of ['Selector', 'Scene', 'Sidebar', 'ViewportOverlay'] as const) expect(views[name]).toBeTypeOf('function')
+  }, 60_000)
+
+  it('reaches each lazy mode only through its one dynamic import, which has the mode’s views behind it', () => {
+    for (const [mode, entry, mustHave] of [
+      ['gem', 'src/modes/gem/GemMode.tsx', 'src/components/CrystalViewer.tsx'],
+      ['parasite', 'src/modes/parasite/ParasiteMode.tsx', 'src/components/ParasiteViewer.tsx'],
+    ] as const) {
+      const index = read(at(`src/modes/${mode}/index.ts`))
+      expect(index).toMatch(new RegExp(`import\\('\\./${entry.split('/').pop()!.replace('.tsx', '')}'\\)`))
+      expect(exists(at(entry))).toBe(true)
+      expect([...reachable(at(entry))].map(rel)).toContain(mustHave)
+    }
+  })
+
+  it('App.tsx has no mode branches: it reads the active definition', () => {
+    const app = read(at('src/App.tsx'))
+    expect(app).not.toMatch(/\bisGem\b|\bisParasite\b|\bisPlant\b/)
+    expect(app).not.toMatch(/mode\s*[!=]==?\s*['"]/) // no `mode === 'gem'`
+    expect(app).not.toMatch(/['"](plant|gem|parasite)['"]/) // no mode id named at all
+    expect(app).not.toMatch(/components\/(Crystal|Parasite|Lattice|Gem|Geology|Plant|Soil|Tissue|Bed|Weather|Species)/)
+  })
+})

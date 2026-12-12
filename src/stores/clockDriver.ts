@@ -1,7 +1,6 @@
 import { clampFrame } from '../simulation/clock'
-import { useLyticStore } from './lyticStore'
-import { useModeStore } from './modeStore'
-import { useParasiteStore } from './parasiteStore'
+import { useGemStore } from './gemStore'
+import { useModeStore, type SimMode } from './modeStore'
 import { useSimStore } from './simStore'
 
 /**
@@ -20,21 +19,35 @@ import { useSimStore } from './simStore'
  */
 
 /**
+ * A per-mode simulation that only runs while its mode is showing. It gets the *clamped* frame
+ * (`clampFrame`), because such stores run their own fixed step (`parasite/fixedStep.ts`) sized for
+ * a frame of at most MAX_FRAME_SECONDS.
+ */
+export type ModeTicker = (clampedDtSeconds: number) => void
+
+const modeTickers = new Map<SimMode, ModeTicker>()
+
+/**
+ * Give `mode` a ticker. Called by the mode's own (lazily loaded) module when it is evaluated, so
+ * this file never imports the mode's stores — importing them statically would put the whole mode's
+ * simulation back in the first load. Until the mode's chunk has loaded there is nothing to tick,
+ * and no view showing it. Registering again replaces the previous ticker.
+ */
+export function registerModeTicker(mode: SimMode, ticker: ModeTicker): void {
+  modeTickers.set(mode, ticker)
+}
+
+/**
  * Advance every simulation by one frame of real time.
  *
- * The plant/gem store always ticks. The parasite store only ticks while its mode
- * is showing, so an idle agent swarm costs nothing; while the single-cell lytic
- * sandbox is showing it ticks *instead of* the parasite world (an objective
- * resolving off-screen would otherwise pause the shared clock under it).
+ * The plant and gem stores always tick (each on its own constant step, `simStore.tick` /
+ * `gemStore.tick`). Any other mode's simulation ticks only while its mode is showing, through the
+ * ticker it registered, so an idle agent swarm costs nothing.
  */
 export function tickSimulations(dtSeconds: number): void {
   useSimStore.getState().tick(dtSeconds)
-  if (useModeStore.getState().mode !== 'parasite') return
-  // the parasite stores run their own fixed step (`parasite/fixedStep.ts`), sized for
-  // a frame of at most MAX_FRAME_SECONDS — give them the same clamped frame
-  const clamped = clampFrame(dtSeconds)
-  if (useLyticStore.getState().active) useLyticStore.getState().tick(clamped)
-  else useParasiteStore.getState().tick(clamped)
+  useGemStore.getState().tick(dtSeconds)
+  modeTickers.get(useModeStore.getState().mode)?.(clampFrame(dtSeconds))
 }
 
 /** The bits of the browser the driver needs, injectable so it can be tested without one. */

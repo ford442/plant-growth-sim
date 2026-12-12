@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Html, Lightformer } from '@react-three/drei'
+import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { useSimStore } from '../stores/simStore'
+import { useGemStore } from '../stores/gemStore'
 import { useTimeStore } from '../stores/timeStore'
 import { GEMSTONE_PRESETS, type GemstoneDef, type SubstrateKind } from '../simulation/GemstonePresets'
 import { GEODE_RADIUS, KIMBERLITE_CENTER, KIMBERLITE_RADIUS, PLATE_RADIUS, specimenPolyhedron } from '../simulation/CrystalGrowth'
@@ -13,8 +13,6 @@ import { HabitGeometry } from './gem/habitGeometry'
 import { useGemMaterial } from './gem/useGemMaterial'
 import { LatticeView } from './LatticeView'
 import { GEM_SCALE_CAMERA, type GemViewScale } from '../simulation/scales'
-
-export type { GemViewScale } from '../simulation/scales'
 
 export interface GemViewOptions {
   faceIndexing: boolean
@@ -46,7 +44,7 @@ function useSpecimen(def: GemstoneDef) {
 
   /** Advance one frame; returns the displayed specimen radius (mm). */
   const step = (dt: number, faceIndexing: boolean, worldPerMm: number, thicknessOf: (radius: number) => number) => {
-    const { crystal, geology } = useSimStore.getState()
+    const { crystal, geology } = useGemStore.getState()
     const st = state.current
     const target: HabitPose = { h: crystal.h, radius: crystal.nuclei[0].radius, age: crystal.age }
     st.pose = easeHabit(st.pose, target, dt, HABIT_TAU, st.buf)
@@ -204,7 +202,7 @@ function FormationView({ def, faceIndexing }: { def: GemstoneDef; faceIndexing: 
     if (!mesh) return
     // a typical crystal of the druse sets the transmission path length
     const heroRadius = step(dt, faceIndexing, MM, (r) => Math.max(0.05, r * MM))
-    const { crystal } = useSimStore.getState()
+    const { crystal } = useGemStore.getState()
     const embed = EMBED[def.substrate]
     const n = Math.min(capacity, crystal.nuclei.length)
     for (let i = 0; i < n; i++) {
@@ -294,10 +292,10 @@ function FluidShimmer({ hot }: { hot: boolean }) {
 // ---------------------------------------------------------------------------
 
 function Phantoms({ def, worldPerMm }: { def: GemstoneDef; worldPerMm: number }) {
-  const zones = useSimStore((s) => s.crystal.zones)
-  const peak = useSimStore((s) => Math.round(s.crystal.peakTemperature / 10) * 10)
+  const zones = useGemStore((s) => s.crystal.zones)
+  const peak = useGemStore((s) => Math.round(s.crystal.peakTemperature / 10) * 10)
   // a phantom only survives if it is still inside the crystal (not dissolved)
-  const rq = useSimStore((s) => Math.round(s.crystal.nuclei[0].radius * 20) / 20)
+  const rq = useGemStore((s) => Math.round(s.crystal.nuclei[0].radius * 20) / 20)
   const lines = useMemo(() => {
     // each recorded zone start is an old crystal surface: a phantom
     return zones.slice(1).filter((z) => z.radius < rq * 0.97).map((z) => {
@@ -334,7 +332,7 @@ function CrystalView({ def, options }: { def: GemstoneDef; options: GemViewOptio
   // fixed display scale per gemstone so growth reads as growth; fitted to the
   // habit at its formation conditions (tall quartz vs flat ruby tablets)
   const worldPerMm = useMemo(() => {
-    const st = useSimStore.getState()
+    const st = useGemStore.getState()
     const ext = polyhedronExtents(specimenPolyhedron(def, st.crystal.h.map((x) => x / st.crystal.nuclei[0].radius)))
     return 1.9 / (def.kinetics.maxRadius * Math.max(ext.length, ext.width, 2.4) * 0.5)
   }, [def])
@@ -482,19 +480,6 @@ function GradientDome() {
   )
 }
 
-/** Studio light panels — rendered only into the environment map, so they
- * show up as crisp facet reflections without cluttering the scene. */
-export function GemLightformers() {
-  return (
-    <>
-      <Lightformer form="rect" intensity={6} position={[-5, 4, -3]} scale={[2.5, 7, 1]} target={[0, 1, 0]} />
-      <Lightformer form="rect" intensity={4} position={[5, 3, 2]} scale={[2, 6, 1]} target={[0, 1, 0]} color="#e4dcff" />
-      <Lightformer form="ring" intensity={3} position={[0, 8, 0]} scale={5} rotation-x={Math.PI / 2} />
-      <Lightformer form="rect" intensity={2} position={[0, 1, 7]} scale={[8, 1.2, 1]} target={[0, 1, 0]} />
-    </>
-  )
-}
-
 let glowTexture: THREE.CanvasTexture | null = null
 function radialGlow(): THREE.CanvasTexture {
   if (glowTexture) return glowTexture
@@ -537,7 +522,7 @@ function Backlight({ color }: { color: string }) {
 }
 
 export function CrystalViewer({ scale, options }: { scale: GemViewScale; options: GemViewOptions }) {
-  const gemstone = useSimStore((s) => s.gemstone)
+  const gemstone = useGemStore((s) => s.gemstone)
   const def = GEMSTONE_PRESETS[gemstone]
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   useEffect(() => {

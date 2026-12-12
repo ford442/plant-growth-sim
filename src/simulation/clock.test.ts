@@ -6,10 +6,10 @@ import {
   clampFrame,
   CRYSTAL_STEP_DAYS,
   createSeedling,
+  MAX_CRYSTAL_STEPS_PER_FRAME,
   MAX_FRAME_SECONDS,
   MAX_PLANT_STEPS_PER_FRAME,
   PLANT_STEP_DAYS,
-  PLANT_STEPS_PER_CRYSTAL_STEP,
   stepPlant,
   type ClockInput,
   type PlantSnapshot,
@@ -346,28 +346,56 @@ describe('the stepper shape is generic (gem / parasite can reuse it)', () => {
   })
 })
 
-describe('the crystal has its own cadence', () => {
+describe('the crystal has its own step on the same clock', () => {
   const quartz = () => createCrystalState('quartz', GEMSTONE_PRESETS.quartz.defaults)
   const geo = GEMSTONE_PRESETS.quartz.defaults
 
-  it('is a crystal step every PLANT_STEPS_PER_CRYSTAL_STEP plant steps, of CRYSTAL_STEP_DAYS', () => {
-    expect(PLANT_STEPS_PER_CRYSTAL_STEP).toBe(12)
-    expect(CRYSTAL_STEP_DAYS).toBeCloseTo(PLANT_STEPS_PER_CRYSTAL_STEP * PLANT_STEP_DAYS, 12)
+  it('is one step of CRYSTAL_STEP_DAYS per quarter of a simulated day, whatever the plant step is', () => {
+    expect(CRYSTAL_STEP_DAYS).toBe(0.25)
     const c0 = quartz()
-    const idle = advanceCrystal(c0, 'quartz', geo, 0, 11)
-    expect(idle.crystal).toBe(c0) // same object: nothing to write
-    expect(idle).toMatchObject({ owed: 11, steps: 0 })
-    const due = advanceCrystal(c0, 'quartz', geo, idle.owed, 1)
-    expect(due).toMatchObject({ owed: 0, steps: 1 })
-    expect(due.crystal).toEqual(stepCrystal(c0, 'quartz', geo, CRYSTAL_STEP_DAYS))
+    // 0.1 s × 1 d/s = 0.1 d = 0.4 of a crystal step: nothing to write yet
+    const idle = advanceCrystal(c0, 'quartz', geo, 0, play(0.1, 1))
+    expect(idle.state).toBe(c0) // same object: nothing to write
+    expect(idle.steps).toBe(0)
+    expect(idle.accumulator).toBeCloseTo(0.4, 9)
+    // two more such frames owe 1.2: one step runs, 0.2 is carried
+    const next = advanceCrystal(c0, 'quartz', geo, idle.accumulator, play(0.1, 2))
+    expect(next.steps).toBe(1)
+    expect(next.accumulator).toBeCloseTo(0.4 + 0.8 - 1, 9)
+    expect(next.state).toEqual(stepCrystal(c0, 'quartz', geo, CRYSTAL_STEP_DAYS))
   })
 
-  it('does not depend on how the plant steps were split across frames', () => {
-    let one = { crystal: quartz(), owed: 0, steps: 0 }
-    for (let i = 0; i < 100; i++) one = advanceCrystal(one.crystal, 'quartz', geo, one.owed, 1)
-    const all = advanceCrystal(quartz(), 'quartz', geo, 0, 100)
-    expect(one.crystal).toEqual(all.crystal)
-    expect(one.owed).toBe(100 % 12)
+  it('pauses with the shared clock: same object back, nothing banked', () => {
+    const c0 = quartz()
+    const r = advanceCrystal(c0, 'quartz', geo, 0.3, { dt: 0.1, speed: 3, playing: false })
+    expect(r).toEqual({ state: c0, accumulator: 0.3, steps: 0 })
+    expect(r.state).toBe(c0)
+  })
+
+  it('never runs more than MAX_CRYSTAL_STEPS_PER_FRAME in a frame, even at a silly speed', () => {
+    const r = advanceCrystal(quartz(), 'quartz', geo, 0.9, play(10, 3)) // frame clamps to 0.1 s: 1.2 + 0.9 owed
+    expect(r.steps).toBe(MAX_CRYSTAL_STEPS_PER_FRAME)
+    expect(r.state.age).toBeCloseTo(MAX_CRYSTAL_STEPS_PER_FRAME * CRYSTAL_STEP_DAYS, 12)
+    expect(MAX_CRYSTAL_STEPS_PER_FRAME * CRYSTAL_STEP_DAYS).toBeGreaterThanOrEqual(MAX_PLANT_STEPS_PER_FRAME * PLANT_STEP_DAYS)
+  })
+
+  it('does not depend on how the days were split across frames', () => {
+    // 10 simulated days as 600 frames at 0.5 d/s and as 100 frames at 3 d/s: 40 crystal steps either way
+    const run = (speed: number, frames: number) => {
+      let c = quartz()
+      let acc = 0
+      for (let i = 0; i < frames; i++) {
+        const r = advanceCrystal(c, 'quartz', geo, acc, play(1 / 30, speed))
+        c = r.state
+        acc = r.accumulator
+      }
+      return { c, acc }
+    }
+    const slow = run(0.5, 600)
+    const fast = run(3, 100)
+    expect(slow.c.age).toBeCloseTo(10, 9)
+    expect(slow.acc).toBeCloseTo(0, 9)
+    expect(fast.c).toEqual(slow.c)
   })
 
   it('pins the result: the crystal at day N matches the old per-plant-step cadence, within tolerance', () => {
@@ -379,12 +407,19 @@ describe('the crystal has its own cadence', () => {
       const g = GEMSTONE_PRESETS[id].defaults
       let old = createCrystalState(id, g)
       for (let i = 0; i < days * 30; i++) old = stepCrystal(old, id, g, 1 / 30)
-      const now = advanceCrystal(createCrystalState(id, g), id, g, 0, days * 48)
-      expect(now.owed).toBe(0)
-      expect(now.crystal.age).toBeCloseTo(old.age, 9)
+      let now = createCrystalState(id, g)
+      let acc = 0
+      // 20 days at 1 d/s, as 0.1 s frames
+      for (let i = 0; i < days * 10; i++) {
+        const r = advanceCrystal(now, id, g, acc, play(0.1, 1))
+        now = r.state
+        acc = r.accumulator
+      }
+      expect(acc).toBeCloseTo(0, 9)
+      expect(now.age).toBeCloseTo(old.age, 9)
       const hero = (c: typeof old) => c.nuclei[0].radius
-      expect(Math.abs(hero(now.crystal) - hero(old)) / hero(old)).toBeLessThan(0.02)
-      now.crystal.h.forEach((h, f) => expect(Math.abs(h - old.h[f]) / old.h[f]).toBeLessThan(0.02))
+      expect(Math.abs(hero(now) - hero(old)) / hero(old)).toBeLessThan(0.02)
+      now.h.forEach((h, f) => expect(Math.abs(h - old.h[f]) / old.h[f]).toBeLessThan(0.02))
     }
   })
 })

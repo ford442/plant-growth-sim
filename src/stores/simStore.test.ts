@@ -115,26 +115,22 @@ describe('architecture development (L-system progress)', () => {
 })
 
 describe('speed independence through the store', () => {
-  /** The whole store (bed + crystal) after exactly 10 simulated days, at one speed and frame length. */
+  /** The whole store (the bed) after exactly 10 simulated days, at one speed and frame length. */
   function dayTen(speed: number, dt: number, frames: number) {
     useTimeStore.getState().setSpeed(speed)
     sim().reset()
     sim().setWeather(WET)
-    sim().resetCrystal()
     for (let i = 0; i < frames; i++) sim().tick(dt)
-    return { plot: sim().plot, soil: sim().soil, tissue: sim().tissue, crystal: sim().crystal, time: sim().time, acc: sim().clockAccumulator, owed: sim().crystalOwed }
+    return { plot: sim().plot, soil: sim().soil, tissue: sim().tissue, time: sim().time, acc: sim().clockAccumulator }
   }
 
-  it('the bed, its soils and tissue, and the crystal are bit-identical at 0.5 and 3 d/s (480 steps)', () => {
+  it('the bed, its soils and tissue are bit-identical at 0.5 and 3 d/s (480 steps)', () => {
     const slow = dayTen(0.5, 1 / 30, 600) // 0.8 steps a frame
     const fast = dayTen(3, 1 / 30, 100) // 4.8 steps a frame
     expect(slow.time).toBeCloseTo(480 * PLANT_STEP_DAYS, 9)
-    expect(slow.owed).toBe(0) // 480 = 40 crystal steps exactly
-    expect(slow.crystal.age).toBeCloseTo(10, 9)
     expect(fast.plot).toEqual(slow.plot)
     expect(fast.soil).toEqual(slow.soil)
     expect(fast.tissue).toEqual(slow.tissue)
-    expect(fast.crystal).toEqual(slow.crystal)
     expect(fast.time).toBe(slow.time)
   })
 })

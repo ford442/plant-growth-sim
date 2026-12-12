@@ -1,0 +1,85 @@
+/**
+ * Plant mode's per-mode components: header picker, scene, sidebar, viewport overlay.
+ * Imported statically by `./index.ts` (plant mode is the first paint); gem and parasite
+ * have the same four exports behind a dynamic import.
+ */
+import { PlantViewer } from '../../components/PlantViewer'
+import { BedPanel } from '../../components/BedPanel'
+import { RendererPanel } from '../../components/RendererPanel'
+import { SoilPanel } from '../../components/SoilPanel'
+import { TissueHud, TissuePanel } from '../../components/TissuePanel'
+import { WeatherPanel } from '../../components/WeatherPanel'
+import { SOIL_PROFILES } from '../../simulation/SoilField'
+import type { ViewScale } from '../../simulation/scales'
+import { usePlantViewStore } from '../../stores/plantViewStore'
+import { useSimStore } from '../../stores/simStore'
+import { useTimeStore } from '../../stores/timeStore'
+import { KeyLights } from '../shared/KeyLights'
+import type { ScaleProps } from '../types'
+import { PlantControls } from './PlantControls'
+
+export { SpeciesSelector as Selector } from '../../components/SpeciesSelector'
+
+export function Scene({ scale }: ScaleProps<ViewScale>) {
+  const soilOverlay = usePlantViewStore((s) => s.soilOverlay)
+  const soilFlow = usePlantViewStore((s) => s.soilFlow)
+  return (
+    <>
+      {/* the plant casts onto the ground disk, in the two views that draw one */}
+      <KeyLights castShadow={scale === 'architecture' || scale === 'macro'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} />
+      <PlantViewer scale={scale} soilOverlay={soilOverlay} soilFlow={soilFlow} />
+    </>
+  )
+}
+
+export function Sidebar({ scale }: ScaleProps<ViewScale>) {
+  const soilOverlay = usePlantViewStore((s) => s.soilOverlay)
+  const setSoilOverlay = usePlantViewStore((s) => s.setSoilOverlay)
+  const soilFlow = usePlantViewStore((s) => s.soilFlow)
+  const setSoilFlow = usePlantViewStore((s) => s.setSoilFlow)
+  return (
+    <>
+      <PlantControls />
+      <BedPanel />
+      <WeatherPanel />
+      <RendererPanel />
+      {scale === 'cellular' && <TissuePanel />}
+      {scale === 'roots' && <SoilPanel overlay={soilOverlay} onOverlay={setSoilOverlay} flow={soilFlow} onFlow={setSoilFlow} />}
+    </>
+  )
+}
+
+export function ViewportOverlay({ scale }: ScaleProps<ViewScale>) {
+  return (
+    <>
+      {scale === 'cellular' && <TissueHud />}
+      <PlantHud scale={scale} />
+    </>
+  )
+}
+
+function PlantHud({ scale }: ScaleProps<ViewScale>) {
+  const species = useSimStore((s) => s.species)
+  const soilProfile = useSimStore((s) => s.soilProfile)
+  const isPlaying = useTimeStore((s) => s.isPlaying)
+  return (
+    <div className="hud">
+      <div className="hud-item">
+        <span className="label">Species</span>
+        <span className="value">{species}</span>
+      </div>
+      <div className="hud-item">
+        <span className="label">View</span>
+        <span className="value">{scale}</span>
+      </div>
+      <div className="hud-item">
+        <span className="label">Soil</span>
+        <span className="value">{SOIL_PROFILES[soilProfile].name}</span>
+      </div>
+      <div className="hud-item">
+        <span className="label">Sim</span>
+        <span className={`value ${isPlaying ? 'playing' : ''}`}>{isPlaying ? 'RUNNING' : 'PAUSED'}</span>
+      </div>
+    </div>
+  )
+}

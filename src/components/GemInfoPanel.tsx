@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { useSimStore } from '../stores/simStore'
+import { useGemStore } from '../stores/gemStore'
 import { GEMSTONE_PRESETS } from '../simulation/GemstonePresets'
 import { growthMode, GROWTH_MODE_LABEL, specimenMetrics } from '../simulation/CrystalGrowth'
 import { ELEMENT_STYLE, STRUCTURES, unitCell, type Element } from '../simulation/CrystalLattice'
-import type { GemViewOptions, GemViewScale } from './CrystalViewer'
+import type { GemViewOptions } from './CrystalViewer'
+import type { GemViewScale } from '../simulation/scales'
 
 const SYSTEM_LABEL = {
   cubic: 'Cubic',
@@ -28,8 +29,8 @@ export function GemInfoPanel({
   options: GemViewOptions
   onOptions: (o: GemViewOptions) => void
 }) {
-  const gemstone = useSimStore((s) => s.gemstone)
-  const h = useSimStore((s) => s.crystal.h)
+  const gemstone = useGemStore((s) => s.gemstone)
+  const h = useGemStore((s) => s.crystal.h)
   const def = GEMSTONE_PRESETS[gemstone]
   const metrics = useMemo(() => specimenMetrics(def, h), [def, h])
 
@@ -102,9 +103,9 @@ export function GemInfoPanel({
 }
 
 function LatticeLegend() {
-  const gemstone = useSimStore((s) => s.gemstone)
-  const geology = useSimStore((s) => s.geology)
-  const layers = useSimStore((s) => s.crystal.layersDeposited)
+  const gemstone = useGemStore((s) => s.gemstone)
+  const geology = useGemStore((s) => s.geology)
+  const layers = useGemStore((s) => s.crystal.layersDeposited)
   const def = GEMSTONE_PRESETS[gemstone]
   const structure = STRUCTURES[def.lattice]
   const elements = useMemo(() => [...new Set(unitCell(def.lattice).map((a) => a.el))], [def.lattice])

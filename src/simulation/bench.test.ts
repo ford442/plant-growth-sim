@@ -165,10 +165,11 @@ describe('cost of one frame', () => {
   it('the crystal adds almost nothing to a frame: it steps once per 12 plant steps', () => {
     let crystal = createCrystalState('quartz', GEMS)
     let owed = 0
+    // 0.0625 s × 1 d/s = 3 plant steps' worth of simulated time, i.e. a quarter of a crystal step
     const ms = msPerCall(() => {
-      const r = advanceCrystal(crystal, 'quartz', GEMS, owed, 3) // a 3-step frame
-      crystal = r.crystal
-      owed = r.owed
+      const r = advanceCrystal(crystal, 'quartz', GEMS, owed, { dt: 3 * PLANT_STEP_DAYS, speed: 1, playing: true })
+      crystal = r.state
+      owed = r.accumulator
     })
     report['crystal share of a 3-step frame'] = ms
     expect(ms).toBeLessThan(0.5)

@@ -30,7 +30,8 @@
  * live in `timeStore` and arrive here as plain inputs.
  *
  * The crystal is not stepped here: it reads nothing from the plant or the soil,
- * so it runs on its own, coarser cadence ({@link advanceCrystal}).
+ * so it runs on the same clock with its own, coarser step ({@link advanceCrystal}),
+ * from `gemStore`.
  */
 import { stepCrystal, type CrystalState } from './CrystalGrowth'
 import type { GemstoneId, GeologyState } from './GemstonePresets'
@@ -57,8 +58,12 @@ export const MAX_PLANT_STEPS_PER_FRAME = 16
 
 /** The crystal's own step, simulated days (it reads no plant or soil state, so it needs no finer one). */
 export const CRYSTAL_STEP_DAYS = 0.25
-/** Plant steps per crystal step (12). */
-export const PLANT_STEPS_PER_CRYSTAL_STEP = Math.round(CRYSTAL_STEP_DAYS / PLANT_STEP_DAYS)
+/**
+ * Most crystal steps one frame may run. A full clamped frame (0.1 s) at the fastest slider
+ * speed (3 d/s) owes 1.2, plus up to a step carried over: two is the most a real frame reaches,
+ * and it is the same bound {@link MAX_PLANT_STEPS_PER_FRAME} gives the plant (16 × 1/48 d ≈ 1.33 steps).
+ */
+export const MAX_CRYSTAL_STEPS_PER_FRAME = 2
 
 /** Absorbs float error so an exact number of steps owed is not read as one fewer (2.9999999999999996). */
 const STEP_EPSILON = 1e-9
@@ -248,39 +253,28 @@ export function advancePlant(
 }
 
 // ---------------------------------------------------------------------------
-// The crystal: its own cadence
+// The crystal: the same clock, its own step
 // ---------------------------------------------------------------------------
 
-export interface CrystalAdvance {
-  crystal: CrystalState
-  /** Plant steps run since the last crystal step, in [0, {@link PLANT_STEPS_PER_CRYSTAL_STEP}). Pass it back in. */
-  owed: number
-  /** Crystal steps taken. */
-  steps: number
-}
-
 /**
- * Advance the crystal for `plantSteps` plant steps that just ran. Every
- * {@link PLANT_STEPS_PER_CRYSTAL_STEP} of them is one `stepCrystal` of
- * {@link CRYSTAL_STEP_DAYS}, with the geology as it is now. Counting whole plant
- * steps keeps it as exact as the plant clock: the same number of plant steps
- * gives the same crystal, however they were split across frames. When no crystal
- * step is due the same `crystal` object comes back.
+ * One frame of the crystal on the shared clock: clamp, accumulate, fixed steps of
+ * {@link CRYSTAL_STEP_DAYS}, with the gemstone and geology as they are now. The
+ * accumulator is in crystal steps, so (as for the plant) the same number of steps
+ * gives the same crystal however the frames were cut and whatever the speed. When
+ * no step is due the same `crystal` object comes back.
  */
 export function advanceCrystal(
   crystal: CrystalState,
   gemstone: GemstoneId,
   geology: GeologyState,
-  owed: number,
-  plantSteps: number,
-): CrystalAdvance {
-  let pending = owed + plantSteps
-  let steps = 0
-  let next = crystal
-  while (pending >= PLANT_STEPS_PER_CRYSTAL_STEP) {
-    next = stepCrystal(next, gemstone, geology, CRYSTAL_STEP_DAYS)
-    pending -= PLANT_STEPS_PER_CRYSTAL_STEP
-    steps++
-  }
-  return { crystal: next, owed: pending, steps }
+  accumulator: number,
+  input: ClockInput,
+): ClockResult<CrystalState> {
+  return advanceClock(
+    crystal,
+    (c, days) => stepCrystal(c, gemstone, geology, days),
+    accumulator,
+    input,
+    { stepDays: CRYSTAL_STEP_DAYS, maxSteps: MAX_CRYSTAL_STEPS_PER_FRAME },
+  )
 }

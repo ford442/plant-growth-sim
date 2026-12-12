@@ -27,7 +27,7 @@ import {
 import { COMPARTMENT_LABEL, STAGE_DEFS } from '../simulation/parasite/stages'
 import { availablePassage, MATURE_CYST_BRADYZOITES } from '../simulation/parasite/world'
 import { useSliceViewStore } from '../stores/sliceViewStore'
-import type { ParasiteViewScale } from './ParasiteViewer'
+import type { ParasiteViewScale } from '../simulation/scales'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 

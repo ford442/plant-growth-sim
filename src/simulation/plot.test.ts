@@ -4,9 +4,7 @@ import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { stemMetrics } from './TissueGrowth'
 import { createSoilState, soilMetrics } from './SoilField'
-import { PLANT_STEP_DAYS, PLANT_STEPS_PER_CRYSTAL_STEP, CRYSTAL_STEP_DAYS } from './clock'
-import { createCrystalState, stepCrystal } from './CrystalGrowth'
-import { GEMSTONE_PRESETS } from './GemstonePresets'
+import { PLANT_STEP_DAYS } from './clock'
 import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const sim = () => useSimStore.getState()
@@ -17,7 +15,6 @@ beforeEach(() => {
   useTimeStore.getState().play()
   useTimeStore.getState().setSpeed(1)
   sim().reset()
-  sim().resetCrystal() // the crystal is not the plant's: reset() leaves it, and its cadence counts from here
 })
 
 describe('the bed', () => {
@@ -130,7 +127,7 @@ describe('the bed', () => {
     for (const days of [0, -1, NaN, Infinity]) expect(stepIndividual(initial.plot[1], initial.weather, initial.soilProfile, days)).toBe(initial.plot[1])
   })
 
-  it('at maximum speed one frame advances the bed by whole 1/48-day steps, and the crystal by its own', () => {
+  it('at maximum speed one frame advances the bed by whole 1/48-day steps', () => {
     const initial = sim() as unknown as GardenSnapshot
     let expected = initial
     for (let i = 0; i < 14; i++) expected = stepGarden(expected, PLANT_STEP_DAYS)
@@ -139,11 +136,6 @@ describe('the bed', () => {
     expect(sim().plot).toEqual(expected.plot)
     expect(sim().time).toBeCloseTo(14 * PLANT_STEP_DAYS, 12)
     expect(sim().clockAccumulator).toBeCloseTo(0.4, 9)
-    // 14 plant steps = one crystal step (12 plant steps = 0.25 d), two plant steps owed
-    const crystal0 = createCrystalState(sim().gemstone, GEMSTONE_PRESETS[sim().gemstone].defaults)
-    expect(14 >= PLANT_STEPS_PER_CRYSTAL_STEP).toBe(true)
-    expect(sim().crystal).toEqual(stepCrystal(crystal0, sim().gemstone, sim().geology, CRYSTAL_STEP_DAYS))
-    expect(sim().crystalOwed).toBe(14 - PLANT_STEPS_PER_CRYSTAL_STEP)
   })
 
   it('local drought slows water status, growth and ring advance in otherwise identical plants', () => {
@@ -171,14 +163,13 @@ describe('the bed', () => {
     sim().setSoilProfile('loam')
   })
 
-  it('pause freezes every root zone, tissue and the crystal', () => {
+  it('pause freezes every root zone and tissue', () => {
     const before = sim()
     useTimeStore.getState().pause()
     sim().tick(0.1)
     expect(sim().plot).toBe(before.plot)
     expect(sim().soil).toBe(before.soil)
     expect(sim().tissue).toBe(before.tissue)
-    expect(sim().crystal).toBe(before.crystal)
     expect(sim().time).toBe(before.time)
   })
 })

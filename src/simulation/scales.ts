@@ -7,6 +7,7 @@
  */
 export type ViewScale = 'macro' | 'architecture' | 'cellular' | 'roots'
 export type GemViewScale = 'formation' | 'crystal' | 'lattice'
+export type ParasiteViewScale = 'environment' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
 
 export interface ScaleCamera {
   position: [number, number, number]
@@ -33,4 +34,17 @@ export const GEM_SCALE_CAMERA: Record<GemViewScale, ScaleCamera> = {
   formation: { position: [0, 4, 8], target: [0, 0.6, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
   crystal: { position: [0, 3, 8], target: [0, 1.2, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
   lattice: { position: [0, 3, 8], target: [0, -0.2, 0], fov: 45, near: 0.001, far: 100, minDistance: 0.1, maxDistance: 30 },
+}
+
+/**
+ * Where the orbit controls look in each parasite view. The camera itself is framed per view by
+ * `ParasiteCameraRig` (position, near / far); every view is centred on the origin.
+ */
+export const PARASITE_VIEW_TARGET: Record<ParasiteViewScale, [number, number, number]> = {
+  environment: [0, 0, 0],
+  tissue: [0, 0, 0],
+  slice: [0, 0, 0],
+  cell: [0, 0, 0],
+  organelle: [0, 0, 0],
+  sandbox: [0, 0, 0],
 }
