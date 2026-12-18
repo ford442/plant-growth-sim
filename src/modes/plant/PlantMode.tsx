@@ -14,6 +14,7 @@ import type { ViewScale } from '../../simulation/scales'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
+import { useViewedRecord } from '../../components/plant/viewedHistory'
 import { KeyLights } from '../shared/KeyLights'
 import type { ScaleProps } from '../types'
 import { PlantControls } from './PlantControls'
@@ -54,6 +55,7 @@ export function ViewportOverlay({ scale }: ScaleProps<ViewScale>) {
     <>
       {scale === 'cellular' && <TissueHud />}
       <PlantHud scale={scale} />
+      {(scale === 'architecture' || scale === 'roots') && <HistoryBadge />}
     </>
   )
 }
@@ -82,4 +84,11 @@ function PlantHud({ scale }: ScaleProps<ViewScale>) {
       </div>
     </div>
   )
+}
+
+/** Says so when the hero plant on screen is a day from the timeline rather than the live one. */
+function HistoryBadge() {
+  const viewed = useViewedRecord()
+  if (!viewed) return null
+  return <div className="history-badge">Day {viewed.day} from the timeline · the simulation keeps running</div>
 }

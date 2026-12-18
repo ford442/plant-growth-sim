@@ -1,6 +1,8 @@
 import { registerModeTicker } from '../../stores/clockDriver'
 import { useLyticStore } from '../../stores/lyticStore'
 import { useParasiteStore } from '../../stores/parasiteStore'
+// the parasite part of a session save registers with the chunk (and applies a save read before it loaded)
+import './persist'
 
 /**
  * Parasite mode's seat on the shared clock. `clockDriver` cannot import the parasite stores (that

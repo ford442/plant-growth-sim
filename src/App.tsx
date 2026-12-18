@@ -4,6 +4,8 @@ import { OrbitControls, Environment, Stats } from '@react-three/drei'
 import { ScaleTabs } from './components/ScaleTabs'
 import { ModeSwitch } from './components/ModeSwitch'
 import { SimClock } from './components/SimClock'
+import { ReplayOverlay } from './components/ReplayOverlay'
+import { Toasts } from './components/Toasts'
 import { RendererLifecycle, backendForMode, configureOutput, rendererFactory, useGraphicsCapability } from './rendering'
 import { envUrl } from './modes/environment'
 import { MODES } from './modes/registry'
@@ -109,6 +111,9 @@ function App() {
           <Suspense fallback={null}>
             <def.ViewportOverlay scale={scale} />
           </Suspense>
+          {/* session (mode-agnostic): a share link re-growing, save / load messages */}
+          <ReplayOverlay />
+          <Toasts />
         </div>
 
         {/* Side panels */}

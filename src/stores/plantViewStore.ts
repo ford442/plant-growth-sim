@@ -12,6 +12,12 @@ export interface PlantViewState {
   /** Animated water particles (soil → root → stem). */
   soilFlow: boolean
   setSoilFlow: (on: boolean) => void
+  /**
+   * The day of the focused plant's history (`simStore.history`) shown instead of the live plant in
+   * the architecture and roots views, or null for live. Viewing only: the simulation keeps running.
+   */
+  historyDay: number | null
+  setHistoryDay: (day: number | null) => void
 }
 
 export const usePlantViewStore = create<PlantViewState>((set) => ({
@@ -19,4 +25,6 @@ export const usePlantViewStore = create<PlantViewState>((set) => ({
   setSoilOverlay: (soilOverlay) => set({ soilOverlay }),
   soilFlow: true,
   setSoilFlow: (soilFlow) => set({ soilFlow }),
+  historyDay: null,
+  setHistoryDay: (historyDay) => set({ historyDay }),
 }))

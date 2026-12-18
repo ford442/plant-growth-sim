@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useSimStore } from '../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../simulation/LSystem'
-import { morphFactor } from '../simulation/LSystemMorph'
+import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
 import { SCALE_CAMERA, type ViewScale } from '../simulation/scales'
 import { BedView } from './plant/BedView'
@@ -12,6 +12,7 @@ import { getMorphedPlant, type MorphedPlant } from './plant/MorphedPlant'
 import { heroScale } from './plant/heroScale'
 import { LEAF_PBR, STEM_PBR, plantColors } from './plant/plantColors'
 import { useLeafNodeMaterial } from './plant/useLeafNodeMaterial'
+import { useViewedRecord, viewedProgressNow } from './plant/viewedHistory'
 import { SoilView } from './soil/SoilView'
 import type { SoilOverlay } from './soil/palette'
 
@@ -90,13 +91,20 @@ function Leaves({ plant, color, nodeMaterial }: LeavesProps) {
 }
 
 function ArchitectureView({ ground = true }: { ground?: boolean }) {
-  const species = useSimStore((s) => s.species)
+  // a day picked on the timeline scrubber replaces the live plant here (viewing only; the sim runs on)
+  const viewed = useViewedRecord()
+  const liveSpecies = useSimStore((s) => s.species)
   // the focused individual's seed: the leaves drawn here are the ones the bed draws for it
-  const seed = useSimStore(focusSeed)
+  const liveSeed = useSimStore(focusSeed)
   // whole iteration only: React re-renders when the stage steps, not per tick
-  const stage = useSimStore((s) => s.lsystemIterations)
-  const height = useSimStore((s) => s.height)
-  const waterStatus = useSimStore((s) => s.waterStatus)
+  const liveStage = useSimStore((s) => s.lsystemIterations)
+  const liveHeight = useSimStore((s) => s.height)
+  const liveWater = useSimStore((s) => s.waterStatus)
+  const species = viewed?.species ?? liveSpecies
+  const seed = viewed?.seed ?? liveSeed
+  const stage = viewed ? stageOf(viewed.lsystemProgress) : liveStage
+  const height = viewed?.height ?? liveHeight
+  const waterStatus = viewed?.waterStatus ?? liveWater
 
   const def = SPECIES_LSYSTEMS[species] ?? SPECIES_LSYSTEMS.sunflower
 
@@ -105,7 +113,7 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   // steps is a cheap re-pose of that geometry in useFrame below.
   const plant = useMemo(() => {
     const p = getMorphedPlant(species, stage, seed)
-    p.setMorph(morphFactor(useSimStore.getState().lsystemProgress, p.stage))
+    p.setMorph(morphFactor(viewedProgressNow(), p.stage))
     return p
   }, [species, stage, seed])
 
@@ -118,7 +126,7 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
     // and the weather-driven growth rate exactly. Clamped: if the sim stepped to
     // the next iteration a frame before React re-rendered, this still shows the
     // end of the morph it holds rather than jumping back.
-    plant.setMorph(morphFactor(useSimStore.getState().lsystemProgress, plant.stage))
+    plant.setMorph(morphFactor(viewedProgressNow(), plant.stage))
 
     if (!group.current) return
     const t = state.clock.elapsedTime
