@@ -4,6 +4,7 @@ import { downloadPlantGLB } from '../../components/plantExport'
 import { useSimStore } from '../../stores/simStore'
 import { SPECIES_LSYSTEMS, architectureStats } from '../../simulation/LSystem'
 import { MAX_ITERATIONS } from '../../simulation/LSystemMorph'
+import { HistoryScrubber } from './HistoryScrubber'
 import { SPECIES_PHYSIOLOGY, growthFactors, type LimitingFactor } from '../../simulation/physiology'
 
 /** What the GLB is, said next to the button: it is the focused plant's current pose, not the animated view. */
@@ -76,6 +77,7 @@ export function PlantControls() {
           </div>
         )}
       </div>
+      <HistoryScrubber />
     </SimControls>
   )
 }

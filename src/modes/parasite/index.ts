@@ -1,7 +1,11 @@
+import { registerSectionLoader } from '../../persistence/snapshot'
 import { PARASITE_VIEW_TARGET, type ParasiteViewScale } from '../../simulation/scales'
 import { lazyViews } from '../lazyViews'
 import { defineMode } from '../types'
 import { PARASITE_TABS } from './tabs'
+
+// a saved parasite run is checked by code in the lazy chunk; importing a save loads it first
+registerSectionLoader('parasite', () => import('./persist'))
 
 /**
  * Parasite mode: its components, stores and simulation are one lazy chunk (`ParasiteMode.tsx`,

@@ -1,7 +1,18 @@
 import { create } from 'zustand'
-import { advanceClock, createSeedling } from '../simulation/clock'
-import { createPlot, focusFields, plantIndividual, stepGarden, syncFocus, type GardenSnapshot, type Individual } from '../simulation/plot'
-import { createSoilState, type SoilProfileId, type SoilState } from '../simulation/SoilField'
+import { advanceClock } from '../simulation/clock'
+import type { Individual } from '../simulation/plot'
+import {
+  applyPlantEvent,
+  createPlantSession,
+  journalEvent,
+  stepSession,
+  type HistoryRecord,
+  type PlantEvent,
+  type PlantJournal,
+  type PlantOrigin,
+  type PlantSession,
+} from '../simulation/plantSession'
+import type { SoilProfileId, SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
 import { useTimeStore } from './timeStore'
 
@@ -43,6 +54,16 @@ export interface SimState {
   /** Part of a fixed step already owed, in [0, 1); carried between frames by `tick`. */
   clockAccumulator: number
   reset: () => void
+
+  /** Fixed steps since the run started (exact; `time` is their float sum). */
+  steps: number
+  /**
+   * Every input since the run started, stamped with its step (`simulation/plantSession.ts`).
+   * Replaying it reproduces the bed bit for bit; it is what a share link carries.
+   */
+  journal: PlantJournal
+  /** The focused plant at the end of each simulated day (ring buffer of `HISTORY_CAPACITY` days). */
+  history: HistoryRecord[]
 
   // weather
   weather: WeatherState
@@ -86,7 +107,7 @@ const defaultWeather: WeatherState = {
 const defaultSoil: SoilProfileId = 'loam'
 
 /** The slice of store state one plant step reads and writes (no actions). */
-function snapshotOf(s: SimState): GardenSnapshot {
+export function snapshotOf(s: SimState): PlantSession {
   return {
     plot: s.plot,
     focusId: s.focusId,
@@ -104,80 +125,57 @@ function snapshotOf(s: SimState): GardenSnapshot {
     lsystemIterations: s.lsystemIterations,
     tissue: s.tissue,
     soil: s.soil,
+    steps: s.steps,
+    history: s.history,
   }
 }
 
-const seedling = createSeedling('sunflower', defaultSoil)
-const plot0 = createPlot('sunflower')
+/** A run from `origin`, with an empty journal: the first load and `reset`. */
+function freshRun(origin: PlantOrigin) {
+  return { ...createPlantSession(origin), journal: { origin, events: [] }, clockAccumulator: 0 }
+}
 
-export const useSimStore = create<SimState>((set, get) => ({
-  species: 'sunflower',
-  // the stepper reads `species` from the state it steps, so this is also the swap of the
-  // physiology table; SpeciesSelector follows it with reset() to start the new seedling
-  setSpecies: (species) => set({ species }),
-
-  plot: plot0,
-  focusId: plot0[0].id,
-  setFocus: (id) => {
+export const useSimStore = create<SimState>((set, get) => {
+  /**
+   * Every input to the bed goes through here: the pure `applyPlantEvent` (the one a
+   * replay uses too), then into the journal at the current step count. An input that
+   * changes nothing is not written down.
+   */
+  const input = (ev: PlantEvent) => {
     const s = get()
-    if (id === s.focusId) return
-    const plot = syncFocus(s.plot, s.focusId, s)
-    const target = plot.find((p) => p.id === id)
-    if (!target) return
-    set({ plot, focusId: id, ...focusFields(target) })
-  },
-  replantFocus: (species) => {
-    const s = get()
-    const slot = s.plot.findIndex((p) => p.id === s.focusId)
-    const fresh = plantIndividual(slot, species, s.soilProfile)
-    set({ plot: s.plot.map((p, i) => (i === slot ? fresh : p)), ...focusFields(fresh) })
-  },
+    const before = snapshotOf(s)
+    const next = applyPlantEvent(before, ev)
+    if (next === before) return
+    set({ ...next, journal: journalEvent(s.journal, ev, s.steps) })
+  }
 
-  time: seedling.time,
-  clockAccumulator: 0,
-  tick: (dt) => {
-    const { isPlaying, speed } = useTimeStore.getState()
-    const before = get()
-    // the whole bed on the one clock: every individual, once per fixed step
-    const r = advanceClock(snapshotOf(before), stepGarden, before.clockAccumulator, { dt, speed, playing: isPlaying })
-    if (r.steps === 0) {
-      // paused, or less than one step owed: only the part-step bookkeeping may have moved
-      if (r.accumulator !== before.clockAccumulator) set({ clockAccumulator: r.accumulator })
-      return
-    }
-    set({ ...r.state, clockAccumulator: r.accumulator })
-  },
-  reset: () => {
-    useTimeStore.getState().play()
-    const { species, soilProfile } = get()
-    const plot = createPlot(species, soilProfile)
-    // slot 0 is the focus after a reset; its tissue seed matches createSeedling's default
-    set({ ...createSeedling(species, soilProfile), plot, focusId: plot[0].id, tissue: plot[0].tissue, soil: plot[0].soil, clockAccumulator: 0 })
-  },
+  return {
+    ...freshRun({ species: 'sunflower', soilProfile: defaultSoil, weather: defaultWeather }),
 
-  weather: defaultWeather,
-  setWeather: (partial) =>
-    set((s) => ({ weather: { ...s.weather, ...partial } })),
+    // the stepper reads `species` from the state it steps, so this is also the swap of the physiology table
+    setSpecies: (species) => input({ kind: 'species', species }),
+    setFocus: (id) => input({ kind: 'focus', id }),
+    replantFocus: (species) => input({ kind: 'replant', species }),
+    setWeather: (partial) => input({ kind: 'weather', weather: { ...get().weather, ...partial } }),
+    setSoilProfile: (soilProfile) => input({ kind: 'soil', soilProfile }),
 
-  age: seedling.age,
-  height: seedling.height,
-  biomass: seedling.biomass,
-  waterStatus: seedling.waterStatus,
-  nutrientStatus: seedling.nutrientStatus,
-  growthRate: seedling.growthRate,
-
-  lsystemProgress: seedling.lsystemProgress,
-  lsystemIterations: seedling.lsystemIterations,
-
-  tissue: seedling.tissue,
-
-  soilProfile: defaultSoil,
-  setSoilProfile: (soilProfile) => set((s) => {
-    const plot = syncFocus(s.plot, s.focusId, s).map((ind, slot) => ({
-      ...ind,
-      soil: createSoilState(soilProfile, ind.species, slot === 0 ? undefined : ind.seed),
-    }))
-    return { soilProfile, plot, soil: plot.find((ind) => ind.id === s.focusId)!.soil }
-  }),
-  soil: plot0[0].soil,
-}))
+    tick: (dt) => {
+      const { isPlaying, speed } = useTimeStore.getState()
+      const before = get()
+      // the whole bed on the one clock: every individual, once per fixed step (plus the step count and the day's history)
+      const r = advanceClock(snapshotOf(before), stepSession, before.clockAccumulator, { dt, speed, playing: isPlaying })
+      if (r.steps === 0) {
+        // paused, or less than one step owed: only the part-step bookkeeping may have moved
+        if (r.accumulator !== before.clockAccumulator) set({ clockAccumulator: r.accumulator })
+        return
+      }
+      set({ ...r.state, clockAccumulator: r.accumulator })
+    },
+    reset: () => {
+      useTimeStore.getState().play()
+      const { species, soilProfile, weather } = get()
+      // slot 0 is the focus after a reset; the journal starts again from here
+      set(freshRun({ species, soilProfile, weather }))
+    },
+  }
+})

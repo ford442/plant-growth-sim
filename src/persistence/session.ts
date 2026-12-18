@@ -1,0 +1,235 @@
+/**
+ * The session in the browser: restore on load, autosave, file export / import, share
+ * links and "Reset session". Everything here is glue between `snapshot.ts` /
+ * `shareLink.ts` and the page (localStorage, the URL, downloads, the clipboard).
+ *
+ * On load (`bootSession`, called by `main.tsx` before the first render):
+ *
+ *   ?s=<link>   open the shared session (a recipe re-simulates with a progress bar);
+ *               the visitor's own autosave is set aside, not lost (`restoreBackup`)
+ *   ?fresh      start a new session; the autosave then writes over the old one
+ *   otherwise   restore the autosave, if there is one and it reads
+ *
+ * Autosave writes the whole snapshot to localStorage every {@link AUTOSAVE_MS} of wall
+ * time and when the page is hidden. A save that will not read is moved aside
+ * (`plantlab.session.broken`) with an error toast, and the app starts fresh.
+ */
+import { SnapshotError, applySnapshot, importSnapshot, messageOf, readSnapshot, serializeSnapshot, toSnapshot } from './snapshot'
+import { buildShareParam, readShareParam, replayRecipe, shareUrl } from './shareLink'
+import { STEPS_PER_DAY } from '../simulation/plantSession'
+import { useModeStore } from '../stores/modeStore'
+import { useSessionStore } from '../stores/sessionStore'
+import { useTimeStore } from '../stores/timeStore'
+import { toastError, toastInfo } from '../stores/toastStore'
+
+export const STORAGE_KEY = 'plantlab.session'
+export const BACKUP_KEY = 'plantlab.session.previous'
+export const BROKEN_KEY = 'plantlab.session.broken'
+/** Wall time between autosaves. */
+export const AUTOSAVE_MS = 5000
+
+type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null // a sandboxed frame or privacy mode can throw on access
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Autosave
+// ---------------------------------------------------------------------------
+
+let autosaveStop: (() => void) | null = null
+let quotaWarned = false
+
+/** Write the session to localStorage now. False if it could not be written. */
+export function saveNow(store: Storage | null = storage()): boolean {
+  if (!store) return false
+  try {
+    store.setItem(STORAGE_KEY, serializeSnapshot(toSnapshot()))
+    return true
+  } catch (e) {
+    if (!quotaWarned) {
+      quotaWarned = true
+      toastError(`Autosave failed: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    return false
+  }
+}
+
+/** Save every {@link AUTOSAVE_MS} and when the page is hidden. Returns the function that stops it. */
+export function startAutosave(): () => void {
+  autosaveStop?.()
+  const timer = setInterval(() => {
+    if (document.visibilityState === 'visible') saveNow()
+  }, AUTOSAVE_MS)
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') saveNow()
+  }
+  const onPageHide = () => saveNow()
+  document.addEventListener('visibilitychange', onHide)
+  window.addEventListener('pagehide', onPageHide)
+  autosaveStop = () => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', onHide)
+    window.removeEventListener('pagehide', onPageHide)
+    autosaveStop = null
+  }
+  return autosaveStop
+}
+
+/** Restore the autosave (if any). True if a session was restored. */
+export function restoreSaved(store: Storage | null = storage()): boolean {
+  const text = store?.getItem(STORAGE_KEY)
+  if (!store || !text) return false
+  try {
+    applySnapshot(readSnapshot(text))
+    return true
+  } catch (e) {
+    // keep the unreadable save for a bug report, and start fresh
+    store.setItem(BROKEN_KEY, text)
+    store.removeItem(STORAGE_KEY)
+    toastError(`Your saved session could not be restored, so a new one was started: ${messageOf(e)}`)
+    return false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+
+/**
+ * Restore what the URL and storage say, synchronously where possible (so the first
+ * frame is already the saved session), then start autosave. A share link loads
+ * asynchronously after the first render; autosave starts when it is done.
+ */
+export function bootSession(location: Pick<Location, 'search'> = window.location): void {
+  const params = new URLSearchParams(location.search)
+  const store = storage()
+  useSessionStore.getState().setHasBackup(!!store?.getItem(BACKUP_KEY))
+  const shared = params.get('s')
+  if (shared) {
+    // the visitor's own session is set aside before the shared one is autosaved over it
+    const own = store?.getItem(STORAGE_KEY)
+    if (own && store) {
+      store.setItem(BACKUP_KEY, own)
+      useSessionStore.getState().setHasBackup(true)
+    }
+    void openShareParam(shared).finally(() => {
+      dropQueryParam('s')
+      startAutosave()
+    })
+    return
+  }
+  if (params.has('fresh')) dropQueryParam('fresh') // once: a reload restores what this session autosaves
+  else restoreSaved(store)
+  startAutosave()
+}
+
+function dropQueryParam(name: string) {
+  const url = new URL(window.location.href)
+  if (!url.searchParams.has(name)) return
+  url.searchParams.delete(name)
+  window.history.replaceState(window.history.state, '', url)
+}
+
+/** Open a share link's payload. Errors become a toast; the session is left as it was. */
+export async function openShareParam(param: string): Promise<void> {
+  const time = useTimeStore.getState()
+  const wasPlaying = time.isPlaying
+  time.pause() // no growth while the bed is being rebuilt
+  try {
+    const payload = await readShareParam(param)
+    if (payload.kind === 'full') {
+      await importSnapshot(serializeSnapshot(payload.snapshot))
+      toastInfo('Opened a shared session.')
+      return
+    }
+    const { recipe } = payload
+    await replayRecipe(recipe, { onProgress: (p) => useSessionStore.getState().setReplay(p) })
+    useModeStore.getState().setMode('plant')
+    // paused on the shared day, so what opens is exactly what was shared
+    toastInfo(`Opened a shared plant bed, re-grown ${Math.floor(recipe.steps / STEPS_PER_DAY)} days from its seeds. Paused on that day: press Play to keep growing.`)
+  } catch (e) {
+    if (wasPlaying) useTimeStore.getState().play()
+    toastError(`The shared link could not be opened: ${messageOf(e)}`)
+  } finally {
+    useSessionStore.getState().setReplay(null)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// User actions
+// ---------------------------------------------------------------------------
+
+/** Download the session as `.plantlab.json`. */
+export function downloadSnapshot(now = new Date()): void {
+  const text = serializeSnapshot(toSnapshot(now))
+  const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, '-')
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `session-${stamp}.plantlab.json`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Load a `.plantlab.json` the user picked. Every part is checked before anything changes. */
+export async function importSnapshotFile(file: File): Promise<boolean> {
+  try {
+    await importSnapshot(await file.text())
+    saveNow()
+    toastInfo(`Loaded ${file.name}.`)
+    return true
+  } catch (e) {
+    toastError(`${file.name} could not be loaded: ${messageOf(e)}`)
+    return false
+  }
+}
+
+/** Put a share link on the clipboard (or show it, where the clipboard is not available). */
+export async function copyShareLink(): Promise<void> {
+  try {
+    const { param, kind } = await buildShareParam()
+    const url = shareUrl(param)
+    const note = kind === 'recipe' ? 'It re-grows the plant bed from its seeds when opened.' : 'It holds the whole session.'
+    try {
+      await navigator.clipboard.writeText(url)
+      toastInfo(`Share link copied. ${note}`)
+    } catch {
+      window.prompt('Copy this link:', url)
+    }
+  } catch (e) {
+    toastError(`Could not make a share link: ${messageOf(e)}`)
+  }
+}
+
+/** Restore the session a share link set aside. */
+export function restoreBackup(store: Storage | null = storage()): void {
+  const text = store?.getItem(BACKUP_KEY)
+  if (!store || !text) return
+  try {
+    applySnapshot(readSnapshot(text))
+    store.removeItem(BACKUP_KEY)
+    useSessionStore.getState().setHasBackup(false)
+    saveNow(store)
+    toastInfo('Your previous session is back.')
+  } catch (e) {
+    toastError(`The previous session could not be restored: ${messageOf(e)}`)
+  }
+}
+
+/** Forget the saved session and start a new one (a reload, so every store starts clean). */
+export function resetSession(store: Storage | null = storage()): void {
+  autosaveStop?.() // or `pagehide` would save the old session again on the way out
+  store?.removeItem(STORAGE_KEY)
+  store?.removeItem(BACKUP_KEY)
+  window.location.replace(window.location.pathname + '?fresh')
+}
+
+export { SnapshotError }

@@ -26,7 +26,12 @@ import {
   disposeExportScene,
   exportPlantGLB,
   exportSceneGLB,
+  exportTimeLapseGLB,
+  frameName,
+  timeLapseRecords,
+  TIMELAPSE_FRAME_SECONDS,
 } from './plantExport'
+import { appendHistory, type HistoryRecord } from '../simulation/plantSession'
 
 // The exporter reads its Blob through a FileReader, which node does not have.
 beforeAll(() => {
@@ -323,5 +328,91 @@ describe('the hero plant comes from the sim, not from the screen', () => {
     for (const key of ['age', 'height', 'biomass', 'lsystemProgress', 'waterStatus', 'clockAccumulator'] as const) {
       expect(sim()[key], key).toBe(before[key])
     }
+  })
+})
+
+describe('GLB time-lapse from the focused plant\'s history', () => {
+  const WEATHER = { temperature: 22, humidity: 0.6, light: 0.85, precipitation: 0, wind: 1 }
+  /** A rose growing through stage 2 → 5, wilting in the middle third. */
+  function roseHistory(days: number): HistoryRecord[] {
+    let h: HistoryRecord[] = []
+    for (let d = 0; d < days; d++) {
+      h = appendHistory(h, {
+        day: d,
+        id: 'p2',
+        species: 'rose',
+        seed: SEED,
+        lsystemProgress: 2 + (3 * d) / (days - 1),
+        height: 0.1 + d * 0.02,
+        waterStatus: d > days / 3 && d < (2 * days) / 3 ? 0.2 : 1,
+        weather: WEATHER,
+      })
+    }
+    return h
+  }
+
+  it('samples the current plant\'s own run, evenly, keeping the first and last day', () => {
+    const other = { ...roseHistory(1)[0], id: 'p0', species: 'oak' as const, lsystemProgress: 4 }
+    const h = [other, ...roseHistory(100)]
+    const frames = timeLapseRecords(h, 10)
+    expect(frames).toHaveLength(10)
+    expect(frames[0].day).toBe(0)
+    expect(frames[0].species).toBe('rose') // the oak before the refocus is another plant's run
+    expect(frames[9].day).toBe(99)
+    expect(timeLapseRecords(roseHistory(5), 10)).toHaveLength(5)
+  })
+
+  it('round-trips through GLTFLoader: one instanced frame per day, shown one at a time by a STEP clip', async () => {
+    const history = roseHistory(12)
+    const glb = await exportTimeLapseGLB(history)
+    const { json } = glbJson(glb)
+    expect(json.extensionsRequired).toContain('EXT_mesh_gpu_instancing')
+    const anims = json.animations as { channels: { target: { path: string } }[]; samplers: { interpolation: string }[] }[]
+    expect(anims).toHaveLength(1)
+    expect(anims[0].channels.every((c) => c.target.path === 'scale')).toBe(true)
+    expect(anims[0].samplers.every((s) => s.interpolation === 'STEP')).toBe(true)
+
+    const gltf = await load(glb)
+    const clip = gltf.animations[0]
+    expect(clip.name).toBe('growth')
+    expect(clip.duration).toBeCloseTo(12 * TIMELAPSE_FRAME_SECONDS, 6)
+    const frames = history.map((r) => gltf.scene.getObjectByName(frameName(r.day))!)
+    expect(frames.every(Boolean)).toBe(true)
+
+    // each frame is that day's plant: the same instances the static export of that pose holds
+    for (const [i, r] of history.entries()) {
+      const plant = getMorphedPlant('rose', stageOf(r.lsystemProgress), SEED)
+      plant.setMorph(morphFactor(r.lsystemProgress, plant.stage))
+      const meshes: THREE.InstancedMesh[] = []
+      frames[i].traverse((o) => (o as THREE.InstancedMesh).isInstancedMesh && meshes.push(o as THREE.InstancedMesh))
+      const branches = meshes.find((m) => (m.material as THREE.MeshStandardMaterial).name === 'stem')!
+      expect(branches.count).toBe(compactInstances(plant.branchMatrices.array, plant.segmentCount).length / 16)
+      const leaf = meshes.find((m) => (m.material as THREE.MeshStandardMaterial).name === 'leaf')!
+      const expected = plantColors(SPECIES_LSYSTEMS.rose, r.waterStatus).leaf
+      expect((leaf.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(new THREE.Color(expected).getHexString())
+    }
+    // the plant grows across the clip
+    const count = (o: THREE.Object3D) => {
+      let n = 0
+      o.traverse((m) => (m as THREE.InstancedMesh).isInstancedMesh && (n += (m as THREE.InstancedMesh).count))
+      return n
+    }
+    expect(count(frames[11])).toBeGreaterThan(count(frames[0]))
+
+    // statically, only the last day shows (a viewer that does not play the clip sees the grown plant)
+    expect(frames.map((f) => f.scale.x)).toEqual(history.map((_, i) => (i === 11 ? 1 : 0)))
+
+    // played: exactly one frame visible at any time, and it is the right day
+    const mixer = new THREE.AnimationMixer(gltf.scene)
+    mixer.clipAction(clip).play()
+    for (const i of [0, 1, 5, 11]) {
+      mixer.setTime((i + 0.5) * TIMELAPSE_FRAME_SECONDS)
+      const shown = frames.map((f, k) => (f.scale.x > 0 ? k : -1)).filter((k) => k >= 0)
+      expect(shown).toEqual([i])
+    }
+  })
+
+  it('refuses an empty history', async () => {
+    await expect(exportTimeLapseGLB([])).rejects.toThrow(/no history/)
   })
 })

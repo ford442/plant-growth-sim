@@ -4,6 +4,7 @@ import { useSimStore, type SimState } from '../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../simulation/LSystem'
 import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
+import type { HistoryRecord } from '../simulation/plantSession'
 import { heroScale } from './plant/heroScale'
 import { getMorphedPlant, type MorphedPlant } from './plant/MorphedPlant'
 import { LEAF_PBR, STEM_PBR, plantColors, type PlantColors } from './plant/plantColors'
@@ -141,10 +142,10 @@ export function buildHeroExportScene(state: SimState = useSimStore.getState()): 
   return { scene: buildPlantExportScene(plant, plantColors(def, state.waterStatus), heroScale(state.height)), plant }
 }
 
-/** Serialise a scene to a binary glTF. Static: no animation clips are passed, so none are written. */
-export async function exportSceneGLB(root: THREE.Object3D): Promise<ArrayBuffer> {
+/** Serialise a scene to a binary glTF, with `animations` (none by default: a static file). */
+export async function exportSceneGLB(root: THREE.Object3D, animations: THREE.AnimationClip[] = []): Promise<ArrayBuffer> {
   const exporter = new GLTFExporter()
-  return (await exporter.parseAsync(root, { binary: true, onlyVisible: true })) as ArrayBuffer
+  return (await exporter.parseAsync(root, { binary: true, onlyVisible: true, animations })) as ArrayBuffer
 }
 
 export async function exportPlantGLB(): Promise<ArrayBuffer> {
@@ -157,7 +158,10 @@ export async function exportPlantGLB(): Promise<ArrayBuffer> {
 }
 
 export async function downloadPlantGLB(filename: string) {
-  const buf = await exportPlantGLB()
+  downloadBuffer(await exportPlantGLB(), filename)
+}
+
+function downloadBuffer(buf: ArrayBuffer, filename: string) {
   const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
   const a = document.createElement('a')
   a.href = url
@@ -166,4 +170,114 @@ export async function downloadPlantGLB(filename: string) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// ---------------------------------------------------------------------------
+// Time-lapse: the focused plant's history as an animated GLB
+// ---------------------------------------------------------------------------
+
+/**
+ * A time-lapse is a **sampled-frame** file: one node per sampled day, each holding
+ * that day's plant exactly as `buildPlantExportScene` would export it on that day
+ * (instanced cylinders + blades, the day's colour and display scale), and one clip
+ * that shows each node for its stretch of the timeline:
+ *
+ *   timelapse
+ *   ├─ day-000          scale track (STEP): 1 while this frame shows, 0 otherwise
+ *   │  └─ plant         the day's display scale
+ *   │     ├─ branches   InstancedMesh (EXT_mesh_gpu_instancing)
+ *   │     └─ leaves
+ *   ├─ day-004
+ *   …
+ *
+ * Why not animate the plant itself: glTF cannot animate instance matrices (instancing
+ * is an extension of static nodes), and the morph is not a fixed set of instances —
+ * a stage step changes the topology, a branch peels off its parent. Keyed scale per
+ * morph *stage* (the other option) would only show whole-stage jumps, with neither
+ * the smooth growth between stages nor the day's wilting. Sampled frames are the
+ * exact pose of each day, play in any glTF viewer (a node scale track with STEP
+ * interpolation is core glTF; Blender and three.js read it), and cost one instance
+ * buffer per frame, which {@link TIMELAPSE_MAX_FRAMES} bounds.
+ *
+ * Statically (a viewer that does not play animations) only the last frame has scale 1,
+ * so the file shows the grown plant.
+ */
+export const TIMELAPSE_MAX_FRAMES = 48
+/** Seconds of animation each frame is shown for. */
+export const TIMELAPSE_FRAME_SECONDS = 0.25
+
+/**
+ * The days a time-lapse is made of: the focused plant's own run at the end of the
+ * history (a refocus or a replant starts another plant's run), thinned evenly to at
+ * most `maxFrames`, first and last day kept.
+ */
+export function timeLapseRecords(history: readonly HistoryRecord[], maxFrames = TIMELAPSE_MAX_FRAMES): HistoryRecord[] {
+  if (history.length === 0) return []
+  const last = history[history.length - 1]
+  let start = history.length - 1
+  while (start > 0) {
+    const h = history[start - 1]
+    if (h.id !== last.id || h.seed !== last.seed || h.species !== last.species || h.lsystemProgress > history[start].lsystemProgress) break
+    start--
+  }
+  const run = history.slice(start)
+  if (run.length <= maxFrames) return run
+  const frames = Math.max(2, maxFrames)
+  const out: HistoryRecord[] = []
+  for (let i = 0; i < frames; i++) out.push(run[Math.round((i * (run.length - 1)) / (frames - 1))])
+  return out
+}
+
+export const frameName = (day: number) => `day-${String(day).padStart(3, '0')}`
+
+/** The time-lapse scene and its clip, built from history records. Disposes nothing it did not create (see `disposeExportScene`). */
+export function buildTimeLapseScene(
+  records: readonly HistoryRecord[],
+  frameSeconds = TIMELAPSE_FRAME_SECONDS,
+): { scene: THREE.Group; clip: THREE.AnimationClip } {
+  if (records.length === 0) throw new Error('no history to make a time-lapse from yet')
+  const root = new THREE.Group()
+  root.name = 'timelapse'
+  const tracks: THREE.KeyframeTrack[] = []
+  const end = records.length * frameSeconds
+  records.forEach((r, i) => {
+    const def = SPECIES_LSYSTEMS[r.species] ?? SPECIES_LSYSTEMS.sunflower
+    const plant = getMorphedPlant(r.species, stageOf(r.lsystemProgress), r.seed)
+    plant.setMorph(morphFactor(r.lsystemProgress, plant.stage))
+    const frame = new THREE.Group()
+    frame.name = frameName(r.day)
+    frame.add(buildPlantExportScene(plant, plantColors(def, r.waterStatus), heroScale(r.height)))
+    const lastFrame = i === records.length - 1
+    frame.scale.setScalar(lastFrame ? 1 : 0)
+    root.add(frame)
+
+    // visible on [i, i + 1) × frameSeconds; the last frame holds to the end
+    const on = i * frameSeconds
+    const times = i === 0 ? [0] : [0, on]
+    const values = i === 0 ? [1, 1, 1] : [0, 0, 0, 1, 1, 1]
+    if (!lastFrame) {
+      times.push(on + frameSeconds)
+      values.push(0, 0, 0)
+    } else if (on < end) {
+      times.push(end)
+      values.push(1, 1, 1)
+    }
+    tracks.push(new THREE.VectorKeyframeTrack(`${frame.name}.scale`, times, values, THREE.InterpolateDiscrete))
+  })
+  root.updateMatrixWorld(true)
+  return { scene: root, clip: new THREE.AnimationClip('growth', end, tracks) }
+}
+
+/** The focused plant's history → an animated binary glTF. */
+export async function exportTimeLapseGLB(history: readonly HistoryRecord[] = useSimStore.getState().history): Promise<ArrayBuffer> {
+  const { scene, clip } = buildTimeLapseScene(timeLapseRecords(history))
+  try {
+    return await exportSceneGLB(scene, [clip])
+  } finally {
+    disposeExportScene(scene)
+  }
+}
+
+export async function downloadTimeLapseGLB(filename: string) {
+  downloadBuffer(await exportTimeLapseGLB(), filename)
 }

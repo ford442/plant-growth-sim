@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTimeStore } from '../stores/timeStore'
+import { SessionControls } from './SessionControls'
 
 interface Props {
   /** The mode's Reset: replant the seedling, replay the crystal, restart the run. */
@@ -14,7 +15,7 @@ interface Props {
 
 /**
  * The simulation panel every mode starts its sidebar with: play / pause, reset, the shared speed
- * slider. What Reset does, any extra buttons and the readout are the mode's own, passed in
+ * slider, and the session's save / load / share / reset (`SessionControls`, every mode at once). What Reset does, any extra buttons and the readout are the mode's own, passed in
  * (`modes/<mode>/*Controls.tsx`), so this knows no mode and imports no mode's simulation.
  */
 export function SimControls({ onReset, actions, notes, children }: Props) {
@@ -56,6 +57,8 @@ export function SimControls({ onReset, actions, notes, children }: Props) {
       </div>
 
       {children}
+
+      <SessionControls />
     </div>
   )
 }
