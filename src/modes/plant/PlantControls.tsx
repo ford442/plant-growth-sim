@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { SimControls } from '../../components/SimControls'
 import { downloadPlantGLB } from '../../components/plantExport'
+import { STAGE_LABEL } from '../../components/phenologyText'
+import { readoutWeather } from '../../stores/dayWeather'
 import { useSimStore } from '../../stores/simStore'
 import { SPECIES_LSYSTEMS, architectureStats } from '../../simulation/LSystem'
 import { MAX_ITERATIONS } from '../../simulation/LSystemMorph'
@@ -89,17 +91,23 @@ const LIMIT_LABEL: Record<LimitingFactor, string> = {
   drought: 'drought',
   wind: 'wind',
   nutrient: 'nutrients',
+  dormant: 'season',
   none: 'none',
 }
 
-/** The species' optimum and ceiling, and whatever is holding growth back right now (live from the weather sliders). */
+/**
+ * The species' optimum and ceiling, and whatever is holding growth back: live from the sliders
+ * under manual weather, judged at the day's noon in a climate (every night is "dark").
+ */
 function PlantLimits() {
   const species = useSimStore((s) => s.species)
-  const weather = useSimStore((s) => s.weather)
+  const weather = useSimStore(readoutWeather)
+  const phenology = useSimStore((s) => s.phenology)
+  const seasons = useSimStore((s) => !s.climate.manual)
   const water = useSimStore((s) => s.waterStatus)
   const nutrient = useSimStore((s) => s.nutrientStatus)
   const p = SPECIES_PHYSIOLOGY[species]
-  const f = growthFactors(species, weather, water, nutrient)
+  const f = growthFactors(species, weather, water, nutrient, phenology)
   return (
     <>
       <div className="stat">
@@ -108,12 +116,18 @@ function PlantLimits() {
           {p.tOpt} °C · max {p.heightMax} m
         </span>
       </div>
-      <div className="stat" title="The weakest of temperature, light, water, wind and nutrition; 'none' when all are above 90 %">
+      <div className="stat" title="The weakest of temperature, light, water, wind, nutrition and the plant's own season; 'none' when all are above 90 %">
         <span className="stat-label">Limiting</span>
         <span className="stat-value">
           {LIMIT_LABEL[f.limiting]} · {(f.rate * 100).toFixed(0)} %
         </span>
       </div>
+      {seasons && (
+        <div className="stat" title="Where the plant is in its year">
+          <span className="stat-label">Stage</span>
+          <span className="stat-value">{STAGE_LABEL[phenology.stage]}</span>
+        </div>
+      )}
     </>
   )
 }

@@ -75,6 +75,10 @@ flutter from those UVs, so any blade mesh must keep that layout).
 | Wetness | roughness 0.7 → 0.16 and ~22 % darker as it rises |
 | Wind flutter | `positionNode`: tip-weighted, per-leaf phase from `hash(instanceIndex)`, along the leaf normal |
 
+Autumn is per leaf: the material mixes in the instance attributes `leafSeason` (pigment, cover)
+and `leafTone` that `PlantLayers` writes, the same two the classic leaf reads (`leafMaterial.ts`).
+The sky has a node version too (`tsl/skyNodeMaterial.ts`, same colours as `rendering/sky.ts`).
+
 Inputs come from `leafAppearance()` (pure, unit-tested): `waterStatus` and
 `nutrientStatus` → chlorophyll (a continuous version of the old hard switch to a
 dry-leaf colour at `waterStatus < 0.35`); `precipitation` / `humidity` → wetness

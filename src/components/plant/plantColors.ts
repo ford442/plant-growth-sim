@@ -1,5 +1,6 @@
 import { lerpColor, smoothstep } from '../../simulation/color'
 import type { LSystemDef } from '../../simulation/LSystem'
+import type { PhenologyState } from '../../simulation/phenology'
 
 /**
  * The colours a plant is drawn in on the classic (non-TSL) materials. One rule,
@@ -41,12 +42,22 @@ export interface PlantColors {
   healthyLeaf: string
 }
 
-export function plantColors(def: Pick<LSystemDef, 'color' | 'leafColor'>, waterStatus: number): PlantColors {
-  const dry = waterStatus < WILT
+/** What the season does to the wood: green twigs, the ripe brown ones of a bare tree, or a dead stalk. */
+export type WoodState = 'green' | 'bare' | 'dead'
+
+export function woodState(p: PhenologyState | undefined): WoodState {
+  if (!p) return 'green'
+  if (p.stage === 'dead') return 'dead'
+  // the year's shoots have ripened by the time half the leaves are down, and green up with the next ones
+  return p.stage === 'dormant' || p.shed > 0.5 || (p.stage === 'budbreak' && p.leaf < 0.5) ? 'bare' : 'green'
+}
+
+export function plantColors(def: Pick<LSystemDef, 'color' | 'leafColor'>, waterStatus: number, wood: WoodState = 'green'): PlantColors {
+  const dry = waterStatus < WILT || wood === 'dead'
   const healthyLeaf = def.leafColor ?? DEFAULT_LEAF_COLOR
   return {
     stem: dry ? DRY_STEM : def.color,
-    twig: dry ? DRY_STEM : lerpColor(healthyLeaf, def.color, 0.35),
+    twig: dry ? DRY_STEM : lerpColor(healthyLeaf, def.color, wood === 'bare' ? 0.88 : 0.35),
     leaf: dry ? DRY_LEAF : healthyLeaf,
     healthyLeaf,
   }

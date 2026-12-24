@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { calendarDate } from '../simulation/climate'
+import { readoutWeather } from '../stores/dayWeather'
 import { useSimStore } from '../stores/simStore'
 import {
   FILE_COUNT,
   SEASON_DAYS,
-  seasonIndex,
+  currentRing,
   seasonPhase,
   stemMetrics,
   tissueSpecies,
@@ -20,17 +22,22 @@ interface Snapshot {
   status: TissueStatus
   season: number
   dayInSeason: number
+  /** The date, when a climate gives the seasons: a ring is then a year. */
+  date: string | null
   divisions: number
 }
 
 function read(): Snapshot {
-  const { tissue, weather, waterStatus } = useSimStore.getState()
+  const state = useSimStore.getState()
+  const { tissue, waterStatus } = state
+  const weather = readoutWeather(state)
   const env = { temperature: weather.temperature, light: weather.light, water: waterStatus }
   return {
     metrics: stemMetrics(tissue),
     status: tissueStatus(tissue, env),
-    season: seasonIndex(tissue.t),
+    season: currentRing(tissue),
     dayInSeason: seasonPhase(tissue.t) * SEASON_DAYS,
+    date: tissue.calendar && !state.climate.manual ? calendarDate(state.climate.day) : null,
     divisions: tissue.divisions,
   }
 }
@@ -175,7 +182,7 @@ export function TissueHud() {
 
 export function TissuePanel() {
   const species = useSimStore((s) => s.species)
-  const { metrics, season, dayInSeason, divisions } = useTissueSnapshot()
+  const { metrics, season, dayInSeason, date, divisions } = useTissueSnapshot()
   const sp = tissueSpecies(species)
 
   return (
@@ -187,7 +194,7 @@ export function TissuePanel() {
       <div className="tissue-kv">
         <span>Season</span>
         <b>
-          Ring {season + 1} · day {Math.floor(dayInSeason)}/{SEASON_DAYS}
+          Ring {season + 1} · {date ?? `day ${Math.floor(dayInSeason)}/${SEASON_DAYS}`}
         </b>
         <span>Stem diameter</span>
         <b>{((metrics.stemRadius * 2) / 1000).toFixed(2)} mm</b>
@@ -223,7 +230,7 @@ export function TissuePanel() {
         <div className="tissue-legend-row">
           <span className="swatch" style={{ background: HEX.boundary }} />
           <span>
-            <b>Growth ring</b> — pale line where one season&apos;s wood ends and the next begins
+            <b>Growth ring</b> — pale line where one {date ? 'year' : 'season'}&apos;s wood ends and the next begins
           </span>
         </div>
       </div>

@@ -10,6 +10,8 @@
  *   ?fresh      start a new session; the autosave then writes over the old one
  *   otherwise   restore the autosave, if there is one and it reads
  *
+ * A new session starts on 1 April with the climate running (`simStore.startSeasons`).
+ *
  * Autosave writes the whole snapshot to localStorage every {@link AUTOSAVE_MS} of wall
  * time and when the page is hidden. A save that will not read is moved aside
  * (`plantlab.session.broken`) with an error toast, and the app starts fresh.
@@ -19,6 +21,7 @@ import { buildShareParam, readShareParam, replayRecipe, shareUrl } from './share
 import { STEPS_PER_DAY } from '../simulation/plantSession'
 import { useModeStore } from '../stores/modeStore'
 import { useSessionStore } from '../stores/sessionStore'
+import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { toastError, toastInfo } from '../stores/toastStore'
 
@@ -112,6 +115,7 @@ export function bootSession(location: Pick<Location, 'search'> = window.location
   useSessionStore.getState().setHasBackup(!!store?.getItem(BACKUP_KEY))
   const shared = params.get('s')
   if (shared) {
+    startSeasons() // what is there if the link does not open
     // the visitor's own session is set aside before the shared one is autosaved over it
     const own = store?.getItem(STORAGE_KEY)
     if (own && store) {
@@ -124,9 +128,16 @@ export function bootSession(location: Pick<Location, 'search'> = window.location
     })
     return
   }
-  if (params.has('fresh')) dropQueryParam('fresh') // once: a reload restores what this session autosaves
-  else restoreSaved(store)
+  if (params.has('fresh')) {
+    dropQueryParam('fresh') // once: a reload restores what this session autosaves
+    startSeasons()
+  } else if (!restoreSaved(store)) startSeasons()
   startAutosave()
+}
+
+/** A new session opens in spring, in a climate; the store by itself starts in hand-set weather. */
+function startSeasons() {
+  useSimStore.getState().startSeasons()
 }
 
 function dropQueryParam(name: string) {

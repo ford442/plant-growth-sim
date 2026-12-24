@@ -1452,3 +1452,38 @@
   font-size: 0.72rem;
   pointer-events: none;
 }
+
+/* Seasons (plant mode): the dial over the viewport and the climate half of the weather panel */
+.season-hud {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  background: rgba(10, 20, 12, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid #1e3020;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.season-text { display: flex; flex-direction: column; gap: 0.1rem; width: 158px; font-size: 0.68rem; line-height: 1.4; color: #9cc09c; font-variant-numeric: tabular-nums; }
+.season-text b { font-size: 0.82rem; font-weight: 600; color: #dcf0dc; }
+.season-text b .muted { font-size: 0.66rem; font-weight: 400; }
+.season-next { margin-top: 0.15rem; padding-top: 0.2rem; border-top: 1px solid #1e3020; color: #cfe6b4; }
+.season-dial { flex: none; }
+.season-dial-day { font-size: 17px; font-weight: 600; fill: #eaf7e4; }
+.season-dial-month { font-size: 10px; fill: #9cc09c; text-transform: uppercase; letter-spacing: 0.08em; }
+.season-hud.compact { display: block; padding: 0.4rem 0.7rem; font-size: 0.7rem; color: #9cc09c; }
+.season-hud.compact b { color: #dcf0dc; }
+/* the labels at the top left wrap rather than run under the dial (282 px of it and its margins) */
+.viewport:has(.season-hud:not(.compact)) .hud { flex-wrap: wrap; max-width: calc(100% - 320px); }
+.season-hud ~ .history-badge { top: 146px; }
+
+.weather-mode { margin-bottom: 0.7rem; color: #a9d2a9; font-size: 0.75rem; }
+.climate-presets { margin-bottom: 0.45rem; }
+.climate-note { font-size: 0.68rem; line-height: 1.4; color: #7fa07f; margin-bottom: 0.5rem; }
+.climate-today { margin-bottom: 0.7rem; }
+.climate-push { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.climate-push .soil-chip:disabled { opacity: 0.4; cursor: default; }

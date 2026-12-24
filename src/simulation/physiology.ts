@@ -22,6 +22,8 @@
  */
 import { SPECIES_LSYSTEMS, architectureCap } from './LSystem'
 import { MAX_ITERATIONS, MIN_ITERATIONS, advanceDevelopment } from './LSystemMorph'
+import { IN_LEAF, seasonalGrowth, stepPhenology, type PhenologySpec, type PhenologyState } from './phenology'
+import type { SeasonInput } from './climate'
 import type { SpeciesId } from './species'
 // type-only (erased at build time): the weather vocabulary lives with the store
 import type { WeatherState } from '../stores/simStore'
@@ -61,6 +63,9 @@ export interface SpeciesPhysiology {
   iterationEveryDays: number
   /** Last iteration the sim develops; also clamped by the architecture segment budget (see {@link iterationCeiling}). */
   maxIterations: number
+
+  /** Its year: when it buds, blooms, turns and rests (`phenology.ts`). Used only while a climate runs. */
+  phenology: PhenologySpec
 }
 
 /** Wind speed (m/s) at which {@link SpeciesPhysiology.windLodging} is fully applied. */
@@ -96,6 +101,16 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     windLodging: 0.35,
     iterationEveryDays: 3,
     maxIterations: 7,
+    // an annual: blooms on warmth alone, then withers and dies on the stalk
+    phenology: {
+      habit: 'annual',
+      baseTemperature: 6,
+      chillDays: 0,
+      budbreakGdd: 0,
+      leafOutDays: 8,
+      flowering: { trigger: 'neutral', criticalHours: 0, minGdd: 620, days: 32 },
+      senescence: { photoperiodBelow: 11, days: 24, dropDays: 40, dropped: 0.3 },
+    },
   },
   // slow, cool-temperate, huge in the end, holds water in its wood
   oak: {
@@ -114,6 +129,16 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     windLodging: 0.1,
     iterationEveryDays: 6,
     maxIterations: 7,
+    // catkins with the young leaves, colour in October, bare until the winter has been long enough
+    phenology: {
+      habit: 'deciduous',
+      baseTemperature: 5,
+      chillDays: 32,
+      budbreakGdd: 75,
+      leafOutDays: 16,
+      flowering: { trigger: 'long-day', criticalHours: 13, minGdd: 40, days: 16 },
+      senescence: { photoperiodBelow: 11.7, days: 26, dropDays: 26, dropped: 1 },
+    },
   },
   // moderate shrub: flowering-range temperatures, a wind-sensitive stem
   rose: {
@@ -132,6 +157,16 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     windLodging: 0.5,
     iterationEveryDays: 4,
     maxIterations: 6,
+    // long days bring the bloom; it keeps its leaves a little later than the oak
+    phenology: {
+      habit: 'deciduous',
+      baseTemperature: 5,
+      chillDays: 20,
+      budbreakGdd: 45,
+      leafOutDays: 14,
+      flowering: { trigger: 'long-day', criticalHours: 14.5, minGdd: 220, days: 42 },
+      senescence: { photoperiodBelow: 11, days: 24, dropDays: 24, dropped: 1 },
+    },
   },
   // understory: saturates in dim light, needs humid air, prefers cool
   fern: {
@@ -150,6 +185,16 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     windLodging: 0.3,
     iterationEveryDays: 4,
     maxIterations: 6,
+    // evergreen, and no flowers: it makes spores
+    phenology: {
+      habit: 'evergreen',
+      baseTemperature: 4,
+      chillDays: 0,
+      budbreakGdd: 0,
+      leafOutDays: 14,
+      flowering: null,
+      senescence: null,
+    },
   },
   // very fast vertical; its architecture is the most expensive, so the budget clamps it
   bamboo: {
@@ -168,6 +213,16 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     windLodging: 0.2,
     iterationEveryDays: 2,
     maxIterations: 7,
+    // evergreen; a grove flowers once in several decades, so here it does not
+    phenology: {
+      habit: 'evergreen',
+      baseTemperature: 8,
+      chillDays: 0,
+      budbreakGdd: 0,
+      leafOutDays: 14,
+      flowering: null,
+      senescence: null,
+    },
   },
   // slow climber: tolerates deep shade, little wind lodging (it clings)
   ivy: {
@@ -186,6 +241,16 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     windLodging: 0.05,
     iterationEveryDays: 5,
     maxIterations: 7,
+    // evergreen, and one of the last things to bloom: the shortening days of autumn are its signal
+    phenology: {
+      habit: 'evergreen',
+      baseTemperature: 4,
+      chillDays: 0,
+      budbreakGdd: 0,
+      leafOutDays: 14,
+      flowering: { trigger: 'short-day', criticalHours: 12.4, minGdd: 700, days: 40 },
+      senescence: null,
+    },
   },
 }
 
@@ -248,7 +313,7 @@ export function windResponse(wind: number, p: Pick<SpeciesPhysiology, 'windLodgi
   return 1 - p.windLodging * x * x
 }
 
-export type LimitingFactor = 'cold' | 'heat' | 'dark' | 'drought' | 'wind' | 'nutrient' | 'none'
+export type LimitingFactor = 'cold' | 'heat' | 'dark' | 'drought' | 'wind' | 'nutrient' | 'dormant' | 'none'
 
 export interface GrowthFactors {
   temperature: number
@@ -257,6 +322,8 @@ export interface GrowthFactors {
   water: number
   wind: number
   nutrient: number
+  /** What its stage of the year allows ({@link seasonalGrowth}): 0 dormant or dead, 1 in full leaf. */
+  season: number
   /** The product of the above: relative growth rate, 0–1. */
   rate: number
   /** The smallest factor, if it is below {@link LIMIT_THRESHOLD}; otherwise `'none'`. */
@@ -275,6 +342,8 @@ export interface PhysiologyState {
   nutrientStatus: number // 0–1
   growthRate: number // biomass per day (relative)
   lsystemProgress: number // continuous L-system stage
+  /** Where it is in its year; {@link IN_LEAF} without a climate. */
+  phenology: PhenologyState
 }
 
 /** The limits on growth right now, and which one binds. Pure; the UI calls it too, so it stays live while paused. */
@@ -283,6 +352,7 @@ export function growthFactors(
   weather: PhysiologyWeather,
   waterStatus: number,
   nutrientStatus: number,
+  phenology: PhenologyState = IN_LEAF,
 ): GrowthFactors {
   const p = SPECIES_PHYSIOLOGY[species]
   const temperature = temperatureResponse(weather.temperature, p)
@@ -290,7 +360,8 @@ export function growthFactors(
   const water = waterResponse(waterStatus, p) * humidityResponse(weather.humidity, p)
   const wind = windResponse(weather.wind, p)
   const nutrient = clamp01(nutrientStatus)
-  const rate = temperature * light * water * wind * nutrient
+  const season = seasonalGrowth(phenology)
+  const rate = temperature * light * water * wind * nutrient * season
 
   const candidates: [number, LimitingFactor][] = [
     [temperature, weather.temperature < p.tOpt ? 'cold' : 'heat'],
@@ -298,10 +369,12 @@ export function growthFactors(
     [water, 'drought'],
     [wind, 'wind'],
     [nutrient, 'nutrient'],
+    [season, 'dormant'],
   ]
   let [lowest, limiting] = candidates[0]
   for (const [v, name] of candidates) if (v < lowest) [lowest, limiting] = [v, name]
-  return { temperature, light, water, wind, nutrient, rate, limiting: lowest >= LIMIT_THRESHOLD ? 'none' : limiting }
+  if (season === 0) limiting = 'dormant' // whatever the weather is doing, nothing can grow
+  return { temperature, light, water, wind, nutrient, season, rate, limiting: lowest >= LIMIT_THRESHOLD ? 'none' : limiting }
 }
 
 // ---------------------------------------------------------------------------
@@ -318,6 +391,7 @@ export function createPhysiology(species: SpeciesId): PhysiologyState {
     nutrientStatus: 1,
     growthRate: 0,
     lsystemProgress: MIN_ITERATIONS,
+    phenology: IN_LEAF,
   }
 }
 
@@ -328,10 +402,18 @@ export function createPhysiology(species: SpeciesId): PhysiologyState {
  * development stage by the same relative rate. The plant's water and nutrition
  * are left as they were; {@link followSoil} moves them once the soil has been
  * stepped with this step's `rate` (see `GrowthFactors.rate`).
+ *
+ * With a `season` (a climate is running) the plant's year moves on too; without one
+ * `phenology` stays as it is.
  */
-export function stepPhysiology(plant: PhysiologyState, weather: PhysiologyWeather, days: number): PhysiologyState {
+export function stepPhysiology(
+  plant: PhysiologyState,
+  weather: PhysiologyWeather,
+  days: number,
+  season: SeasonInput | null = null,
+): PhysiologyState {
   const p = SPECIES_PHYSIOLOGY[plant.species]
-  const { rate } = growthFactors(plant.species, weather, plant.waterStatus, plant.nutrientStatus)
+  const { rate } = growthFactors(plant.species, weather, plant.waterStatus, plant.nutrientStatus, plant.phenology)
   const growth = days * BIOMASS_PER_DAY * rate
   const h = plant.height
   const height = Math.min(p.heightMax, Math.max(h, h + days * rate * p.heightRate * h * (1 - h / p.heightMax)))
@@ -347,6 +429,7 @@ export function stepPhysiology(plant: PhysiologyState, weather: PhysiologyWeathe
       p.iterationEveryDays,
       iterationCeiling(plant.species),
     ),
+    phenology: season ? stepPhenology(plant.phenology, p.phenology, season, weather.temperature, days) : plant.phenology,
   }
 }
 

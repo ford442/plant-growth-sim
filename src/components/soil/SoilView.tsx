@@ -27,6 +27,7 @@ import {
 import { MINERAL_HEX, overlayColor, saturationParam, uptakeParam, type SoilOverlay } from './palette'
 import { RootPose, rootSkeleton } from './rootSkeleton'
 import { WaterFlowLayer } from './WaterFlowLayer'
+import { WettingFrontLayer } from './WettingFrontLayer'
 
 /**
  * The Roots view's soil: a vertical slice under the plant, one tile per soil
@@ -242,6 +243,7 @@ export function SoilView({ overlay, flow = true }: { overlay: SoilOverlay; flow?
         <meshBasicMaterial color="#0b0906" />
       </mesh>
       <SoilTiles overlay={overlay} />
+      <WettingFrontLayer z={FRONT + 0.004} />
       <RootSystem flow={flow} />
       <NoduleLayer mineral="silica" />
       <NoduleLayer mineral="calcite" />

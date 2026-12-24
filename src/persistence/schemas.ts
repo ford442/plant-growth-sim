@@ -3,10 +3,15 @@
  * lazy chunk, `modes/parasite/persist.ts`). Each `obj<…>` is checked against the state
  * interface it guards, so a field added to `SoilState`, `TissueState`, `CrystalState`…
  * is a compile error here until it is listed.
+ *
+ * What the seasons added (phenology, the climate, the wood's calendar) reads as "there were
+ * none" when it is absent, so saves and links from before them open as they were.
  */
 import type { CrystalState, CrystalStatus, GrowthZone, Nucleus } from '../simulation/CrystalGrowth'
 import type { Vec3 } from '../simulation/CrystalHabit'
 import type { GemstoneId, GeologyState } from '../simulation/GemstonePresets'
+import { CLIMATE_PRESET_IDS, type ClimateOffsets, type ClimatePresetId, type ClimateSettings, type ClimateState } from '../simulation/climate'
+import { IN_LEAF, type PhenologyState, type PhenoStage } from '../simulation/phenology'
 import type { Individual } from '../simulation/plot'
 import type { HistoryRecord, JournalEntry, PlantJournal, PlantOrigin } from '../simulation/plantSession'
 import { HISTORY_CAPACITY } from '../simulation/plantSession'
@@ -27,18 +32,21 @@ import type {
   TissueCell,
   TissueCellKind,
   TissueCellVariant,
+  TissueSeason,
   TissueState,
 } from '../simulation/TissueGrowth'
 import type { WeatherState } from '../stores/simStore'
 import {
   arr,
   bool,
+  defaulted,
   int,
   literal,
   nullable,
   num,
   obj,
   oneOf,
+  optional,
   range,
   str,
   tuple,
@@ -64,6 +72,41 @@ export const weather = obj<WeatherState>({
   light: range(0, 1),
   precipitation: range(0, 1000),
   wind: range(0, 100),
+})
+
+// --- seasons ------------------------------------------------------------------
+
+const presetIds = Object.fromEntries(CLIMATE_PRESET_IDS.map((id) => [id, true])) as Record<ClimatePresetId, true>
+const climatePreset = oneOf<ClimatePresetId>(presetIds)
+
+const climateOffsets = obj<ClimateOffsets>({
+  temperature: range(-60, 60),
+  humidity: range(-1, 1),
+  light: range(0, 10),
+  precipitation: range(0, 100),
+  wind: range(0, 100),
+})
+
+const climateSettings = obj<ClimateSettings>({ manual: bool, preset: climatePreset, offsets: climateOffsets })
+
+export const climateState = obj<ClimateState>({
+  manual: bool,
+  preset: climatePreset,
+  offsets: climateOffsets,
+  seed: u32,
+  day: range(0, 1_000_000),
+  gust: range(-100, 100),
+})
+
+export const phenologyState = obj<PhenologyState>({
+  stage: oneOf<PhenoStage>({ dormant: true, budbreak: true, vegetative: true, flowering: true, senescing: true, dead: true }),
+  gdd: range(0, 1e9),
+  chill: range(0, 1e9),
+  leaf: range(0, 1),
+  senescence: range(0, 1),
+  shed: range(0, 1),
+  flower: range(0, 1),
+  flowered: bool,
 })
 
 // --- stem tissue --------------------------------------------------------------
@@ -94,11 +137,15 @@ const radialFile = obj<RadialFile>({
 
 const ringRecord = obj<RingRecord>({ index: count, width: num, earlyWidth: num, cells: count, births: count, stress: num })
 
+const tissueSeason = obj<TissueSeason>({ year: num, phase: num, dormant: bool })
+
 export const tissueState = obj<TissueState>({
   t: num,
   files: arr(radialFile, 64),
   rings: arr(ringRecord, 100_000),
   divisions: count,
+  calendar: defaulted(nullable(tissueSeason), null),
+  ringOffset: defaulted(int(-1_000_000, 1_000_000), 0),
 })
 
 // --- soil slice ---------------------------------------------------------------
@@ -166,6 +213,7 @@ export const individual = obj<Individual>({
   nutrientStatus: num,
   growthRate: num,
   lsystemProgress: range(0, 1000),
+  phenology: defaulted(phenologyState, IN_LEAF),
   tissue: tissueState,
   soil: soilState,
 })
@@ -179,17 +227,20 @@ export const historyRecord = obj<HistoryRecord>({
   height: num,
   waterStatus: num,
   weather,
+  phenology: optional(phenologyState),
 })
 
 export const history = arr(historyRecord, HISTORY_CAPACITY)
 
-export const plantOrigin = obj<PlantOrigin>({ species: speciesId, soilProfile: soilProfileId, weather })
+export const plantOrigin = obj<PlantOrigin>({ species: speciesId, soilProfile: soilProfileId, weather, climate: optional(climateState) })
 
 const journalEntry: Guard<JournalEntry> = (v, p) => {
   const kind = (v as { kind?: unknown } | null)?.kind
   switch (kind) {
     case 'weather':
       return obj<Extract<JournalEntry, { kind: 'weather' }>>({ kind: literal('weather'), step: count, weather })(v, p)
+    case 'climate':
+      return obj<Extract<JournalEntry, { kind: 'climate' }>>({ kind: literal('climate'), step: count, settings: climateSettings })(v, p)
     case 'species':
       return obj<Extract<JournalEntry, { kind: 'species' }>>({ kind: literal('species'), step: count, species: speciesId })(v, p)
     case 'focus':
@@ -199,7 +250,7 @@ const journalEntry: Guard<JournalEntry> = (v, p) => {
     case 'soil':
       return obj<Extract<JournalEntry, { kind: 'soil' }>>({ kind: literal('soil'), step: count, soilProfile: soilProfileId })(v, p)
     default:
-      return oneOf({ weather: true, species: true, focus: true, replant: true, soil: true })(kind, `${p}.kind`) as never
+      return oneOf({ weather: true, climate: true, species: true, focus: true, replant: true, soil: true })(kind, `${p}.kind`) as never
   }
 }
 

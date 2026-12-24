@@ -54,6 +54,9 @@ const FLUTTER_AMPLITUDE = 0.035
  * holds only the leaves in view, so a leaf's place in it changes as the camera moves.
  */
 const leafId = attribute<'float'>('leafId', 'float')
+/** The leaf's autumn (or just-unfolded) pigment and how far it covers the green, and its own brightness (`PlantLayers`). */
+const leafSeason = attribute<'vec4'>('leafSeason', 'vec4')
+const leafTone = attribute<'float'>('leafTone', 'float')
 
 export interface LeafNodeMaterial {
   readonly material: MeshSSSNodeMaterial
@@ -88,11 +91,13 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
   const leafColor = Fn(() => {
     // veins keep their pigment as the blade yellows
     const localChlorophyll = uChlorophyll.add(veins.mul(0.35).mul(uChlorophyll.oneMinus())).clamp(0, 1)
-    const blade = mix(color(SENESCENT), uBase, localChlorophyll)
+    // autumn: the pigment shows through between the veins first, and last of all in them
+    const turned = leafSeason.w.mul(mix(float(1), leafSeason.w, veins.mul(0.7)))
+    const blade = mix(mix(color(SENESCENT), uBase, localChlorophyll), leafSeason.xyz, turned)
     const veinTint = mix(blade, vec3(0.62, 0.78, 0.4), 0.32)
     const withVeins = mix(blade, veinTint, veins.mul(0.8))
     // per-leaf brightness, fixed to the leaf
-    const tone = hash(leafId).mul(0.18).add(0.91)
+    const tone = leafTone
     // a wet leaf is darker (water film raises effective refractive index)
     return withVeins.mul(tone).mul(uWetness.mul(0.22).oneMinus())
   })()

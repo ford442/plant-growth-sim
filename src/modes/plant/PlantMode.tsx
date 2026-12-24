@@ -6,6 +6,7 @@
 import { PlantViewer } from '../../components/PlantViewer'
 import { BedPanel } from '../../components/BedPanel'
 import { RendererPanel } from '../../components/RendererPanel'
+import { SeasonHud } from '../../components/SeasonHud'
 import { SoilPanel } from '../../components/SoilPanel'
 import { TissueHud, TissuePanel } from '../../components/TissuePanel'
 import { WeatherPanel } from '../../components/WeatherPanel'
@@ -15,6 +16,8 @@ import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
 import { plantSceneBounds } from '../../components/plant/sceneBounds'
+import { plantSun } from '../../components/plant/plantSun'
+import { SunRig } from '../../components/plant/SunRig'
 import { useViewedRecord } from '../../components/plant/viewedHistory'
 import { KeyLights } from '../shared/KeyLights'
 import type { ScaleProps } from '../types'
@@ -22,13 +25,17 @@ import { PlantControls } from './PlantControls'
 
 export { SpeciesSelector as Selector } from '../../components/SpeciesSelector'
 
+const sunNow = () => plantSun.current
+
 export function Scene({ scale }: ScaleProps<ViewScale>) {
   const soilOverlay = usePlantViewStore((s) => s.soilOverlay)
   const soilFlow = usePlantViewStore((s) => s.soilFlow)
   return (
     <>
+      {/* first: it sets the light everything below reads. The cross-section is a specimen under a lamp. */}
+      {scale !== 'cellular' && <SunRig />}
       {/* the plant casts onto the ground disk, in the two views that draw one */}
-      <KeyLights castShadow={scale === 'architecture' || scale === 'macro'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} />
+      <KeyLights castShadow={scale === 'architecture' || scale === 'macro'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} sun={sunNow} />
       <PlantViewer scale={scale} soilOverlay={soilOverlay} soilFlow={soilFlow} />
     </>
   )
@@ -56,6 +63,8 @@ export function ViewportOverlay({ scale }: ScaleProps<ViewScale>) {
     <>
       {scale === 'cellular' && <TissueHud />}
       <PlantHud scale={scale} />
+      {/* the cross-section reaches up to where the dial would hang */}
+      <SeasonHud compact={scale === 'cellular'} />
       {(scale === 'architecture' || scale === 'roots') && <HistoryBadge />}
     </>
   )

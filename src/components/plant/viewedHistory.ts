@@ -1,3 +1,4 @@
+import type { PhenologyState } from '../../simulation/phenology'
 import type { HistoryRecord } from '../../simulation/plantSession'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
@@ -21,6 +22,12 @@ export function useViewedRecord(): HistoryRecord | null {
 /** The same, read now (for `useFrame`, which must not subscribe). */
 export function viewedRecordNow(): HistoryRecord | null {
   return recordFor(useSimStore.getState().history, usePlantViewStore.getState().historyDay)
+}
+
+/** The season to draw the hero plant in this frame. A day recorded before there were seasons was in full leaf. */
+export function viewedPhenologyNow(): PhenologyState | undefined {
+  const viewed = viewedRecordNow()
+  return viewed ? viewed.phenology : useSimStore.getState().phenology
 }
 
 /** The development stage to pose the hero plant at this frame: the viewed day's, or the live one. */

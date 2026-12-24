@@ -38,10 +38,12 @@ import type { GemstoneId, GeologyState } from './GemstonePresets'
 import { stageOf } from './LSystemMorph'
 import { createPhysiology, followSoil, growthFactors, stepPhysiology } from './physiology'
 import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
-import { createTissueState, stepTissue, type TissueState } from './TissueGrowth'
+import { createTissueState, stepTissue, tissueSeason, type TissueState } from './TissueGrowth'
 // type-only (erased at build time): the species / weather vocabulary lives with the store
 import type { SpeciesId } from './species'
 import type { WeatherState } from '../stores/simStore'
+import { seasonOf, type ClimateState, type SeasonInput } from './climate'
+import { leafArea, type PhenologyState } from './phenology'
 
 /** Longest real-time frame the sim will integrate. A longer one is cut to this. */
 export const MAX_FRAME_SECONDS = 0.1
@@ -139,6 +141,8 @@ export interface PlantSnapshot {
   species: SpeciesId
   soilProfile: SoilProfileId
   weather: WeatherState
+  /** The seasons this plant lives through; absent (or `manual`) = none (`climate.ts`). */
+  climate?: ClimateState
 
   time: number // simulation days
   age: number // days
@@ -151,6 +155,9 @@ export interface PlantSnapshot {
   /** Continuous L-system stage; `lsystemIterations` is its whole part (see `stageOf`). */
   lsystemProgress: number
   lsystemIterations: number
+
+  /** Where the plant is in its year (`phenology.ts`). */
+  phenology: PhenologyState
 
   tissue: TissueState
   soil: SoilState
@@ -168,6 +175,7 @@ export type PlantFields = Pick<
   | 'growthRate'
   | 'lsystemProgress'
   | 'lsystemIterations'
+  | 'phenology'
   | 'tissue'
   | 'soil'
 >
@@ -185,6 +193,7 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
     growthRate: plant.growthRate,
     lsystemProgress: plant.lsystemProgress,
     lsystemIterations: stageOf(plant.lsystemProgress),
+    phenology: plant.phenology,
     tissue: createTissueState(species),
     soil: createSoilState(soilProfile, species),
   }
@@ -203,20 +212,27 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
  * The iteration count is *derived* here: `lsystemIterations = stageOf(progress)`,
  * and `progress` advances with the weather-driven growth rate, so architecture
  * develops in lockstep with biomass and height. Nothing sets it from outside.
+ *
+ * `season` is what the climate says of the time of the year (null: hand-set weather, no
+ * seasons). The climate itself is advanced once for the whole bed, by `stepGarden`.
  */
-export function stepPlant(s: PlantSnapshot, days: number = PLANT_STEP_DAYS): PlantSnapshot {
+export function stepPlant(
+  s: PlantSnapshot,
+  days: number = PLANT_STEP_DAYS,
+  season: SeasonInput | null = seasonOf(s.climate),
+): PlantSnapshot {
   if (!(days > 0) || !Number.isFinite(days)) return s
   const { species, weather, waterStatus, soilProfile } = s
 
-  const grown = stepPhysiology(s, weather, days)
-  const { temperature: tempFactor, rate } = growthFactors(species, weather, waterStatus, s.nutrientStatus)
+  const grown = stepPhysiology(s, weather, days, season)
+  const { temperature: tempFactor, rate } = growthFactors(species, weather, waterStatus, s.nutrientStatus, s.phenology)
 
   // roots draw on the soil; the soil decides how much of the demand they meet
   const soil = stepSoil(
     s.soil,
     soilProfile,
     weather,
-    { species, biomass: s.biomass, growth: rate, activity: tempFactor * waterStatus },
+    { species, biomass: s.biomass, growth: rate, activity: tempFactor * waterStatus, canopy: leafArea(s.phenology) },
     days,
   )
   const plant = followSoil(grown, soil, days)
@@ -232,12 +248,13 @@ export function stepPlant(s: PlantSnapshot, days: number = PLANT_STEP_DAYS): Pla
     growthRate: plant.growthRate,
     lsystemProgress: plant.lsystemProgress,
     lsystemIterations: stageOf(plant.lsystemProgress),
+    phenology: plant.phenology,
     soil,
     // cambium divides on the same clock, driven by the same weather and turgor
     tissue: stepTissue(
       s.tissue,
       species,
-      { temperature: weather.temperature, light: weather.light, water: waterStatus },
+      { temperature: weather.temperature, light: weather.light, water: waterStatus, season: tissueSeason(season, s.phenology) },
       days,
     ),
   }
@@ -249,7 +266,7 @@ export function advancePlant(
   accumulator: number,
   input: ClockInput,
 ): ClockResult<PlantSnapshot> {
-  return advanceClock(snapshot, stepPlant, accumulator, input)
+  return advanceClock(snapshot, (s, days) => stepPlant(s, days), accumulator, input)
 }
 
 // ---------------------------------------------------------------------------
