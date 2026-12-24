@@ -52,7 +52,7 @@ export function RendererPanel() {
       <p className="small muted">
         {mode === 'gem'
           ? 'The WebGPU option shades gems with a TSL material: inclusions (silk, jardin, veils, cleavage…), pleochroism, fluorescence, heat glow and etch frost.'
-          : 'The WebGPU option shades leaves with a TSL material: translucency, chlorophyll, rain wetness and wind flutter.'}
+          : 'The WebGPU option shades leaves with a TSL material: translucency, chlorophyll, rain wetness and wind flutter. Stems get ridged bark with moss on the shaded side.'}
       </p>
     </div>
   )

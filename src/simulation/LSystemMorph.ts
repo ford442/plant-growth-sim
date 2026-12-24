@@ -95,18 +95,26 @@ export interface LSystemMorph {
   segmentsFrom: Float32Array
   segmentsTo: Float32Array
   /**
-   * Interpreter `thickness` of each segment at t = 0 and t = 1. Trunk links keep
-   * their parent's thickness; a side branch or bud-grown segment starts at 0 and
-   * thickens as it extends, so a new twig never pops in at full width.
+   * Width of each segment at its start (`thickness`) and at its end (`endThickness`),
+   * at t = 0 and t = 1; both are the interpreter's pipe-model widths of that generation.
+   * Trunk links tile their ancestor's taper, so at t = 0 the stem is exactly the one
+   * drawn before, and thicken from there as the crown they carry branches. A side
+   * branch or bud-grown segment starts at 0, so a new twig never pops in at full width.
    */
   thicknessFrom: Float32Array
   thicknessTo: Float32Array
+  endThicknessFrom: Float32Array
+  endThicknessTo: Float32Array
+  /** Id of the segment each one grows from (−1 for the base): ids run depth first, so a subtree is a contiguous id range. */
+  segmentParent: Int32Array
   leafCount: number
   /** position (3), unit direction (3), size per leaf at t = 0 and t = 1. */
   leavesFrom: Float32Array
   leavesTo: Float32Array
   /** 1 for leaves with no ancestor in the previous generation (they fade in). */
   leafIsNew: Uint8Array
+  /** Last segment drawn before each leaf (never decreasing), which puts the leaf in that segment's subtree range. */
+  leafSegment: Int32Array
 }
 
 /** Compact, typed-array form of one interpreted generation (the object form is garbage-collected after packing). */
@@ -115,8 +123,11 @@ interface Generation {
   segPos: Float32Array
   segSrc: Int32Array
   segThick: Float32Array
+  segEndThick: Float32Array
+  segParent: Int32Array
   leafData: Float32Array
   leafSrc: Int32Array
+  leafSegment: Int32Array
   charPos: Float32Array
   /** symbol index → segment index, or -1 */
   segAt: Int32Array
@@ -132,27 +143,35 @@ function buildGeneration(str: string, def: LSystemDef, seed: number): Generation
   const segPos = new Float32Array(segments.length * 6)
   const segSrc = new Int32Array(segments.length)
   const segThick = new Float32Array(segments.length)
+  const segEndThick = new Float32Array(segments.length)
+  const segParent = new Int32Array(segments.length)
   const segAt = new Int32Array(str.length).fill(-1)
   segments.forEach((s, i) => {
     segPos.set(s.start, i * 6)
     segPos.set(s.end, i * 6 + 3)
     segSrc[i] = s.src
     segThick[i] = s.thickness
+    segEndThick[i] = s.endThickness
+    segParent[i] = s.parent
     segAt[s.src] = i
   })
 
   const leafData = new Float32Array(leaves.length * LEAF_STRIDE)
   const leafSrc = new Int32Array(leaves.length)
+  const leafSegment = new Int32Array(leaves.length)
   const leafAt = new Int32Array(str.length).fill(-1)
+  let before = -1 // both lists follow the string, so one pass pairs them
   leaves.forEach((l, i) => {
     leafData.set(l.position, i * LEAF_STRIDE)
     leafData.set(l.direction, i * LEAF_STRIDE + 3)
     leafData[i * LEAF_STRIDE + 6] = l.size
     leafSrc[i] = l.src
     if (l.src >= 0) leafAt[l.src] = i
+    while (before + 1 < segments.length && (l.src < 0 || segments[before + 1].src < l.src)) before++
+    leafSegment[i] = Math.max(0, before)
   })
 
-  return { str, segPos, segSrc, segThick, leafData, leafSrc, charPos, segAt, leafAt }
+  return { str, segPos, segSrc, segThick, segEndThick, segParent, leafData, leafSrc, leafSegment, charPos, segAt, leafAt }
 }
 
 /**
@@ -232,7 +251,9 @@ function morphBetween(
   // --- segments -----------------------------------------------------------
   const segCount = b.segSrc.length
   const segFrom = new Float32Array(segCount * 6)
-  const thickFrom = new Float32Array(segCount) // 0 unless the segment tiles an existing one
+  // 0 unless the segment tiles an existing one
+  const thickFrom = new Float32Array(segCount)
+  const endThickFrom = new Float32Array(segCount)
   let lastParent = -1
   let slot = 0
   for (let j = 0; j < segCount; j++) {
@@ -259,7 +280,12 @@ function morphBetween(
         segFrom[o + c] = s + d * t0
         segFrom[o + 3 + c] = s + d * t1
       }
-      if (link.onTrunk) thickFrom[j] = a.segThick[pj]
+      if (link.onTrunk) {
+        const w = a.segThick[pj]
+        const dw = a.segEndThick[pj] - w
+        thickFrom[j] = w + dw * t0
+        endThickFrom[j] = w + dw * t1
+      }
     } else {
       // grown from a bud: collapsed onto the bud's position
       for (let c = 0; c < 3; c++) {
@@ -317,10 +343,14 @@ function morphBetween(
     segmentsTo: b.segPos,
     thicknessFrom: thickFrom,
     thicknessTo: b.segThick,
+    endThicknessFrom: endThickFrom,
+    endThicknessTo: b.segEndThick,
+    segmentParent: b.segParent,
     leafCount,
     leavesFrom,
     leavesTo: b.leafData,
     leafIsNew,
+    leafSegment: b.leafSegment,
   }
 }
 
@@ -333,10 +363,14 @@ function staticMorph(iterations: number, g: Generation): LSystemMorph {
     segmentsTo: g.segPos,
     thicknessFrom: g.segThick,
     thicknessTo: g.segThick,
+    endThicknessFrom: g.segEndThick,
+    endThicknessTo: g.segEndThick,
+    segmentParent: g.segParent,
     leafCount: g.leafSrc.length,
     leavesFrom: g.leafData,
     leavesTo: g.leafData,
     leafIsNew: new Uint8Array(g.leafSrc.length),
+    leafSegment: g.leafSegment,
   }
 }
 
@@ -399,16 +433,23 @@ export function sampleSegments(m: LSystemMorph, t: number, out: Float32Array): v
   for (let i = 0; i < b.length; i++) out[i] = a[i] + (b[i] - a[i]) * k
 }
 
-/** Write the segment thickness at `t` into `out` (one float per segment). */
-export function sampleThickness(m: LSystemMorph, t: number, out: Float32Array): void {
-  const a = m.thicknessFrom
-  const b = m.thicknessTo
+function blend(m: LSystemMorph, a: Float32Array, b: Float32Array, t: number, out: Float32Array): void {
   if (m.isStatic) {
     out.set(b)
     return
   }
   const k = Math.min(1, Math.max(0, t))
   for (let i = 0; i < b.length; i++) out[i] = a[i] + (b[i] - a[i]) * k
+}
+
+/** Write each segment's width at its start at `t` into `out` (one float per segment). */
+export function sampleThickness(m: LSystemMorph, t: number, out: Float32Array): void {
+  blend(m, m.thicknessFrom, m.thicknessTo, t, out)
+}
+
+/** The same for the width at its end. */
+export function sampleEndThickness(m: LSystemMorph, t: number, out: Float32Array): void {
+  blend(m, m.endThicknessFrom, m.endThicknessTo, t, out)
 }
 
 /**

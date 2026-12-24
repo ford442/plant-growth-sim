@@ -6,6 +6,7 @@ import {
   stepAdaptiveLod,
   UPGRADE_AFTER,
   type LodTier,
+  lodFromSearch,
 } from './adaptiveLod'
 
 /** Feed `fps` for `n` windows, returning where the tier ends up. */
@@ -76,5 +77,13 @@ describe('stepAdaptiveLod', () => {
     expect(step.nextTier).toBe('medium')
     expect(step.lowSeconds).toBe(0)
     expect(step.highSeconds).toBe(0)
+  })
+})
+
+describe('lodFromSearch', () => {
+  it('reads a known tier and ignores anything else', () => {
+    expect(lodFromSearch('?fresh&lod=low')).toBe('low')
+    expect(lodFromSearch('?lod=huge')).toBeNull()
+    expect(lodFromSearch('')).toBeNull()
   })
 })

@@ -15,7 +15,6 @@ const plain: LSystemDef = {
   length: 1,
   lengthDecay: 1,
   thickness: 0.1,
-  thicknessDecay: 1,
   color: '#fff',
   branchRoll: 0,
 }

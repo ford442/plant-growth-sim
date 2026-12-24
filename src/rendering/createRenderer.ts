@@ -78,12 +78,12 @@ export const OUTPUT = {
  * Shadow map used by the plant mode's key light. `<Canvas shadows>` turns the
  * map machinery on; a light only costs anything if it sets `castShadow`, so
  * modes with nothing to cast on (gem, parasite) leave it off.
- * The frustum is sized for the plant view (ground disk radius 3.5, plants that
- * outgrow the frame — see AGENTS.md "Known issue").
+ * The frustum's sides are fitted to the plants every frame (`fitShadowRect` in
+ * `keyLight.ts`); `extent` is what they start from.
  */
 export const KEY_LIGHT_SHADOW = {
   mapSize: [1024, 1024] as [number, number],
-  /** Half-width of the orthographic shadow frustum, world units. */
+  /** Half-width of the orthographic shadow frustum before it is fitted, world units. `normalBias` is right at this size and is scaled with it. */
   extent: 8,
   near: 1,
   far: 40,

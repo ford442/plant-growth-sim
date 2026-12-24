@@ -13,11 +13,14 @@
  * Object3D, because the morph re-poses every segment every frame (up to ~78k on
  * bamboo at full development). A frame writes 16 floats per segment into an
  * existing buffer and allocates nothing; the geometry is never rebuilt.
+ *
+ * A matrix cannot narrow a cylinder, so the taper travels beside it: two floats per
+ * instance (`writeBranchShapes`) that the branch materials read as the `taper` and
+ * `girth` attributes (`barkMaterial.ts`, `tsl/barkNodeMaterial.ts`).
  */
 
 /**
- * Stem radius as a fraction of the interpreter's `thickness`. Species presets
- * give thickness as the stem's width (sunflower 0.08 against a 0.35 segment).
+ * Stem radius as a fraction of the interpreter's `thickness`, which is a width.
  */
 export const RADIUS_PER_THICKNESS = 0.5
 
@@ -32,7 +35,8 @@ export const JOINT_OVERLAP = 0.5
 /**
  * Write one branch segment's instance matrix (column-major, 16 floats at `o`).
  * A segment of zero thickness or zero length collapses to a point (the matrix is
- * singular but finite), which is what a growing twig starts as.
+ * singular but finite), which is what a growing twig starts as. `radius` is the one at
+ * the start; `endRadius` only sizes the overhang at the far end.
  */
 export function writeBranchMatrix(
   out: Float32Array,
@@ -43,7 +47,8 @@ export function writeBranchMatrix(
   ex: number,
   ey: number,
   ez: number,
-  radius: number
+  radius: number,
+  endRadius: number = radius
 ): void {
   let dx = ex - sx
   let dy = ey - sy
@@ -77,7 +82,7 @@ export function writeBranchMatrix(
   const zz = xx * dy
 
   const pad = radius * JOINT_OVERLAP
-  const h = len + 2 * pad
+  const h = len + pad + endRadius * JOINT_OVERLAP
 
   out[o] = xx * radius
   out[o + 1] = 0
@@ -99,13 +104,15 @@ export function writeBranchMatrix(
 
 /**
  * Turn a branch pose into instance matrices: `pos` is 6 floats per segment
- * (start, end — `sampleSegments`), `thickness` one per segment (`sampleThickness`).
+ * (start, end — `sampleSegments`), `thickness` one per segment (`sampleThickness`), and
+ * `endThickness` the width at the far end (`sampleEndThickness`; a cylinder without it).
  */
 export function writeBranchMatrices(
   pos: Float32Array,
   thickness: Float32Array,
   count: number,
-  out: Float32Array
+  out: Float32Array,
+  endThickness: Float32Array = thickness
 ): void {
   for (let i = 0; i < count; i++) {
     const p = i * 6
@@ -118,8 +125,29 @@ export function writeBranchMatrices(
       pos[p + 3],
       pos[p + 4],
       pos[p + 5],
-      thickness[i] * RADIUS_PER_THICKNESS
+      thickness[i] * RADIUS_PER_THICKNESS,
+      endThickness[i] * RADIUS_PER_THICKNESS
     )
+  }
+}
+
+/**
+ * The per-instance shape a matrix cannot hold: `taper` = radius at the far end ÷ radius at
+ * the start (0–1, 1 for a plain cylinder), and `girth` = radius ÷ the species' twig radius,
+ * which is what the bark ramps from green twig to wood on.
+ */
+export function writeBranchShapes(
+  thickness: Float32Array,
+  endThickness: Float32Array,
+  tipThickness: number,
+  count: number,
+  taper: Float32Array,
+  girth: Float32Array
+): void {
+  for (let i = 0; i < count; i++) {
+    const w = thickness[i]
+    taper[i] = w > 0 ? Math.min(1, endThickness[i] / w) : 1
+    girth[i] = w / tipThickness
   }
 }
 

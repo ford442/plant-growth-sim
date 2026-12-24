@@ -22,8 +22,8 @@ export interface ScaleCamera {
 export const SCALE_CAMERA: Record<ViewScale, ScaleCamera> = {
   // the whole bed, metres across
   macro: { position: [0, 7.5, 13], target: [0, 0.6, 0], fov: 45, near: 0.1, far: 200, minDistance: 3, maxDistance: 40 },
-  // one plant, branches and leaves
-  architecture: { position: [0, 4, 8], target: [0, 0, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
+  // one plant, branches and leaves: PlantCameraRig keeps this direction and fits the distance and target to the plant
+  architecture: { position: [0, 2.4, 7.2], target: [0, 0.6, 0], fov: 45, near: 0.01, far: 200, minDistance: 0.05, maxDistance: 30 },
   // a stem cross-section: CellularView refits the distance to the viewport; near must be tiny
   cellular: { position: [0, 0, 6], target: [0, 0, 0], fov: 35, near: 0.001, far: 100, minDistance: 0.05, maxDistance: 20 },
   // the root volume, face-on to the soil slice

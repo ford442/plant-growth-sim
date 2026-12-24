@@ -316,22 +316,34 @@ describe('LSystemMorph', () => {
         ref.segments.forEach((s, i) => expect(out[i]).toBeCloseTo(s.thickness, 6))
       })
 
-      it(`${name}: segments that tile an existing one keep its thickness; new twigs start at 0`, () => {
+      it(`${name}: at t = 0 the tiles rebuild the taper of the segment they replace; new twigs start at 0`, () => {
         const m = createMorphBuilder(def).morph(3)
-        let kept = 0
+        const old = interpretLSystem(generateLSystem(def.axiom, def.rules, 3), def).segments
+        // the old plant's width at any of its joints, by position
+        const at = (o: number) => Array.from(m.segmentsFrom.slice(o, o + 3))
         let sprouting = 0
+        let tiles = 0
         for (let j = 0; j < m.segmentCount; j++) {
-          const collapsed = segLength(m.segmentsFrom, j * 6) < EPS
-          if (collapsed) {
+          if (segLength(m.segmentsFrom, j * 6) < EPS) {
             expect(m.thicknessFrom[j]).toBe(0)
+            expect(m.endThicknessFrom[j]).toBe(0)
             sprouting++
-          } else {
-            // a trunk link: identical width before and after, so nothing visibly changes at t = 0
-            expect(m.thicknessFrom[j]).toBeCloseTo(m.thicknessTo[j], 6)
-            kept++
+            continue
           }
+          tiles++
+          expect(m.thicknessTo[j]).toBeGreaterThanOrEqual(m.thicknessFrom[j] - 1e-6) // a stem only ever thickens
         }
-        expect(kept).toBeGreaterThan(0)
+        for (const seg of old) {
+          const start = Array.from({ length: m.segmentCount }, (_, j) => j).filter(
+            (j) => m.thicknessFrom[j] > 0 && Math.hypot(...at(j * 6).map((v, c) => v - seg.start[c])) < 1e-4,
+          )
+          const end = Array.from({ length: m.segmentCount }, (_, j) => j).filter(
+            (j) => m.thicknessFrom[j] > 0 && Math.hypot(...at(j * 6 + 3).map((v, c) => v - seg.end[c])) < 1e-4,
+          )
+          expect(start.some((j) => Math.abs(m.thicknessFrom[j] - seg.thickness) < 1e-6)).toBe(true)
+          expect(end.some((j) => Math.abs(m.endThicknessFrom[j] - seg.endThickness) < 1e-6)).toBe(true)
+        }
+        expect(tiles).toBeGreaterThan(0)
         expect(sprouting).toBeGreaterThan(0)
       })
     }

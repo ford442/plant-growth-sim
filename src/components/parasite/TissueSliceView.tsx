@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useHideWhileEmpty } from '../../rendering/instancing/useHideWhileEmpty'
-import { stepAdaptiveLod } from '../../rendering/lod/adaptiveLod'
+import { useAdaptiveLod } from '../../rendering/lod/useAdaptiveLod'
 import { STAGE_DEFS } from '../../simulation/parasite/stages'
 import { useParasiteStore } from '../../stores/parasiteStore'
 import { useSliceViewStore } from '../../stores/sliceViewStore'
@@ -36,7 +36,6 @@ import { SliceModel } from './slice/sliceModel'
 import { stressCysts } from './slice/syntheticCysts'
 import { WALL_FRAGMENT, WALL_UNIFORMS, WALL_VERTEX } from './slice/wallShader'
 
-const TARGET_FPS = 60
 /** The pointer picks anything within this many CSS pixels of a cyst's edge, so a 5 µm cyst is catchable. */
 const PICK_SLOP_PX = 8
 
@@ -46,30 +45,6 @@ function touch(attribute: THREE.BufferAttribute | null | undefined, floats: numb
   attribute.clearUpdateRanges()
   attribute.addUpdateRange(0, floats)
   attribute.needsUpdate = true
-}
-
-/** Steps the LOD tier from the measured frame rate, once a second (see `rendering/lod/adaptiveLod.ts`). */
-function useAdaptiveLod(): void {
-  const sample = useRef({ seconds: 0, frames: 0, hitch: false, low: 0, high: 0 })
-  useFrame((_, dt) => {
-    const w = sample.current
-    w.seconds += dt
-    w.frames++
-    // a hidden tab or a long stall is not evidence about the GPU
-    if (dt > 0.5) w.hitch = true
-    if (w.seconds < 1) return
-    const fps = w.frames / w.seconds
-    const polluted = w.hitch
-    w.seconds = 0
-    w.frames = 0
-    w.hitch = false
-    const { lodAuto, lodTier, stepLodTier } = useSliceViewStore.getState()
-    if (!lodAuto || polluted) return
-    const step = stepAdaptiveLod({ tier: lodTier, fps, targetFps: TARGET_FPS, lowSeconds: w.low, highSeconds: w.high })
-    w.low = step.lowSeconds
-    w.high = step.highSeconds
-    if (step.nextTier) stepLodTier(step.nextTier)
-  })
 }
 
 export function TissueSliceView() {
@@ -225,7 +200,7 @@ export function TissueSliceView() {
     }
   })
 
-  useAdaptiveLod()
+  useAdaptiveLod(useSliceViewStore)
 
   // the guard goes after the `useFrame` above, so it sees this frame's counts (see the hook)
   useHideWhileEmpty(cells)

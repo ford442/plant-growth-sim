@@ -14,7 +14,7 @@ describe('plantColors', () => {
 
   it('switches to the dry colours below the wilting threshold, and only below it', () => {
     const def = SPECIES_LSYSTEMS.sunflower
-    expect(plantColors(def, WILT - 0.01)).toMatchObject({ stem: DRY_STEM, leaf: DRY_LEAF })
+    expect(plantColors(def, WILT - 0.01)).toMatchObject({ stem: DRY_STEM, twig: DRY_STEM, leaf: DRY_LEAF })
     expect(plantColors(def, WILT)).toMatchObject({ stem: def.color, leaf: def.leafColor })
   })
 

@@ -126,6 +126,32 @@ Not verified: the look on a native WebGPU device, and frame cost.
 Drei's `<Sparkles>` is a `ShaderMaterial`, which `WebGPURenderer` cannot draw;
 the formation view's fluid shimmer is now an instanced basic-material mesh.
 
+## 4c. The bark material (#69)
+
+`components/plant/tsl/barkNodeMaterial.ts`, loaded by `useBarkMaterial.ts` through a
+dynamic `import()`. The classic fallback is `barkMaterial.ts`.
+
+| Effect | TSL | Classic |
+| --- | --- | --- |
+| Taper | unit cylinder narrowed by the `taper` attribute in `setupPosition`, before instancing | the same, in `onBeforeCompile` |
+| Ridges | noise stretched along the stem axis, in plant space; faded out where a ridge is under a pixel | small tiling normal map |
+| Age | green twig → bark by the `girth` attribute (`WOOD_GIRTH`) | same ramp |
+| Moss | noise patches on old wood facing away from the key light | — |
+
+Gotchas found on the way:
+
+- `positionNode` runs after the instance matrix (§5.4), too late for anything about the
+  instance's own axis. Override `setupPosition` and put the assigns in a `Fn(…, 'void')`:
+  an assign outside a stack throws "No stack defined for assign operation".
+- `bumpMap()` re-samples a *texture* at shifted UVs, so a procedural height has no slope
+  for it. The bark derives its normal from screen-space derivatives instead.
+- Instances are compacted by the culling, so a per-leaf random number must come from the
+  `leafId` attribute, not `instanceIndex`.
+
+Walked with `?renderer=webgpu` in headless Chromium (WebGL2 node backend, SwiftShader):
+macro, architecture, cellular and roots, 0 console errors. Not verified: a native WebGPU
+device, and frame cost on a real GPU.
+
 ## 5. Rules for writing the next TSL material here
 
 1. **Load it with a dynamic `import()` only.** A static import of `three/webgpu`
@@ -189,8 +215,6 @@ native WebGPU backend was never exercised.
 - `PCFSoftShadowMap` is downgraded to `PCFShadowMap` with a console notice.
 - Dev only: `three/tsl` is discovered late, so the first opt-in load after a
   fresh `npm run dev` reloads once.
-- Branches are still `lineSegments` (`lineBasicMaterial`), so stems get no TSL
-  material until tube branches land (AGENTS.md #1).
 
 ## 8. Upgrade steps for another mode
 
@@ -208,7 +232,7 @@ native WebGPU backend was never exercised.
 
 - Real-GPU pass: tune translucency (`thickness*` nodes) and wet gloss; measure frame time.
 - Better leaf silhouette (alpha-masked from `uv()`) and instanced-leaf meshes (AGENTS.md #2).
-- Rain droplets and a stem/bark material once tube branches exist.
+- Rain droplets. ~~A stem/bark material~~ done (§4c); next: wet bark.
 - ~~Gem optical materials (IOR, dispersion — #15)~~ done (§4b). Next: per-ray pleochroism (needs the instance matrix in the node graph), zone shells seen through the stone, asterism.
 - The parasite pellicle / cyst wall (#3) is the next TSL consumer; it must first pass §8.
 - Default to WebGPU only after §6's unverified rows are verified on hardware.

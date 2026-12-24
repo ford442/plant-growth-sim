@@ -1,22 +1,18 @@
-import { useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
+import type * as THREE from 'three'
+import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
 import { morphFactor, stageOf } from '../../simulation/LSystemMorph'
 import type { Individual } from '../../simulation/plot'
 import { getMorphedPlant, type MorphedPlant } from './MorphedPlant'
-import { LEAF_PBR, STEM_PBR, WILT, plantColors } from './plantColors'
-
-/** Bed plants are drawn smaller than the single-plant view so the whole plot fits. */
-const BED_SCALE = 0.8
-const MIN_SCALE = 0.25
-const MAX_SCALE = 1.6
-
-/** Display scale for an individual (the single-plant view uses `height / 1.8` too). */
-function bedScale(height: number): number {
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, (height / 1.8) * BED_SCALE))
-}
+import { BED_DETAIL, createView, readView, type PlantLayers } from './PlantLayers'
+import { PlantMeshes } from './PlantMeshes'
+import { bedMagnification, heroScale } from './heroScale'
+import { WILT, plantColors } from './plantColors'
+import { PLANT_LOD } from './plantLod'
+import { plantSceneBounds } from './sceneBounds'
 
 /**
  * What React needs to re-render for: who is in the bed (and which seed each grows
@@ -36,26 +32,20 @@ interface BedPlantProps {
   ind: Individual
   plant: MorphedPlant
   focused: boolean
-  register: (id: string, g: THREE.Group | null) => void
+  group: (id: string, g: THREE.Group | null) => void
+  layers: (id: string, l: PlantLayers | null) => void
 }
 
 /** Meshes only: no frame callback and no store subscription of its own. */
-function BedPlant({ ind, plant, focused, register }: BedPlantProps) {
-  const { stem, leaf } = plantColors(SPECIES_LSYSTEMS[ind.species], ind.waterStatus)
+function BedPlant({ ind, plant, focused, group, layers }: BedPlantProps) {
+  const wilted = ind.waterStatus < WILT
+  const colors = useMemo(() => plantColors(SPECIES_LSYSTEMS[ind.species], wilted ? 0 : 1), [ind.species, wilted])
+  const onLayers = useCallback((l: PlantLayers | null) => layers(ind.id, l), [layers, ind.id])
   const setFocus = useSimStore((s) => s.setFocus)
   return (
     <group position={[ind.x, 0, ind.z]}>
-      <group ref={(g) => register(ind.id, g)} rotation={[0, ind.yaw, 0]}>
-        <instancedMesh key={`b:${plant.key}`} args={[undefined, undefined, plant.segmentCount]} frustumCulled={false} castShadow>
-          <primitive object={plant.branchMatrices} attach="instanceMatrix" />
-          <primitive object={plant.branchGeometry} attach="geometry" />
-          <meshStandardMaterial color={stem} {...STEM_PBR} />
-        </instancedMesh>
-        <instancedMesh key={`l:${plant.key}`} args={[undefined, undefined, plant.leafCount]} frustumCulled={false} castShadow>
-          <primitive object={plant.leafMatrices} attach="instanceMatrix" />
-          <primitive object={plant.leafGeometry} attach="geometry" />
-          <meshStandardMaterial color={leaf} side={THREE.DoubleSide} {...LEAF_PBR} />
-        </instancedMesh>
+      <group ref={(g) => group(ind.id, g)} rotation={[0, ind.yaw, 0]}>
+        <PlantMeshes plant={plant} detail={BED_DETAIL} colors={colors} onLayers={onLayers} />
       </group>
       {/* click target (the instanced meshes' bounds move every frame, so they are not picked) */}
       <mesh
@@ -79,14 +69,34 @@ function BedPlant({ ind, plant, focused, register }: BedPlantProps) {
   )
 }
 
+function keep<T>(map: Map<string, T>, id: string, value: T | null): void {
+  if (value) map.set(id, value)
+  else map.delete(id)
+}
+
+/** Add a plant at its place in the bed to the scene box. Its yaw is covered by using its reach in every direction. */
+function growBounds(b: THREE.Box3, scale: number, at: { x: number; z: number }): void {
+  const reach = Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)) * scale
+  const { min, max } = plantSceneBounds
+  min.x = Math.min(min.x, at.x - reach)
+  max.x = Math.max(max.x, at.x + reach)
+  min.z = Math.min(min.z, at.z - reach)
+  max.z = Math.max(max.z, at.z + reach)
+  min.y = Math.min(min.y, b.min.y * scale)
+  max.y = Math.max(max.y, b.max.y * scale)
+}
+
 /**
  * Macro: the whole bed. One component and **one** frame callback for every
  * individual: it re-poses each plant's shared morph from that individual's own
- * progress, scales it by its own height, and sways the lot from `weather.wind`.
+ * progress, scales it to its own height, sways the lot from `weather.wind`, and has each
+ * plant's layers redraw what the camera can see of it.
  */
 export function BedView() {
   const key = useSimStore(bedKey)
   const groups = useRef(new Map<string, THREE.Group>())
+  const layers = useRef(new Map<string, PlantLayers>())
+  const view = useMemo(createView, [])
 
   // re-derived only when the key changes (membership, stage, wilt or focus)
   const entries = useMemo(() => {
@@ -100,35 +110,41 @@ export function BedView() {
     }))
   }, [key])
 
-  const register = useMemo(
-    () => (id: string, g: THREE.Group | null) => {
-      if (g) groups.current.set(id, g)
-      else groups.current.delete(id)
-    },
-    [],
-  )
+  const keepGroup = useCallback((id: string, g: THREE.Group | null) => keep(groups.current, id, g), [])
+  const keepLayers = useCallback((id: string, l: PlantLayers | null) => keep(layers.current, id, l), [])
+
+  // the shadow frustum follows this box; leave none behind
+  useEffect(() => () => void plantSceneBounds.makeEmpty(), [])
 
   useFrame((state) => {
     const { plot, weather } = useSimStore.getState()
+    const lod = PLANT_LOD[usePlantViewStore.getState().lodTier]
     const t = state.clock.elapsedTime
     const wind = Math.min(weather.wind, 8)
+    readView(view, state.camera as THREE.PerspectiveCamera, state.size.height)
+    plantSceneBounds.makeEmpty()
     for (let i = 0; i < plot.length; i++) {
       const ind = plot[i]
       const entry = entries[i]
-      if (entry && entry.ind.id === ind.id) entry.plant.setMorph(morphFactor(ind.lsystemProgress, entry.plant.stage))
       const g = groups.current.get(ind.id)
-      if (!g) continue
-      g.scale.setScalar(bedScale(ind.height))
+      if (!g || !entry || entry.ind.id !== ind.id) continue
+      const { plant } = entry
+      plant.setMorph(morphFactor(ind.lsystemProgress, plant.stage))
+      const scale = heroScale(ind.species, ind.height, plant.top) * bedMagnification(ind.height)
+      g.scale.setScalar(scale)
+      growBounds(plant.bounds, scale, ind)
       const phase = (ind.seed % 628) / 100
       g.rotation.z = Math.sin(t * 1.2 + phase) * 0.015 * wind
       g.rotation.x = Math.sin(t * 0.7 + phase) * 0.008 * wind
+      g.updateWorldMatrix(true, false)
+      layers.current.get(ind.id)?.update(view, g.matrixWorld, lod)
     }
   })
 
   return (
     <group name="bed">
       {entries.map((e) => (
-        <BedPlant key={e.ind.id} ind={e.ind} plant={e.plant} focused={e.focused} register={register} />
+        <BedPlant key={e.ind.id} ind={e.ind} plant={e.plant} focused={e.focused} group={keepGroup} layers={keepLayers} />
       ))}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
         <circleGeometry args={[6.5, 64]} />

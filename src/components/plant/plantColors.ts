@@ -1,3 +1,4 @@
+import { lerpColor, smoothstep } from '../../simulation/color'
 import type { LSystemDef } from '../../simulation/LSystem'
 
 /**
@@ -20,8 +21,20 @@ export const DRY_LEAF = '#8a7a3a'
 /** Leaf colour for a species preset that does not set one. */
 export const DEFAULT_LEAF_COLOR = '#3d8b3d'
 
+/**
+ * How woody a branch is by its girth (radius ÷ twig radius): all twig up to the first value,
+ * all bark from the second. Both bark materials and the GLB read it.
+ */
+export const WOOD_GIRTH = [1.6, 5] as const
+
+export function woodiness(girth: number): number {
+  return smoothstep(WOOD_GIRTH[0], WOOD_GIRTH[1], girth)
+}
+
 export interface PlantColors {
   stem: string
+  /** Young twigs, still green: the leaf colour part way to the stem's. The bark ramps from this to `stem` with girth. */
+  twig: string
   /** Leaf colour for the standard material: the species' own, or straw when wilting. */
   leaf: string
   /** The species' own leaf colour whatever the water status (the TSL leaf tints itself continuously, so it wants this). */
@@ -33,6 +46,7 @@ export function plantColors(def: Pick<LSystemDef, 'color' | 'leafColor'>, waterS
   const healthyLeaf = def.leafColor ?? DEFAULT_LEAF_COLOR
   return {
     stem: dry ? DRY_STEM : def.color,
+    twig: dry ? DRY_STEM : lerpColor(healthyLeaf, def.color, 0.35),
     leaf: dry ? DRY_LEAF : healthyLeaf,
     healthyLeaf,
   }
