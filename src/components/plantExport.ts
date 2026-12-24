@@ -6,8 +6,9 @@ import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
 import type { HistoryRecord } from '../simulation/plantSession'
 import { heroScale } from './plant/heroScale'
-import { getMorphedPlant, type MorphedPlant } from './plant/MorphedPlant'
-import { LEAF_PBR, STEM_PBR, plantColors, type PlantColors } from './plant/plantColors'
+import { branchDetail } from './plant/branchMatrix'
+import { getBranchGeometry, getMorphedPlant, type MorphedPlant } from './plant/MorphedPlant'
+import { LEAF_PBR, STEM_PBR, plantColors, woodiness, type PlantColors } from './plant/plantColors'
 
 /**
  * GLB export of the focused ("hero") plant, as a static snapshot of its current pose.
@@ -27,7 +28,7 @@ import { LEAF_PBR, STEM_PBR, plantColors, type PlantColors } from './plant/plant
  * materials and display scale, and nothing else:
  *
  *   plant               (display scale, no sway, no animation tracks)
- *   ├─ branches         InstancedMesh: one cylinder per visible segment
+ *   ├─ branches         one InstancedMesh per taper (and per twig / stem colour): a frustum per visible segment
  *   └─ leaves           InstancedMesh: one blade per visible leaf (double sided)
  *
  * Instancing is `EXT_mesh_gpu_instancing`, which three's `GLTFLoader`, Babylon and
@@ -73,6 +74,50 @@ export function compactInstances(matrices: ArrayLike<number>, count: number): Fl
   return out.slice(0, kept * 16)
 }
 
+/** Steps a branch's taper is rounded to in the file, so a frustum is off by at most 1/32 of its radius. */
+export const TAPER_STEPS = 16
+
+/**
+ * The branches as one instanced mesh per distinct shape. On screen a shader narrows the
+ * shared cylinder by a per-instance attribute; glTF instancing has only translation,
+ * rotation and scale, so the file carries the taper in its geometry instead: a frustum for
+ * each taper step in use. Young twigs are separate meshes too, for their own colour.
+ */
+function branchLayers(plant: MorphedPlant, colors: PlantColors): THREE.Group {
+  const source = plant.branchMatrices.array
+  const buckets = new Map<number, number[]>()
+  for (let i = 0; i < plant.segmentCount; i++) {
+    const step = Math.max(1, Math.round(plant.tapers[i] * TAPER_STEPS))
+    const key = step * 2 + (woodiness(plant.girths[i]) < 0.5 ? 1 : 0)
+    const bucket = buckets.get(key)
+    if (bucket) bucket.push(i)
+    else buckets.set(key, [i])
+  }
+
+  const group = new THREE.Group()
+  group.name = 'branches'
+  const stem = new THREE.MeshStandardMaterial({ name: 'stem', color: colors.stem, ...STEM_PBR })
+  const twig = new THREE.MeshStandardMaterial({ name: 'twig', color: colors.twig, ...STEM_PBR })
+  for (const key of [...buckets.keys()].sort((a, b) => b - a)) {
+    const ids = buckets.get(key)!
+    const step = key >> 1
+    const young = (key & 1) === 1
+    const matrices = new Float32Array(ids.length * 16)
+    ids.forEach((id, k) => {
+      for (let e = 0; e < 16; e++) matrices[k * 16 + e] = source[id * 16 + e]
+    })
+    const layer = instancedLayer(
+      `${young ? 'twig' : 'stem'}-${step}`,
+      getBranchGeometry(branchDetail(plant.segmentCount), step / TAPER_STEPS),
+      young ? twig : stem,
+      matrices,
+      ids.length,
+    )
+    if (layer) group.add(layer)
+  }
+  return group
+}
+
 function instancedLayer(
   name: string,
   geometry: THREE.BufferGeometry,
@@ -93,20 +138,14 @@ function instancedLayer(
 /**
  * The export scene for one plant in its **current** pose (call `plant.setMorph` first).
  * Pure three.js — no store, no renderer. The geometry is the views' shared geometry
- * (not owned here); the two materials are new, and `disposeExportScene` releases them.
+ * (not owned here); the materials are new, and `disposeExportScene` releases them.
  */
 export function buildPlantExportScene(plant: MorphedPlant, colors: PlantColors, scale: number): THREE.Group {
   const root = new THREE.Group()
   root.name = 'plant'
   root.scale.setScalar(scale)
 
-  const branches = instancedLayer(
-    'branches',
-    plant.branchGeometry,
-    new THREE.MeshStandardMaterial({ name: 'stem', color: colors.stem, ...STEM_PBR }),
-    plant.branchMatrices.array,
-    plant.segmentCount,
-  )
+  const branches = branchLayers(plant, colors)
   const leaves = instancedLayer(
     'leaves',
     plant.leafGeometry,
@@ -114,7 +153,7 @@ export function buildPlantExportScene(plant: MorphedPlant, colors: PlantColors, 
     plant.leafMatrices.array,
     plant.leafCount,
   )
-  if (branches) root.add(branches)
+  if (branches.children.length > 0) root.add(branches)
   if (leaves) root.add(leaves)
   root.updateMatrixWorld(true)
   return root
@@ -139,7 +178,7 @@ export function buildHeroExportScene(state: SimState = useSimStore.getState()): 
   const def = SPECIES_LSYSTEMS[state.species] ?? SPECIES_LSYSTEMS.sunflower
   const plant = getMorphedPlant(state.species, stageOf(state.lsystemProgress), focusSeed(state))
   plant.setMorph(morphFactor(state.lsystemProgress, plant.stage))
-  return { scene: buildPlantExportScene(plant, plantColors(def, state.waterStatus), heroScale(state.height)), plant }
+  return { scene: buildPlantExportScene(plant, plantColors(def, state.waterStatus), heroScale(state.species, state.height, plant.top)), plant }
 }
 
 /** Serialise a scene to a binary glTF, with `animations` (none by default: a static file). */
@@ -246,7 +285,7 @@ export function buildTimeLapseScene(
     plant.setMorph(morphFactor(r.lsystemProgress, plant.stage))
     const frame = new THREE.Group()
     frame.name = frameName(r.day)
-    frame.add(buildPlantExportScene(plant, plantColors(def, r.waterStatus), heroScale(r.height)))
+    frame.add(buildPlantExportScene(plant, plantColors(def, r.waterStatus), heroScale(r.species, r.height, plant.top)))
     const lastFrame = i === records.length - 1
     frame.scale.setScalar(lastFrame ? 1 : 0)
     root.add(frame)

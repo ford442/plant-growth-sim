@@ -1,18 +1,25 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import type * as THREE from 'three'
+import { useAdaptiveLod } from '../rendering/lod/useAdaptiveLod'
+import { usePlantViewStore } from '../stores/plantViewStore'
 import { useSimStore } from '../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../simulation/LSystem'
 import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
-import { SCALE_CAMERA, type ViewScale } from '../simulation/scales'
+import type { ViewScale } from '../simulation/scales'
 import { BedView } from './plant/BedView'
 import { CellularView } from './CellularView'
-import { getMorphedPlant, type MorphedPlant } from './plant/MorphedPlant'
+import { getMorphedPlant } from './plant/MorphedPlant'
+import { PlantCameraRig } from './plant/PlantCameraRig'
+import { HERO_DETAIL, createView, readView, type PlantLayers } from './plant/PlantLayers'
+import { PlantMeshes } from './plant/PlantMeshes'
 import { heroScale } from './plant/heroScale'
-import { LEAF_PBR, STEM_PBR, plantColors } from './plant/plantColors'
+import { WILT, plantColors } from './plant/plantColors'
+import { PLANT_LOD } from './plant/plantLod'
+import { plantSceneBounds } from './plant/sceneBounds'
 import { useLeafNodeMaterial } from './plant/useLeafNodeMaterial'
-import { useViewedRecord, viewedProgressNow } from './plant/viewedHistory'
+import { useViewedRecord, viewedProgressNow, viewedRecordNow } from './plant/viewedHistory'
 import { SoilView } from './soil/SoilView'
 import type { SoilOverlay } from './soil/palette'
 
@@ -24,72 +31,6 @@ interface Props {
   soilFlow?: boolean
 }
 
-/**
- * Puts the shared camera where `SCALE_CAMERA` says for this scale: position, fov and
- * near/far (orbit target + limits are props on <OrbitControls/> in App). Rendered
- * before the view, so a view's own rig (the cellular one refits the distance) runs after it.
- */
-function PlantCameraRig({ scale }: { scale: ViewScale }) {
-  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
-  useEffect(() => {
-    const c = SCALE_CAMERA[scale]
-    camera.position.set(...c.position)
-    camera.fov = c.fov
-    camera.near = c.near
-    camera.far = c.far
-    camera.updateProjectionMatrix()
-  }, [camera, scale])
-  return null
-}
-
-// Both layers are re-posed in place every frame by <ArchitectureView/> (see
-// MorphedPlant), so they are culled by nothing: their bounds are changing.
-function Branches({ plant, color }: { plant: MorphedPlant; color: string }) {
-  // One instanced cylinder per L-system segment (see plant/branchMatrix.ts).
-  return (
-    <instancedMesh
-      key={plant.key}
-      args={[undefined, undefined, plant.segmentCount]}
-      frustumCulled={false}
-      castShadow
-    >
-      <primitive object={plant.branchMatrices} attach="instanceMatrix" />
-      {/* shared between plants, so a primitive: R3F must not dispose it on unmount */}
-      <primitive object={plant.branchGeometry} attach="geometry" />
-      <meshStandardMaterial color={color} {...STEM_PBR} />
-    </instancedMesh>
-  )
-}
-
-interface LeavesProps {
-  plant: MorphedPlant
-  /** Colour for the standard material (already tinted for water stress). */
-  color: string
-  /** The TSL node material when the renderer supports it and it has loaded; otherwise null. */
-  nodeMaterial: THREE.Material | null
-}
-
-function Leaves({ plant, color, nodeMaterial }: LeavesProps) {
-  return (
-    <instancedMesh
-      key={plant.key}
-      args={[undefined, undefined, plant.leafCount]}
-      frustumCulled={false}
-      castShadow
-    >
-      <primitive object={plant.leafMatrices} attach="instanceMatrix" />
-      {/* shared between plants, so a primitive: R3F must not dispose it on unmount */}
-      <primitive object={plant.leafGeometry} attach="geometry" />
-      {nodeMaterial ? (
-        // owned (and disposed) by useLeafNodeMaterial, which outlives this re-keyed mesh
-        <primitive object={nodeMaterial} attach="material" />
-      ) : (
-        <meshStandardMaterial color={color} side={THREE.DoubleSide} {...LEAF_PBR} />
-      )}
-    </instancedMesh>
-  )
-}
-
 function ArchitectureView({ ground = true }: { ground?: boolean }) {
   // a day picked on the timeline scrubber replaces the live plant here (viewing only; the sim runs on)
   const viewed = useViewedRecord()
@@ -98,12 +39,10 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   const liveSeed = useSimStore(focusSeed)
   // whole iteration only: React re-renders when the stage steps, not per tick
   const liveStage = useSimStore((s) => s.lsystemIterations)
-  const liveHeight = useSimStore((s) => s.height)
   const liveWater = useSimStore((s) => s.waterStatus)
   const species = viewed?.species ?? liveSpecies
   const seed = viewed?.seed ?? liveSeed
   const stage = viewed ? stageOf(viewed.lsystemProgress) : liveStage
-  const height = viewed?.height ?? liveHeight
   const waterStatus = viewed?.waterStatus ?? liveWater
 
   const def = SPECIES_LSYSTEMS[species] ?? SPECIES_LSYSTEMS.sunflower
@@ -121,6 +60,13 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   const group = useRef<THREE.Group>(null)
   const wind = useSimStore((s) => s.weather.wind)
 
+  const layers = useRef<PlantLayers | null>(null)
+  const keepLayers = useCallback((l: PlantLayers | null) => void (layers.current = l), [])
+  const view = useMemo(createView, [])
+
+  // the camera rig and the shadow frustum follow this box; leave none behind
+  useEffect(() => () => void plantSceneBounds.makeEmpty(), [])
+
   useFrame((state) => {
     // Growth is read from the sim every frame, so it follows play/pause, speed
     // and the weather-driven growth rate exactly. Clamped: if the sim stepped to
@@ -129,34 +75,44 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
     plant.setMorph(morphFactor(viewedProgressNow(), plant.stage))
 
     if (!group.current) return
+    // the drawn plant is exactly as tall as the sim says, whatever its geometry measures (heroScale.ts)
+    const scale = heroScale(species, viewedRecordNow()?.height ?? useSimStore.getState().height, plant.top)
+    group.current.scale.setScalar(scale)
+    plantSceneBounds.min.copy(plant.bounds.min).multiplyScalar(scale)
+    plantSceneBounds.max.copy(plant.bounds.max).multiplyScalar(scale)
+
     const t = state.clock.elapsedTime
     const sway = Math.sin(t * 1.2) * 0.015 * Math.min(wind, 8)
     group.current.rotation.z = sway
     group.current.rotation.x = Math.sin(t * 0.7) * 0.008 * wind
+
+    // last: what this camera sees of the pose above
+    group.current.updateWorldMatrix(true, false)
+    readView(view, state.camera as THREE.PerspectiveCamera, state.size.height)
+    layers.current?.update(view, group.current.matrixWorld, PLANT_LOD[usePlantViewStore.getState().lodTier])
   })
 
-  // scale whole plant by current height for growth feel
-  const scale = heroScale(height)
-
   // slight color shift when water stressed (one rule, shared with the bed and the GLB export)
-  const { stem: stemColor, leaf: leafColor, healthyLeaf } = plantColors(def, waterStatus)
+  const wilted = waterStatus < WILT
+  const colors = useMemo(() => plantColors(def, wilted ? 0 : 1), [def, wilted])
 
   // TSL leaf (WebGPURenderer only, see docs/design/webgpu-tsl.md). It does its own
-  // water-stress tint continuously, so it takes the species colour, not `leafColor`.
-  const nodeLeaf = useLeafNodeMaterial(healthyLeaf)
+  // water-stress tint continuously, so it takes the species colour, not `colors.leaf`.
+  const nodeLeaf = useLeafNodeMaterial(colors.healthyLeaf)
 
   return (
-    <group ref={group} scale={[scale, scale, scale]} position={[0, 0, 0]}>
-      <Branches plant={plant} color={stemColor} />
-      <Leaves plant={plant} color={leafColor} nodeMaterial={nodeLeaf?.material ?? null} />
+    <>
+      <group ref={group}>
+        <PlantMeshes plant={plant} detail={HERO_DETAIL} colors={colors} leafMaterial={nodeLeaf?.material} onLayers={keepLayers} />
+      </group>
       {/* ground disk (left out over the soil slice, which it would hide) */}
       {ground && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <circleGeometry args={[3.5, 48]} />
           <meshStandardMaterial color="#1a2a1a" roughness={0.95} />
         </mesh>
       )}
-    </group>
+    </>
   )
 }
 
@@ -172,6 +128,7 @@ function RootsView({ overlay, flow }: { overlay: SoilOverlay; flow: boolean }) {
 
 // The simulation tick lives in <SimClock /> (outside the Canvas, shared by every mode).
 export function PlantViewer({ scale, soilOverlay = 'moisture', soilFlow = true }: Props) {
+  useAdaptiveLod(usePlantViewStore)
   // GLB export does not read this scene graph (see plantExport.ts): it rebuilds the focused plant from the sim.
   return (
     <group name="plant-scene">

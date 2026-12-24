@@ -19,6 +19,12 @@ export type LodTier = 'low' | 'medium' | 'high' | 'ultra'
 /** Cheapest first. */
 export const LOD_TIERS: readonly LodTier[] = ['low', 'medium', 'high', 'ultra']
 
+/** The tier the page URL pins (`?lod=low|medium|high|ultra`), or null. */
+export function lodFromSearch(search: string): LodTier | null {
+  const lod = new URLSearchParams(search).get('lod')
+  return LOD_TIERS.includes(lod as LodTier) ? (lod as LodTier) : null
+}
+
 /**
  * Tiers automatic scaling may move between. `low` is left to the player on
  * purpose: stepping into it visibly thins the scene, which should be a choice,

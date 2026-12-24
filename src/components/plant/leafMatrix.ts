@@ -1,13 +1,15 @@
+import { KEY_LIGHT_POSITION } from '../../rendering/keyLight'
 import { LEAF_STRIDE } from '../../simulation/LSystemMorph'
 
 /**
  * Direction the sun shines *from* in the plant scene (unit length): the position of
- * the key `directionalLight` in `App.tsx`, (8, 12, 5), normalised. Leaves turn their
+ * the key light, `KEY_LIGHT_POSITION` in `rendering/keyLight.ts`, normalised. Leaves turn their
  * upper face towards it.
  */
 export const SUN_DIRECTION: readonly [number, number, number] = (() => {
-  const l = Math.hypot(8, 12, 5)
-  return [8 / l, 12 / l, 5 / l] as const
+  const [x, y, z] = KEY_LIGHT_POSITION
+  const l = Math.hypot(x, y, z)
+  return [x / l, y / l, z / l] as const
 })()
 
 /**
@@ -107,11 +109,13 @@ export function writeLeafMatrices(
   pose: Float32Array,
   count: number,
   out: Float32Array,
-  light: readonly [number, number, number] = SUN_DIRECTION
+  light: readonly [number, number, number] = SUN_DIRECTION,
+  /** Multiplies every leaf's size (`foliageScale`). */
+  scale = 1
 ): void {
   const [lx, ly, lz] = light
   for (let j = 0; j < count; j++) {
     const s = j * LEAF_STRIDE
-    writeLeafMatrix(out, j * 16, pose[s], pose[s + 1], pose[s + 2], pose[s + 3], pose[s + 4], pose[s + 5], pose[s + 6], lx, ly, lz)
+    writeLeafMatrix(out, j * 16, pose[s], pose[s + 1], pose[s + 2], pose[s + 3], pose[s + 4], pose[s + 5], pose[s + 6] * scale, lx, ly, lz)
   }
 }

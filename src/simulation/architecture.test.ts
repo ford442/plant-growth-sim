@@ -2,6 +2,7 @@ import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_MAX_SEGMENTS,
+  DEFAULT_PIPE_EXPONENT,
   DEFAULT_PLANT_SEED,
   SPECIES_LSYSTEMS,
   architectureCap,
@@ -288,5 +289,57 @@ describe('the plant views never roll their own dice', () => {
     const sources = plantSources()
     expect(sources.length).toBeGreaterThan(15) // the scan really found the views
     for (const [file, text] of sources) expect(text, file).not.toMatch(/Math\.random/)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Pipe model
+// ---------------------------------------------------------------------------
+
+describe('pipe model', () => {
+  /** Segments of `s` at iteration `n`, with each one's children. */
+  const tree = (s: SpeciesId, n: number) => {
+    const { segments } = buildArchitecture(SPECIES_LSYSTEMS[s], n, MAX_ITERATIONS)
+    const children: number[][] = segments.map(() => [])
+    segments.forEach((seg, i) => seg.parent >= 0 && children[seg.parent].push(i))
+    return { segments, children }
+  }
+
+  it('conserves area at every fork (Σ child^n = parent^n) and gives every tip the minimum width', () => {
+    for (const s of SPECIES) {
+      const def = SPECIES_LSYSTEMS[s]
+      const n = def.pipeExponent ?? DEFAULT_PIPE_EXPONENT
+      expect(n).toBeGreaterThanOrEqual(2)
+      expect(n).toBeLessThanOrEqual(2.5)
+      const { segments, children } = tree(s, architectureCap(def, MAX_ITERATIONS))
+      let forks = 0
+      segments.forEach((seg, i) => {
+        const kids = children[i].map((c) => segments[c])
+        if (kids.length === 0) {
+          expect(seg.thickness, `${s} tip ${i}`).toBe(def.thickness)
+          expect(seg.endThickness).toBeLessThan(seg.thickness)
+          return
+        }
+        if (kids.length > 1) forks++
+        const area = kids.reduce((a, k) => a + Math.pow(k.thickness, n), 0)
+        expect(Math.abs(area / Math.pow(seg.thickness, n) - 1), `${s} #${i}`).toBeLessThan(0.01)
+        // …and it narrows to exactly the branch that carries on
+        expect(seg.endThickness).toBe(Math.max(...kids.map((k) => k.thickness)))
+      })
+      expect(forks, s).toBeGreaterThan(0)
+      expect(Math.min(...segments.map((x) => x.thickness)), s).toBe(def.thickness)
+    }
+  })
+
+  it('thickens the trunk with every iteration that branches', () => {
+    for (const s of SPECIES) {
+      const cap = architectureCap(SPECIES_LSYSTEMS[s], MAX_ITERATIONS)
+      let last = 0
+      for (let n = 2; n <= cap; n++) {
+        const base = tree(s, n).segments[0].thickness
+        expect(base, `${s}@${n}`).toBeGreaterThan(last * 1.2)
+        last = base
+      }
+    }
   })
 })

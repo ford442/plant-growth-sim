@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { LOD_TIERS, type LodTier } from '../rendering/lod/adaptiveLod'
+import { lodFromSearch, type LodTier } from '../rendering/lod/adaptiveLod'
 import type { NicheId } from '../simulation/parasite/hostImmunity'
 import type { ScaleBar } from '../components/parasite/slice/scaleBar'
 import { CYST_CAPACITY } from '../components/parasite/slice/sliceLayout'
@@ -23,10 +23,9 @@ export interface SliceParams {
 export function parseSliceParams(search: string): SliceParams {
   const params = new URLSearchParams(search)
   const stress = Number(params.get('stress'))
-  const lod = params.get('lod')
   return {
     stress: Number.isFinite(stress) ? Math.max(0, Math.min(CYST_CAPACITY, Math.floor(stress))) : 0,
-    lod: LOD_TIERS.includes(lod as LodTier) ? (lod as LodTier) : null,
+    lod: lodFromSearch(search),
   }
 }
 

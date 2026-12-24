@@ -14,6 +14,7 @@ import type { ViewScale } from '../../simulation/scales'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
+import { plantSceneBounds } from '../../components/plant/sceneBounds'
 import { useViewedRecord } from '../../components/plant/viewedHistory'
 import { KeyLights } from '../shared/KeyLights'
 import type { ScaleProps } from '../types'
@@ -27,7 +28,7 @@ export function Scene({ scale }: ScaleProps<ViewScale>) {
   return (
     <>
       {/* the plant casts onto the ground disk, in the two views that draw one */}
-      <KeyLights castShadow={scale === 'architecture' || scale === 'macro'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} />
+      <KeyLights castShadow={scale === 'architecture' || scale === 'macro'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} />
       <PlantViewer scale={scale} soilOverlay={soilOverlay} soilFlow={soilFlow} />
     </>
   )

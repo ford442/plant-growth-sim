@@ -16,8 +16,8 @@ import type { SpeciesId } from '../simulation/species'
 import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { getMorphedPlant } from './plant/MorphedPlant'
-import { heroScale } from './plant/heroScale'
-import { DRY_LEAF, DRY_STEM, plantColors } from './plant/plantColors'
+import { displayHeight, heroScale } from './plant/heroScale'
+import { DRY_LEAF, DRY_STEM, plantColors, woodiness } from './plant/plantColors'
 import {
   MIN_INSTANCE_EXTENT,
   buildHeroExportScene,
@@ -30,6 +30,7 @@ import {
   frameName,
   timeLapseRecords,
   TIMELAPSE_FRAME_SECONDS,
+  TAPER_STEPS,
 } from './plantExport'
 import { appendHistory, type HistoryRecord } from '../simulation/plantSession'
 
@@ -77,6 +78,23 @@ const load = (glb: ArrayBuffer): Promise<GLTF> => new GLTFLoader().parseAsync(gl
 function instanced(gltf: GLTF, name: string): THREE.InstancedMesh | undefined {
   const o = gltf.scene.getObjectByName(name)
   return o && (o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh) : undefined
+}
+
+/** The branch meshes under `root` (one per taper step and colour), and how many segments they hold. */
+function branchMeshes(root: THREE.Object3D): THREE.InstancedMesh[] {
+  return (root.getObjectByName('branches')?.children ?? []) as THREE.InstancedMesh[]
+}
+const branchCount = (root: THREE.Object3D) => branchMeshes(root).reduce((n, m) => n + m.count, 0)
+
+/** Radius of a mesh's cylinder at its far end over that at its start, measured on its vertices. */
+function meshTaper(mesh: THREE.InstancedMesh): number {
+  const p = mesh.geometry.attributes.position
+  const r = [0, 0]
+  for (let i = 0; i < p.count; i++) {
+    const end = p.getY(i) > 0.5 ? 1 : 0
+    r[end] = Math.max(r[end], Math.hypot(p.getX(i), p.getZ(i)))
+  }
+  return r[1] / r[0]
 }
 
 /**
@@ -156,46 +174,55 @@ describe('GLB export of the hero plant: round trip', () => {
 
         const gltf = await load(glb)
         const drawn = expectedDrawn(species, STAGE, t)
-        const branches = instanced(gltf, 'branches')
         const leaves = instanced(gltf, 'leaves')
 
         // topology: one cylinder per visible segment, one blade per visible leaf
-        expect(branches?.count).toBe(drawn.branches)
+        expect(branchCount(gltf.scene)).toBe(drawn.branches)
         expect(leaves?.count).toBe(drawn.leaves)
         if (t < 0.5) expect(drawn.leaves).toBeLessThan(drawn.allLeaves) // the unborn leaves really are left out
 
         // pose: every instance in the file is the on-screen matrix, none is a unit-size stand-in
-        for (const [mesh, src, count] of [
-          [branches, plant.branchMatrices.array, plant.segmentCount],
-          [leaves, plant.leafMatrices.array, plant.leafCount],
-        ] as const) {
-          if (!mesh) continue
-          const expected = drawnMatrices(src, count)
-          expect(mesh.count).toBe(expected.length)
-          const m = new THREE.Matrix4()
-          for (let i = 0; i < mesh.count; i++) {
-            mesh.getMatrixAt(i, m)
-            for (let k = 0; k < 16; k++) {
-              if (!close(m.elements[k], expected[i][k])) {
-                throw new Error(`${mesh.name} instance ${i} element ${k}: file ${m.elements[k]} vs screen ${expected[i][k]}`)
-              }
+        const m = new THREE.Matrix4()
+        const same = (mesh: THREE.InstancedMesh, i: number, expected: ArrayLike<number>) => {
+          mesh.getMatrixAt(i, m)
+          for (let k = 0; k < 16; k++) {
+            if (!close(m.elements[k], expected[k])) {
+              throw new Error(`${mesh.name} instance ${i} element ${k}: file ${m.elements[k]} vs screen ${expected[k]}`)
             }
           }
         }
+        if (leaves) drawnMatrices(plant.leafMatrices.array, plant.leafCount).forEach((e, i) => same(leaves, i, e))
+
+        // branches are filed by taper: take each drawn segment from the mesh whose frustum has its taper
+        const next = new Map<string, number>()
+        const files = branchMeshes(gltf.scene).map((mesh) => ({ mesh, taper: meshTaper(mesh), young: mesh.name.startsWith('twig') }))
+        for (let i = 0; i < plant.segmentCount; i++) {
+          if (plant.girths[i] * plant.twigRadius <= MIN_INSTANCE_EXTENT) continue
+          const young = woodiness(plant.girths[i]) < 0.5
+          const file = files.filter((f) => f.young === young).sort((a, b) => Math.abs(a.taper - plant.tapers[i]) - Math.abs(b.taper - plant.tapers[i]))[0]
+          expect(Math.abs(file.taper - plant.tapers[i])).toBeLessThanOrEqual(0.5 / TAPER_STEPS + 1e-4)
+          const k = next.get(file.mesh.name) ?? 0
+          next.set(file.mesh.name, k + 1)
+          same(file.mesh, k, plant.branchMatrices.array.slice(i * 16, i * 16 + 16))
+        }
+        expect(files.some((f) => f.taper < 0.8)).toBe(true) // the taper is in the file, not only on screen
       })
     }
   }
 
   it('carries the colours and materials, with a double-sided leaf', async () => {
     const def = SPECIES_LSYSTEMS.oak
-    const plant = getMorphedPlant('oak', STAGE, SEED)
+    const plant = getMorphedPlant('oak', STAGE + 1, SEED) // old enough to have both bark and green twigs
     plant.setMorph(0.9)
     const colors = plantColors(def, 1)
     const scene = buildPlantExportScene(plant, colors, 1)
     const gltf = await load(await exportSceneGLB(scene))
     disposeExportScene(scene)
 
-    const stem = instanced(gltf, 'branches')!.material as THREE.MeshStandardMaterial
+    const material = (name: string) =>
+      branchMeshes(gltf.scene).map((b) => b.material as THREE.MeshStandardMaterial).find((x) => x.name === name)!
+    const stem = material('stem')
+    expect(material('twig').color.getHexString()).toBe(new THREE.Color(colors.twig).getHexString())
     const leaf = instanced(gltf, 'leaves')!.material as THREE.MeshStandardMaterial
     expect(stem.color.getHexString()).toBe(new THREE.Color(colors.stem).getHexString())
     expect(leaf.color.getHexString()).toBe(new THREE.Color(colors.leaf).getHexString())
@@ -220,8 +247,8 @@ describe('GLB export of the hero plant: round trip', () => {
     // every node under the glTF scene (the scene itself is the exporter's "AuxScene" wrapper)
     const names: string[] = []
     top[0].traverse((o) => names.push(o.name))
-    expect(names.sort()).toEqual(['branches', 'leaves', 'plant'])
-    expect(instanced(gltf, 'branches')).toBeDefined()
+    expect(names.filter((n) => !/^(stem|twig)-\d+$/.test(n)).sort()).toEqual(['branches', 'leaves', 'plant'])
+    expect(branchCount(gltf.scene)).toBeGreaterThan(0)
     expect(instanced(gltf, 'leaves')).toBeDefined()
   })
 
@@ -261,10 +288,8 @@ describe('GLB export of the hero plant: round trip', () => {
       const gltf = await load(await exportSceneGLB(scene))
       disposeExportScene(scene)
       const budget = def.maxSegments ?? DEFAULT_MAX_SEGMENTS
-      const branches = instanced(gltf, 'branches')
-      expect(branches, species).toBeDefined()
-      expect(branches!.count, species).toBeGreaterThan(0)
-      expect(branches!.count, species).toBeLessThanOrEqual(budget)
+      expect(branchCount(gltf.scene), species).toBeGreaterThan(0)
+      expect(branchCount(gltf.scene), species).toBeLessThanOrEqual(budget)
       expect(instanced(gltf, 'leaves')!.count, species).toBeGreaterThan(0)
     }
   })
@@ -286,22 +311,28 @@ describe('the hero plant comes from the sim, not from the screen', () => {
     const state = sim()
     const { scene, plant } = buildHeroExportScene()
     expect(plant).toBe(getMorphedPlant(state.species, stageOf(state.lsystemProgress), focusSeed(state)))
-    expect(scene.scale.x).toBeCloseTo(heroScale(2.7), 6)
+    expect(scene.scale.x).toBeCloseTo(heroScale(state.species, 2.7, plant.top), 6)
+    // the stem in the file is as tall as the plant is drawn
+    expect(scene.scale.x * plant.top).toBeCloseTo(displayHeight(state.species, 2.7), 6)
     // the plant it re-posed is the one the views draw at this progress
     const expected = expectedDrawn(state.species, stageOf(state.lsystemProgress), morphFactor(state.lsystemProgress, plant.stage))
     const gltf = await load(await exportSceneGLB(scene))
     disposeExportScene(scene)
-    expect(instanced(gltf, 'branches')?.count).toBe(expected.branches)
+    expect(branchCount(gltf.scene)).toBe(expected.branches)
     expect(instanced(gltf, 'leaves')?.count).toBe(expected.leaves)
   })
 
+  /** Colour of the plant's woody branches (or its twigs, on a plant too young to have any). */
+  const stemColor = (scene: THREE.Object3D) => {
+    const m = branchMeshes(scene).map((b) => b.material as THREE.MeshStandardMaterial)
+    return (m.find((x) => x.name === 'stem') ?? m[0]).color.getHexString()
+  }
+
   it('shows the wilted colours when the plant is, and the species colours when it is not', () => {
     const def = SPECIES_LSYSTEMS[sim().species]
-    useSimStore.setState({ waterStatus: 0.1 })
+    useSimStore.setState({ waterStatus: 0.1, lsystemProgress: 4.5 })
     let built = buildHeroExportScene()
-    expect(((built.scene.getObjectByName('branches') as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe(
-      new THREE.Color(DRY_STEM).getHexString(),
-    )
+    expect(stemColor(built.scene)).toBe(new THREE.Color(DRY_STEM).getHexString())
     expect(((built.scene.getObjectByName('leaves') as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe(
       new THREE.Color(DRY_LEAF).getHexString(),
     )
@@ -309,9 +340,7 @@ describe('the hero plant comes from the sim, not from the screen', () => {
 
     useSimStore.setState({ waterStatus: 1 })
     built = buildHeroExportScene()
-    expect(((built.scene.getObjectByName('branches') as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe(
-      new THREE.Color(def.color).getHexString(),
-    )
+    expect(stemColor(built.scene)).toBe(new THREE.Color(def.color).getHexString())
     disposeExportScene(built.scene)
   })
 
@@ -385,8 +414,8 @@ describe('GLB time-lapse from the focused plant\'s history', () => {
       plant.setMorph(morphFactor(r.lsystemProgress, plant.stage))
       const meshes: THREE.InstancedMesh[] = []
       frames[i].traverse((o) => (o as THREE.InstancedMesh).isInstancedMesh && meshes.push(o as THREE.InstancedMesh))
-      const branches = meshes.find((m) => (m.material as THREE.MeshStandardMaterial).name === 'stem')!
-      expect(branches.count).toBe(compactInstances(plant.branchMatrices.array, plant.segmentCount).length / 16)
+      const branches = meshes.filter((m) => ['stem', 'twig'].includes((m.material as THREE.MeshStandardMaterial).name))
+      expect(branches.reduce((n, m) => n + m.count, 0)).toBe(compactInstances(plant.branchMatrices.array, plant.segmentCount).length / 16)
       const leaf = meshes.find((m) => (m.material as THREE.MeshStandardMaterial).name === 'leaf')!
       const expected = plantColors(SPECIES_LSYSTEMS.rose, r.waterStatus).leaf
       expect((leaf.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(new THREE.Color(expected).getHexString())

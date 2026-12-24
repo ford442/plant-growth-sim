@@ -79,7 +79,6 @@ describe('context flags', () => {
   it('shadow frustum is a real box around the plant view', () => {
     expect(KEY_LIGHT_SHADOW.mapSize).toEqual([1024, 1024])
     expect(KEY_LIGHT_SHADOW.far).toBeGreaterThan(KEY_LIGHT_SHADOW.near)
-    expect(KEY_LIGHT_SHADOW.extent).toBeGreaterThan(3.5) // the ground disk radius
   })
 
   it('the hand-written cyst-wall shader writes log depth like the built-in materials', () => {

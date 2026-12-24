@@ -27,11 +27,11 @@ import { MeshSSSNodeMaterial } from 'three/webgpu'
 import {
   Fn,
   abs,
+  attribute,
   color,
   float,
   fract,
   hash,
-  instanceIndex,
   mix,
   normalLocal,
   positionLocal,
@@ -48,6 +48,12 @@ import type { LeafAppearance } from '../leafAppearance'
 const SENESCENT = '#8a7a3a'
 /** Peak tip displacement at full wind, in plant-local units (a leaf is ~0.2 long). */
 const FLUTTER_AMPLITUDE = 0.035
+
+/**
+ * Which leaf of the plant an instance is (`PlantLayers`). Not `instanceIndex`: the draw buffer
+ * holds only the leaves in view, so a leaf's place in it changes as the camera moves.
+ */
+const leafId = attribute<'float'>('leafId', 'float')
 
 export interface LeafNodeMaterial {
   readonly material: MeshSSSNodeMaterial
@@ -85,8 +91,8 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
     const blade = mix(color(SENESCENT), uBase, localChlorophyll)
     const veinTint = mix(blade, vec3(0.62, 0.78, 0.4), 0.32)
     const withVeins = mix(blade, veinTint, veins.mul(0.8))
-    // per-leaf brightness, deterministic in the instance index
-    const tone = hash(instanceIndex).mul(0.18).add(0.91)
+    // per-leaf brightness, fixed to the leaf
+    const tone = hash(leafId).mul(0.18).add(0.91)
     // a wet leaf is darker (water film raises effective refractive index)
     return withVeins.mul(tone).mul(uWetness.mul(0.22).oneMinus())
   })()
@@ -95,7 +101,7 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
   // `positionNode` runs after the instance matrix, so `positionLocal` and
   // `normalLocal` are already in plant space: push along the leaf's own normal.
   const flutterPosition = Fn(() => {
-    const phase = hash(instanceIndex).mul(6.2831853)
+    const phase = hash(leafId).mul(6.2831853)
     const wave = sin(time.mul(7.0).add(phase)).mul(0.6).add(sin(time.mul(11.3).add(phase.mul(1.7))).mul(0.4))
     const tip = uv().y.mul(uv().y) // pinned at the base, free at the tip
     return positionLocal.add(normalLocal.normalize().mul(wave.mul(tip).mul(uFlutter).mul(FLUTTER_AMPLITUDE)))

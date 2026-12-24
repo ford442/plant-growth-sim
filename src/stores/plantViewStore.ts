@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { lodFromSearch, type LodTier } from '../rendering/lod/adaptiveLod'
+import { DEFAULT_PLANT_TIER } from '../components/plant/plantLod'
 import type { SoilOverlay } from '../components/soil/palette'
 
 /**
@@ -18,7 +20,14 @@ export interface PlantViewState {
    */
   historyDay: number | null
   setHistoryDay: (day: number | null) => void
+  /** How much of a plant is drawn (`components/plant/plantLod.ts`). */
+  lodTier: LodTier
+  /** Step the tier from the measured frame rate; off when `?lod=` pins one. */
+  lodAuto: boolean
+  stepLodTier: (tier: LodTier) => void
 }
+
+const pinned = typeof window === 'undefined' ? null : lodFromSearch(window.location.search)
 
 export const usePlantViewStore = create<PlantViewState>((set) => ({
   soilOverlay: 'moisture',
@@ -27,4 +36,7 @@ export const usePlantViewStore = create<PlantViewState>((set) => ({
   setSoilFlow: (soilFlow) => set({ soilFlow }),
   historyDay: null,
   setHistoryDay: (historyDay) => set({ historyDay }),
+  lodTier: pinned ?? DEFAULT_PLANT_TIER,
+  lodAuto: pinned === null,
+  stepLodTier: (lodTier) => set({ lodTier }),
 }))

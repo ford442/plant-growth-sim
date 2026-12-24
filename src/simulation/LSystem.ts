@@ -15,8 +15,17 @@ export interface LSystemDef {
   angle: number // degrees
   length: number
   lengthDecay: number
+  /**
+   * Width of a twig tip, the unit of the pipe model: every other segment is as thick as
+   * the tips it carries make it ({@link pipeThickness}).
+   */
   thickness: number
-  thicknessDecay: number
+  /**
+   * Exponent `n` of the pipe model, `width_parent^n = Σ width_child^n`. 2 conserves
+   * cross-section area (da Vinci's rule); up to ~2.5 gives a slimmer trunk for the same
+   * crown. Default {@link DEFAULT_PIPE_EXPONENT}.
+   */
+  pipeExponent?: number
   color: string // hex for stem
   leafColor?: string
   /**
@@ -62,6 +71,9 @@ export interface LeafSpec {
 }
 
 export const DEFAULT_BRANCH_ROLL = 137.5
+export const DEFAULT_PIPE_EXPONENT = 2
+/** A twig narrows to this fraction of its own width at its free end. */
+export const TIP_TAPER = 0.5
 export const DEFAULT_LEAF: LeafSpec = {
   shape: 'ovate',
   aspect: 1.4,
@@ -86,8 +98,8 @@ export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
     angle: 25,
     length: 0.35,
     lengthDecay: 0.85,
-    thickness: 0.08,
-    thicknessDecay: 0.7,
+    thickness: 0.13,
+    pipeExponent: 2.3,
     color: '#5a3a1a',
     leafColor: '#3d8b3d',
     leaf: { shape: 'heart', aspect: 1.15, size: 1.7, spread: 62, fold: 0.1, curl: 0.16 },
@@ -101,8 +113,8 @@ export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
     angle: 28,
     length: 0.45,
     lengthDecay: 0.78,
-    thickness: 0.12,
-    thicknessDecay: 0.65,
+    thickness: 0.13,
+    pipeExponent: 2,
     color: '#4a3020',
     leafColor: '#2e6b2e',
     leaf: { shape: 'lobed', aspect: 1.7, size: 2, spread: 38, fold: 0.14, curl: 0.08 },
@@ -116,8 +128,8 @@ export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
     angle: 22.5,
     length: 0.28,
     lengthDecay: 0.82,
-    thickness: 0.05,
-    thicknessDecay: 0.75,
+    thickness: 0.072,
+    pipeExponent: 2.2,
     color: '#5c3d2e',
     leafColor: '#3a7a3a',
     leaf: { shape: 'ovate', aspect: 1.5, size: 1.4, spread: 42, fold: 0.2, curl: 0.12 },
@@ -131,8 +143,8 @@ export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
     angle: 22.5,
     length: 0.3,
     lengthDecay: 0.8,
-    thickness: 0.04,
-    thicknessDecay: 0.7,
+    thickness: 0.085,
+    pipeExponent: 2.3,
     color: '#3a5a2a',
     leafColor: '#4a9a4a',
     leaf: { shape: 'pinnate', aspect: 4.2, size: 1.7, spread: 22, fold: 0.04, curl: 0.3 },
@@ -145,8 +157,8 @@ export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
     angle: 18,
     length: 0.5,
     lengthDecay: 0.9,
-    thickness: 0.06,
-    thicknessDecay: 0.85,
+    thickness: 0.14,
+    pipeExponent: 2.5,
     color: '#5a6a3a',
     leafColor: '#5a9a4a',
     leaf: { shape: 'lanceolate', aspect: 5.5, size: 1.5, spread: 30, fold: 0.18, curl: 0.14 },
@@ -160,8 +172,8 @@ export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
     angle: 32,
     length: 0.25,
     lengthDecay: 0.88,
-    thickness: 0.03,
-    thicknessDecay: 0.8,
+    thickness: 0.026,
+    pipeExponent: 2.5,
     color: '#4a3a2a',
     leafColor: '#3a8a3a',
     leaf: { shape: 'heart', aspect: 1.05, size: 1.3, spread: 56, fold: 0.06, curl: 0.05 },
@@ -256,7 +268,6 @@ export interface TurtleState {
   l: [number, number, number]
   u: [number, number, number]
   length: number
-  thickness: number
   /** Index of the segment the turtle stands at the end of (−1 before the first). Restored with the rest of the frame at `]`. */
   seg: number
 }
@@ -279,7 +290,10 @@ function turn(a: [number, number, number], b: [number, number, number], angle: n
 export interface Segment {
   start: [number, number, number]
   end: [number, number, number]
+  /** Width at `start`, from the pipe model ({@link pipeThickness}); never less than the species' tip width. */
   thickness: number
+  /** Width at `end`: that of the thickest segment growing on from here, or a point-ish tip ({@link TIP_TAPER}). */
+  endThickness: number
   /** Bracket depth the segment was drawn at (0 = trunk). */
   generation: number
   /** Index of the drawing symbol (`F`/`G`) in the interpreted string that produced this segment. */
@@ -345,6 +359,35 @@ export function leafNoise(seed: number, ordinal: number): number {
 }
 
 /**
+ * Pipe model (Shinozaki; da Vinci's rule for `n` = 2): a stem is a bundle of the pipes
+ * that feed the twigs above it, so `thickness_parent^n = Σ thickness_child^n`, with every
+ * tip at the species' own `thickness`. Unrolled, a segment's width is
+ * `tip × (tips it carries)^(1/n)`, which is counted here in one walk from the tips back
+ * along the `parent` links (a parent's id is always smaller than its children's).
+ *
+ * Each segment also gets the width it narrows to at its far end: the thickest segment
+ * that grows on from there, so the trunk line is continuous through every fork.
+ * Writes `thickness` / `endThickness` in place; called once per interpretation.
+ */
+export function pipeThickness(segments: Segment[], def: Pick<LSystemDef, 'thickness' | 'pipeExponent'>): void {
+  const power = 1 / (def.pipeExponent ?? DEFAULT_PIPE_EXPONENT)
+  const tips = new Uint32Array(segments.length)
+  for (const s of segments) s.endThickness = 0
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const s = segments[i]
+    if (tips[i] === 0) {
+      tips[i] = 1 // nothing grows on from here
+      s.endThickness = def.thickness * TIP_TAPER
+    }
+    s.thickness = def.thickness * Math.pow(tips[i], power)
+    if (s.parent < 0) continue
+    tips[s.parent] += tips[i]
+    const parent = segments[s.parent]
+    parent.endThickness = Math.max(parent.endThickness, s.thickness)
+  }
+}
+
+/**
  * Walk the turtle over `str`. Pure and deterministic: the geometry follows from
  * the string and `def`, and the only chance in it, each leaf's size, is drawn from
  * `seed` ({@link leafNoise}) — never from `Math.random`.
@@ -363,7 +406,6 @@ export function interpretLSystem(str: string, def: LSystemDef, seed: number = DE
     l: [-1, 0, 0],
     u: [0, 0, 1],
     length: def.length,
-    thickness: def.thickness,
     seg: -1,
   }
 
@@ -393,7 +435,8 @@ export function interpretLSystem(str: string, def: LSystemDef, seed: number = DE
         segments.push({
           start: [state.x, state.y, state.z],
           end,
-          thickness: state.thickness,
+          thickness: def.thickness, // the pipe model fills both in once the whole tree is known
+          endThickness: def.thickness,
           generation,
           src: i,
           parent: state.seg,
@@ -428,7 +471,6 @@ export function interpretLSystem(str: string, def: LSystemDef, seed: number = DE
         stack.push({ ...state, h: [...state.h], l: [...state.l], u: [...state.u] })
         turn(state.l, state.u, rollRad)
         state.length *= def.lengthDecay
-        state.thickness *= def.thicknessDecay
         generation++
         break
       case ']':
@@ -458,6 +500,8 @@ export function interpretLSystem(str: string, def: LSystemDef, seed: number = DE
         break
     }
   }
+
+  pipeThickness(segments, def)
 
   // final leaf at tip if any
   if (segments.length) {
