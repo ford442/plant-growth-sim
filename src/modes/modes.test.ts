@@ -165,11 +165,21 @@ describe('the first load (static imports from main.tsx)', () => {
       'src/components/ParasitePanels.tsx',
       'src/stores/parasiteStore.ts',
       'src/stores/lyticStore.ts',
+      // the behavioural layer and the Field view (issue #76)
+      'src/components/parasite/FieldView.tsx',
+      'src/components/parasite/FieldHud.tsx',
+      'src/components/parasite/FieldPanel.tsx',
+      'src/components/parasite/CampaignPanel.tsx',
+      'src/stores/fieldViewStore.ts',
+      'src/simulation/parasite/campaign.ts',
+      'src/simulation/parasite/systems/behaviour.ts',
     ]) {
       expect(firstLoad, f).not.toContain(f)
     }
     expect(has('src/simulation/parasite/')).toBe(false)
+    expect(has('src/simulation/parasite/behaviour/')).toBe(false)
     expect(has('src/components/parasite/')).toBe(false)
+    expect(has('src/components/parasite/field/')).toBe(false)
   })
 
   it.each([

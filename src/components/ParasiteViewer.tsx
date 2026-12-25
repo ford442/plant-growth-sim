@@ -28,10 +28,13 @@ import { crescentGeometry, hideInstance, orientInstance } from './parasite/bodyG
 import { OrganelleView } from './parasite/OrganelleView'
 import { CellSandboxView } from './parasite/CellSandboxView'
 import { TissueSliceView } from './parasite/TissueSliceView'
+import { FieldView } from './parasite/FieldView'
 
 /** World units per micrometre, per view. */
 const UNIT: Record<ParasiteViewScale, number> = {
   environment: 0.075,
+  // the field is metres, not micrometres: 40 m of arena across ~24 world units
+  field: 0.6,
   tissue: 0.105,
   // 1 µm = 0.05 units: a 15 µm host cell is 0.75 units, a 70 µm cyst 3.5, a 7 µm bradyzoite 0.35
   slice: 0.05,
@@ -47,6 +50,9 @@ const UNIT: Record<ParasiteViewScale, number> = {
  */
 const VIEW_DISTANCE: Record<ParasiteViewScale, number> = {
   environment: 11,
+  // the arena is 40 m at 0.6 units/m = 24 units across, so a 45° camera needs
+  // 12 / tan(22.5°) ≈ 29 units just to contain it; 34 leaves a margin
+  field: 34,
   tissue: 15.5,
   // ~330 µm of tissue across the view: a handful of cyst plots, the zoom wheel does the rest
   slice: 20,
@@ -62,6 +68,10 @@ const VIEW_DISTANCE: Record<ParasiteViewScale, number> = {
  */
 const VIEW_DIRECTION: Record<ParasiteViewScale, [number, number, number]> = {
   environment: [0.15, 0.55, 1],
+  // nearly straight down — the arena is a map, and the odour field only reads as
+  // one from above — but not exactly, which would leave the camera's up vector
+  // undefined and let the plane spin
+  field: [0, 1, 0.22],
   tissue: [0.15, 0.4, 1],
   // from well above, so the section reads as a plane and the cysts as domes standing in it
   slice: [0.2, 0.85, 0.55],
@@ -700,6 +710,12 @@ export function ParasiteViewer({ scale }: { scale: ParasiteViewScale }) {
       )}
       {scale === 'cell' && inHost && <CellScene />}
       {scale === 'environment' && <EnvironmentScene />}
+      {/* the arena is metres wide and has no host cells in it: it stands outside the tissue scales */}
+      {scale === 'field' && (
+        <group scale={UNIT.field}>
+          <FieldView />
+        </group>
+      )}
       {/* the lytic sandbox is its own experiment: it does not need a host in the world */}
       {scale === 'sandbox' && (
         <group scale={UNIT.sandbox}>

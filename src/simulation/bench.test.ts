@@ -18,6 +18,10 @@ import { GEMSTONE_PRESETS } from './GemstonePresets'
 import { createPlot, stepGarden, stepIndividual, type GardenSnapshot } from './plot'
 import { createSoilState, stepSoil, type SoilState } from './SoilField'
 import { createTissueState, stepTissue } from './TissueGrowth'
+import { createBehaviour, ODOUR_CELLS } from './parasite/behaviour'
+import { FIXED_STEP_CLOCKS } from './parasite/fixedStep'
+import { createWorld, DEFAULT_CONFIG, stepWorld, type ParasiteConfig } from './parasite/world'
+import { BEHAVIOUR_STEP_HOURS } from './parasite/behaviour/state'
 
 const WEATHER = { temperature: 22, humidity: 0.6, light: 0.85, precipitation: 0, wind: 1.2 }
 const GEMS = GEMSTONE_PRESETS.quartz.defaults
@@ -115,6 +119,57 @@ describe('cost of one step', () => {
     })
     // 6 × a plant step; a generous ceiling
     expect(report['stepGarden (6 plants)']).toBeLessThan(10)
+  })
+})
+
+describe('cost of the parasite arena (issue #76)', () => {
+  /** The acceptance figure: 200 rodents, 4 cats, a 64² odour field. */
+  const crowded = (): { world: ReturnType<typeof createWorld>; config: ParasiteConfig } => {
+    const config: ParasiteConfig = { ...DEFAULT_CONFIG, behaviour: true }
+    const base = createWorld(config, 42)
+    // the default arena is 24 + 2; this is the worst case the issue names
+    return { world: { ...base, behaviour: createBehaviour({ seed: 99 }, 10_000, 200, 4) }, config }
+  }
+
+  it('one settle of 200 rodents and 4 cats over a 64² field', () => {
+    // A settle is the expensive step — diffusion over the whole field, then
+    // every cat and every rodent — so it is timed on its own rather than
+    // averaged away over the ~17 fixed steps that owe no settle.
+    expect(ODOUR_CELLS).toBe(64)
+    const settle = { action: FIXED_STEP_CLOCKS.action, lesion: BEHAVIOUR_STEP_HOURS }
+    const { world, config } = crowded()
+    let w = world
+    report['arena settle (200 rodents, 4 cats)'] = msPerCall(() => {
+      w = stepWorld(w, config, settle)
+    })
+    expect(w.behaviour!.settles).toBeGreaterThan(0)
+    // generous: a settle happens four times a simulated hour, not once a frame
+    expect(report['arena settle (200 rodents, 4 cats)']).toBeLessThan(4)
+  })
+
+  it('costs nothing on the fixed steps that owe no settle', () => {
+    const { world, config } = crowded()
+    let w = world
+    report['arena fixed step (no settle due)'] = msPerCall(() => {
+      w = stepWorld(w, config, FIXED_STEP_CLOCKS)
+      // keep the accumulator short of a settle, so this measures the quiet path
+      w = { ...w, behaviour: { ...w.behaviour!, settleHours: 0 } }
+    })
+    // the quiet path copies one small object and returns; it must stay far
+    // cheaper than a settle, or the arena is doing work 16 steps out of 17
+    expect(report['arena fixed step (no settle due)']).toBeLessThan(
+      Math.max(0.2, report['arena settle (200 rodents, 4 cats)'] / 4),
+    )
+  })
+
+  it('costs nothing at all with the layer off', () => {
+    const off: ParasiteConfig = { ...DEFAULT_CONFIG, behaviour: false }
+    let w = createWorld(off, 42)
+    expect(w.behaviour).toBeNull()
+    report['parasite step, behaviour off'] = msPerCall(() => {
+      w = stepWorld(w, off, FIXED_STEP_CLOCKS)
+    })
+    expect(report['parasite step, behaviour off']).toBeLessThan(1)
   })
 })
 

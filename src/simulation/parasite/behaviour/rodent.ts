@@ -49,6 +49,32 @@ export const FORAGE_THRESHOLD = 0.5
 /** How hard the odour gradient steers a rodent with intact aversion. TUNING. */
 export const FLEE_GAIN = 6
 
+/**
+ * Range at which a rodent notices the cat itself rather than its scent, metres.
+ * TUNING — the odour field is spatial *memory*; this is the animal in front of
+ * it, and it is what an alert rodent actually reacts to.
+ */
+export const DETECT_RADIUS = 9
+
+/**
+ * Within this many metres of its own burrow a rodent counts as sheltering, and a
+ * cat cannot take it. TUNING.
+ *
+ * This is the real escape: a cat out-runs a rodent in the open (see
+ * `PURSUIT_SPEED`), so vigilance on its own would only delay the inevitable.
+ * What saves an uninfected animal is that it *bolts for cover*, and that is the
+ * behaviour the cysts take away — an animal that is not avoiding cat odour has
+ * no reason to run home from it.
+ */
+export const BURROW_SAFE = 1.2
+
+/**
+ * Aversion above which a threatened rodent runs for its burrow at all. TUNING —
+ * below it the animal registers the cat and simply does not care, which is the
+ * phenotype.
+ */
+export const SHELTER_AVERSION = 0.25
+
 /** Lesion hours a reduced-model infection takes to reach its cyst plateau. TUNING. */
 export const BURDEN_RISE_HOURS = 24 * 14
 
@@ -142,6 +168,8 @@ export function stepRodent(
   r: RodentAgent,
   odour: Float64Array,
   load: CystLoad,
+  /** Position of the nearest cat within `DETECT_RADIUS`, or null. */
+  threat: Vec2 | null,
   hours: number,
   settle: number,
 ): void {
@@ -149,12 +177,17 @@ export function stepRodent(
   r.fearGain = ratchetFear(r.fearGain, load)
   if (r.infectedHours !== null) r.infectedHours += hours
 
-  const target = rodentTarget(r, settle)
+  // a cat in sight sends an avoidant animal home; an indifferent one carries on
+  // foraging, and an attracted one goes the other way entirely
+  const bolting = threat !== null && r.fearGain > SHELTER_AVERSION
+  const target = bolting ? r.burrow : rodentTarget(r, settle)
   const toTarget = Math.atan2(target.z - r.pos.z, target.x - r.pos.x)
   const near = Math.hypot(target.x - r.pos.x, target.z - r.pos.z) < 1.5
 
-  // hunger: foraging away from the burrow settles it, sitting at home builds it
-  r.hunger = clamp01(r.hunger + (near && r.hunger >= FORAGE_THRESHOLD ? -HUNGER_FALL : HUNGER_RISE) * hours)
+  // hunger: foraging away from the burrow settles it, sitting at home builds it.
+  // A bolting animal is not feeding, so its hunger keeps climbing — which is why
+  // a territory it cannot avoid forever eventually has to be crossed.
+  r.hunger = clamp01(r.hunger + (!bolting && near && r.hunger >= FORAGE_THRESHOLD ? -HUNGER_FALL : HUNGER_RISE) * hours)
 
   // the three steering terms, as headings blended by weight
   const wander = hashSigned(r.id, 0x2545, settle) * 1.1
@@ -164,18 +197,37 @@ export function stepRodent(
   const fleeHeading = Math.atan2(-gradient.z * r.fearGain, -gradient.x * r.fearGain)
   const fleeWeight = Math.min(1, gradientLength * FLEE_GAIN * Math.abs(r.fearGain))
 
+  // The cat in front of it. Same sign convention as the gradient term, so the
+  // one multiplier that flips flee into approach flips this too: an aversive
+  // rodent breaks away, an attracted one closes in.
+  let threatHeading = 0
+  let threatWeight = 0
+  if (threat !== null) {
+    const d = Math.hypot(threat.x - r.pos.x, threat.z - r.pos.z)
+    if (d < DETECT_RADIUS) {
+      const away = Math.atan2(r.pos.z - threat.z, r.pos.x - threat.x)
+      threatHeading = r.fearGain >= 0 ? away : away + Math.PI
+      threatWeight = (1 - d / DETECT_RADIUS) * Math.min(1, Math.abs(r.fearGain)) * 3
+    }
+  }
+
   // blend headings as unit vectors, so the wrap at ±π cannot throw the average
   const hx =
     Math.cos(r.heading + wander * hours) * 0.35 +
     Math.cos(toTarget) * (1 - fleeWeight) +
-    Math.cos(fleeHeading) * fleeWeight * 2
+    Math.cos(fleeHeading) * fleeWeight * 2 +
+    Math.cos(threatHeading) * threatWeight
   const hz =
     Math.sin(r.heading + wander * hours) * 0.35 +
     Math.sin(toTarget) * (1 - fleeWeight) +
-    Math.sin(fleeHeading) * fleeWeight * 2
+    Math.sin(fleeHeading) * fleeWeight * 2 +
+    Math.sin(threatHeading) * threatWeight
   if (hx !== 0 || hz !== 0) r.heading = Math.atan2(hz, hx)
 
-  const step = RODENT_METRES_PER_HOUR * RODENT_DUTY * hours
+  // a rodent breaking away from a cat it has seen moves at its own sprint, not
+  // its foraging amble
+  const urgency = 1 + threatWeight
+  const step = RODENT_METRES_PER_HOUR * RODENT_DUTY * urgency * hours
   r.pos = vec2(inArena(r.pos.x + Math.cos(r.heading) * step), inArena(r.pos.z + Math.sin(r.heading) * step))
 
   if (r.ageHours >= r.lifespanHours) r.alive = false
@@ -183,3 +235,11 @@ export function stepRodent(
 
 /** How much cat odour this rodent is standing in — the HUD's "exposure" readout. */
 export const rodentExposure = (r: RodentAgent, odour: Float64Array): number => odourAt(odour, r.pos)
+
+/**
+ * Is this rodent sheltering? Only an animal that still avoids cat odour uses its
+ * burrow as cover; one that has lost its aversion is out in the open whether or
+ * not it happens to be standing on its own doorstep.
+ */
+export const inBurrow = (r: RodentAgent): boolean =>
+  r.fearGain > SHELTER_AVERSION && Math.hypot(r.pos.x - r.burrow.x, r.pos.z - r.burrow.z) <= BURROW_SAFE

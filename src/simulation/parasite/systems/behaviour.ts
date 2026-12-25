@@ -21,7 +21,8 @@
 import { nextFloat, type Rng } from '../math'
 import { nextTransition } from '../lifeCycleGraph'
 import { createBfdState } from '../bfdSwitch'
-import { diffuseOdour } from '../behaviour/arena'
+import { diffuseOdour, type Vec2 } from '../behaviour/arena'
+import { DETECT_RADIUS } from '../behaviour/rodent'
 import { stepFelid, type FelidAgent } from '../behaviour/felid'
 import { cystLoadOf, fearLabel, type CystLoad } from '../behaviour/manipulation'
 import { reducedLoad, stepRodent, type RodentAgent } from '../behaviour/rodent'
@@ -88,7 +89,7 @@ function settle(d: Draft, b: BehaviourState, rng: Rng): void {
   for (const r of b.rodents) {
     if (!r.alive) continue
     const load: CystLoad = r.id === b.focalId ? focalLoad : reducedLoad(r.infectedHours)
-    stepRodent(r, b.odour, load, h, b.settles)
+    stepRodent(r, b.odour, load, nearestCat(b.cats, r), h, b.settles)
     if (!r.alive) died(d, b, r)
   }
 
@@ -109,6 +110,20 @@ function settle(d: Draft, b: BehaviourState, rng: Rng): void {
       }
     }
   }
+}
+
+/** The nearest cat this rodent can actually perceive, or null. Ties break on id. */
+function nearestCat(cats: readonly FelidAgent[], r: RodentAgent): Vec2 | null {
+  let best: FelidAgent | null = null
+  let bestD = DETECT_RADIUS * DETECT_RADIUS
+  for (const cat of cats) {
+    const d = (cat.pos.x - r.pos.x) ** 2 + (cat.pos.z - r.pos.z) ** 2
+    if (d < bestD) {
+      best = cat
+      bestD = d
+    }
+  }
+  return best === null ? null : best.pos
 }
 
 /**

@@ -79,6 +79,13 @@ export interface ParasiteState {
   /** Start the campaign stage the player is on, with its modifiers and strain. */
   startCampaignStage: () => void
   setForceEgress: (on: boolean) => void
+  /**
+   * Turn the behavioural layer on or off. This **restarts the run**: the arena is
+   * built by `createWorld`, so it cannot be added to a world that is already
+   * going, and a world that has one cannot have it taken away mid-run without
+   * leaving the objective judging a layer that is no longer there.
+   */
+  setBehaviour: (on: boolean) => void
   /** Retune the win/lose thresholds (the Leva debug panel). */
   setTuning: (partial: Partial<GameTuning>) => void
   /**
@@ -221,6 +228,15 @@ export const useParasiteStore = create<ParasiteState>((set, get) => ({
   },
 
   setForceEgress: (forceEgress) => set((s) => ({ config: { ...s.config, forceEgress } })),
+
+  setBehaviour: (on) => {
+    if (get().config.behaviour === on) return
+    useTimeStore.getState().play()
+    set((s) => {
+      const config = { ...s.config, behaviour: on }
+      return { ...freshRun(s.objective, config, s.seed), config }
+    })
+  },
 
   setTuning: (partial) =>
     set((s) => {

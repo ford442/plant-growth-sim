@@ -32,3 +32,19 @@ for (const [id, scale] of VIEWS) {
     expect(await capture(page)).toMatchSnapshot(`${id}-${scale}.png`, { maxDiffPixelRatio: 0.03, threshold: 0.25 })
   })
 }
+
+/**
+ * The Field view is the one baseline that needs setting up: the behavioural
+ * layer is off by default (and must stay off), so the loop above would only ever
+ * photograph bare ground. This turns it on first, which restarts the run, and
+ * then photographs an arena with animals and a marked territory in it.
+ */
+test('parasite / field looks as it did, with the arena running', async ({ page }) => {
+  const mode = MODES.find((m) => m.id === 'parasite')!
+  await openLab(page)
+  await selectView(page, mode, 'field')
+  await page.locator('.field-panel').getByRole('checkbox', { name: 'Behavioural layer' }).check()
+  await page.evaluate((seconds) => window.__lab!.run(seconds), RUN)
+  await waitForIdle(page)
+  expect(await capture(page)).toMatchSnapshot('parasite-field.png', { maxDiffPixelRatio: 0.03, threshold: 0.25 })
+})

@@ -8,6 +8,7 @@ import {
   createWorld,
   DEFAULT_CONFIG,
   seedEnvironment,
+  shedToEnvironment,
   stepWorld,
   type ParasiteConfig,
   type ParasiteWorld,
@@ -205,6 +206,17 @@ describe('golden runs (seed 42)', () => {
     expect(b).toEqual(a)
   })
 
+  it('is unaffected by the behavioural layer, which is off in all of these', () => {
+    // The acceptance criterion for issue #76, stated where it can fail: the
+    // layer must cost nothing when it is off. `behaviourSystem` returns before
+    // it draws, so the RNG fingerprint is the real assertion here.
+    expect(DEFAULT_CONFIG.behaviour).toBe(false)
+    const off = cfg({ behaviour: false })
+    const a = census(run(createWorld(DEFAULT_CONFIG, 42), DEFAULT_CONFIG, STEPS_72H))
+    const b = census(run(createWorld(off, 42), off, STEPS_72H))
+    expect(b).toEqual(a)
+  })
+
   it('a different seed plays a different run', () => {
     const a = census(run(createWorld(DEFAULT_CONFIG, 42), DEFAULT_CONFIG, STEPS_72H))
     const b = census(run(createWorld(DEFAULT_CONFIG, 43), DEFAULT_CONFIG, STEPS_72H))
@@ -367,6 +379,134 @@ describe('scripted game runs (seed 42)', () => {
         "reservoirCysts": 5,
         "rngSeed": 858878891,
         "status": "lost",
+      }
+    `)
+  })
+})
+
+
+// ---------------------------------------------------------------------------
+// The behavioural objectives (issue #76)
+// ---------------------------------------------------------------------------
+
+/**
+ * These are the acceptance evidence that the two new objectives are winnable and
+ * losable, as the four endings above are for the primary one. They run with the
+ * behavioural layer on, which is the only configuration in which either is
+ * reachable at all.
+ */
+describe('scripted behavioural runs (seed 42)', () => {
+  const ARENA = cfg({ behaviour: true, stress: { alkaline: 0.8, starvation: 0.3, heatShock: 0 } })
+
+  /** Step until `done`, or until the day limit. No passage is ever called. */
+  function play(config: ParasiteConfig, days: number, done: (w: ParasiteWorld) => boolean, from?: ParasiteWorld) {
+    let w = from ?? createWorld(config, 42)
+    const steps = Math.round((days * 24) / FIXED_STEP_CLOCKS.lesion)
+    for (let i = 0; i < steps; i++) {
+      w = stepWorld(w, config, FIXED_STEP_CLOCKS)
+      if (done(w)) break
+    }
+    return w
+  }
+
+  it('wins Fatal attraction: cysts mature, aversion goes, a cat does the rest', () => {
+    const w = play(ARENA, 120, (x) => evaluateObjective('fatalAttraction', x, ARENA).status !== 'active')
+    const out = evaluateObjective('fatalAttraction', w, ARENA)
+    expect(out.status).toBe('won')
+    expect({
+      status: out.status,
+      day: round3(w.lesionHours / 24),
+      compartment: w.compartment,
+      predationHour: round3(w.behaviour!.firstPredationHour ?? -1),
+      aversion: round3(w.behaviour!.rodents.find((r) => r.id === w.behaviour!.focalId)?.fearGain ?? 1),
+      arenaPredations: w.behaviour!.predations,
+      hostHealth: round3(w.host.health),
+      rngSeed: w.rng.seed,
+    }).toMatchInlineSnapshot(`
+      {
+        "arenaPredations": 4,
+        "aversion": 0.665,
+        "compartment": "felidGut",
+        "day": 8.271,
+        "hostHealth": 1,
+        "predationHour": 198.51,
+        "rngSeed": 725167403,
+        "status": "won",
+      }
+    `)
+  })
+
+  it('loses Fatal attraction by killing the carrier: a dying rodent hides rather than wanders', () => {
+    // The objective's stated constraint is "without killing it first", and this
+    // is that mistake: effectors on, no stress, so tachyzoites run and the host
+    // crosses the floor long before any chronic burden could change its
+    // behaviour. Note that *not* pushing stress is not itself a losing line —
+    // the host's own nitric oxide converts some vacuoles anyway.
+    const lytic = cfg({ behaviour: true })
+    let w = createWorld(lytic, 42)
+    let out = evaluateObjective('fatalAttraction', w, lytic)
+    const steps = Math.round((70 * 24) / FIXED_STEP_CLOCKS.lesion)
+    for (let i = 0; i < steps && out.status === 'active'; i++) {
+      for (const id of ABILITY_IDS) {
+        const next = activateAbility(w.abilities, id, lytic.effectors, w.tally.conversions)
+        if (next !== w.abilities) w = { ...w, abilities: next }
+      }
+      w = stepWorld(w, lytic, FIXED_STEP_CLOCKS)
+      out = evaluateObjective('fatalAttraction', w, lytic)
+    }
+    expect(out.status).toBe('lost')
+    expect(out.reason).toMatch(/host|carrier/i)
+    expect({
+      status: out.status,
+      reason: out.reason,
+      day: round3(w.lesionHours / 24),
+      compartment: w.compartment,
+      hostHealth: round3(w.host.health),
+      cellsLysed: Math.round(w.tally.cellsLysed),
+      aversion: round3(w.behaviour!.rodents.find((r) => r.id === w.behaviour!.focalId)?.fearGain ?? 1),
+      rngSeed: w.rng.seed,
+    }).toMatchInlineSnapshot(`
+      {
+        "aversion": 1,
+        "cellsLysed": 78,
+        "compartment": "intermediateTissue",
+        "day": 28.007,
+        "hostHealth": 0.2,
+        "reason": "Host health collapsed below the floor — a sick rodent hides, it does not wander into a cat.",
+        "rngSeed": 1476098910,
+        "status": "lost",
+      }
+    `)
+  })
+
+  it('wins Full circle: eaten, shed, sporulated in soil, and a new carrier infected', () => {
+    // Four legs. Only the shed is a player action — the carnivory at the start
+    // and the new infection at the end both happen in the arena.
+    const eaten = play(ARENA, 120, (x) => x.compartment === 'felidGut')
+    expect(eaten.compartment).toBe('felidGut')
+
+    const ready = play(ARENA, 120, (x) => x.oocystsReady > 0, eaten)
+    expect(ready.oocystsReady).toBeGreaterThan(0)
+
+    const soil = shedToEnvironment(ready, 28)
+    const closed = play(ARENA, 400, (x) => evaluateObjective('fullCircle', x, ARENA).status !== 'active', soil)
+    const out = evaluateObjective('fullCircle', closed, ARENA)
+    expect(out.status).toBe('won')
+    expect({
+      status: out.status,
+      day: round3(closed.lesionHours / 24),
+      reinfections: closed.behaviour!.reinfections,
+      sporulated: closed.tally.sporulatedOocysts,
+      oocystsShed: closed.tally.oocystsShed,
+      rngSeed: closed.rng.seed,
+    }).toMatchInlineSnapshot(`
+      {
+        "day": 12.615,
+        "oocystsShed": 2000000,
+        "reinfections": 2,
+        "rngSeed": 576644173,
+        "sporulated": 4,
+        "status": "won",
       }
     `)
   })

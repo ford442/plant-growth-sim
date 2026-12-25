@@ -21,7 +21,7 @@ export type SnapshotJson = { [key: string]: Json }
 export type Migration = (file: SnapshotJson) => SnapshotJson
 
 /**
- * v1 → v2: the behavioural layer (issue #75) added `behaviour` to the parasite
+ * v1 → v2: the behavioural layer (issue #76) added `behaviour` to the parasite
  * world and to its config, and `campaign` to the parasite section. A v1 file has
  * none of the three, and the section's guards require all of them, so this fills
  * the defaults — the layer off, no arena, and a campaign at its first stage.

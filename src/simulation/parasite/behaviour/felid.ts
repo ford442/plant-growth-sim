@@ -16,7 +16,7 @@
 import { nextFloat, nextRange, TAU, type Rng } from '../math'
 import { ARENA_HALF, depositOdour, inArena, vec2, type Vec2 } from './arena'
 import { hash01 } from './noise'
-import type { RodentAgent } from './rodent'
+import { inBurrow, type RodentAgent } from './rodent'
 
 /** Prowling speed, metres per second. MEASURED — a cat on patrol, order-of-magnitude. */
 export const FELID_SPEED = 0.6
@@ -32,11 +32,31 @@ export const PURSUIT_RADIUS = 6
 export const CAPTURE_RADIUS = 0.8
 
 /**
- * Probability a contact becomes a kill, per encounter. TUNING — domestic-cat
- * success on small mammals is commonly put near a third; this is that order, not
- * a cited figure (§11A.5).
+ * Probability a contact becomes a kill against a rodent that is **not** avoiding
+ * it. TUNING — domestic-cat success on small mammals is commonly put near a
+ * third; this is that order, not a cited figure (§11A.5).
  */
 export const CAPTURE_CHANCE = 0.35
+
+/**
+ * How much an intact aversion protects a rodent in contact: a vigilant animal
+ * bolts, and a cat that has been noticed usually goes hungry. TUNING — the
+ * literature reports that infection *raises* predation risk, not by how much.
+ *
+ * This is the hinge of the whole layer. The cysts do not make the cat faster;
+ * they take away the rodent's reason to run. It is set high on purpose: a run
+ * that ended because an alert carrier was unlucky would be a coin toss, not a
+ * consequence, and the objective is meant to be lost by *playing* badly.
+ */
+export const VIGILANCE_ESCAPE = 0.99
+
+/**
+ * Chance this contact kills, given the rodent's aversion multiplier. 1 (intact)
+ * gives `CAPTURE_CHANCE * (1 - VIGILANCE_ESCAPE)`; 0 or less gives the full
+ * `CAPTURE_CHANCE`.
+ */
+export const captureChance = (fearGain: number): number =>
+  CAPTURE_CHANCE * (1 - VIGILANCE_ESCAPE * Math.max(0, Math.min(1, fearGain)))
 
 /** Speed multiplier while pursuing. TUNING — a cat closes faster than it patrols. */
 export const PURSUIT_SPEED = 2.4
@@ -84,7 +104,8 @@ export function pickQuarry(cat: FelidAgent, rodents: readonly RodentAgent[]): Ro
   let best: RodentAgent | null = null
   let bestD = PURSUIT_RADIUS * PURSUIT_RADIUS
   for (const r of rodents) {
-    if (!r.alive) continue
+    // underground, and so not on the menu
+    if (!r.alive || inBurrow(r)) continue
     const d = distance2(cat.pos, r.pos)
     if (d < bestD || (d === bestD && best !== null && r.id < best.id)) {
       best = r
@@ -132,7 +153,7 @@ export function stepFelid(
 
   // a roll is made only for a rodent actually in reach, so an empty arena draws nothing
   if (quarry && distance2(cat.pos, quarry.pos) <= CAPTURE_RADIUS * CAPTURE_RADIUS) {
-    if (nextFloat(rng) < CAPTURE_CHANCE) {
+    if (nextFloat(rng) < captureChance(quarry.fearGain)) {
       cat.kills++
       return quarry
     }

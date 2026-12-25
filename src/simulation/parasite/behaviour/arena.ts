@@ -23,10 +23,14 @@ export const ODOUR_CELL = ARENA_SIZE / ODOUR_CELLS
 export const ARENA_HALF = ARENA_SIZE / 2
 
 /**
- * Odour decay, per lesion hour. DERIVED — a ~6 h half-life, the hours-not-minutes
- * range in which a felid scent mark stays detectable to a rodent (§11A.5).
+ * Odour decay, per lesion hour. DERIVED — a ~2 day half-life (§11A.5).
+ *
+ * The figure has to be a *territory* signal, not a footprint: a felid scent mark
+ * stays detectable to a rodent for days, and a cat re-marks the ground it
+ * patrols constantly. A mark that faded in hours would leave an avoidant rodent
+ * with no lasting no-go area to avoid, which is the thing the phenotype removes.
  */
-export const ODOUR_HALF_LIFE_HOURS = 6
+export const ODOUR_HALF_LIFE_HOURS = 48
 export const ODOUR_DECAY = Math.LN2 / ODOUR_HALF_LIFE_HOURS
 
 /** Diffusion coefficient of the 5-point Laplacian, per lesion hour. TUNING. */

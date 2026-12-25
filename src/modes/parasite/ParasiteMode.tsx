@@ -6,6 +6,9 @@
 import { lazy, Suspense } from 'react'
 import { HostPanel, ObjectivePanel, ParasiteInfoPanel, ParasiteViewportHint } from '../../components/ParasitePanels'
 import { ParasiteCameraRig, ParasiteLights, ParasiteViewer } from '../../components/ParasiteViewer'
+import { CampaignPanel } from '../../components/parasite/CampaignPanel'
+import { FieldHud } from '../../components/parasite/FieldHud'
+import { FieldPanel } from '../../components/parasite/FieldPanel'
 import { GameHud, ObjectiveModal } from '../../components/parasite/GameHud'
 import { LyticPanel, LyticTimeline } from '../../components/parasite/LyticPanels'
 import { SliceOverlay, SlicePanel } from '../../components/parasite/SlicePanels'
@@ -44,8 +47,10 @@ export function Sidebar({ scale }: ScaleProps<ParasiteViewScale>) {
       ) : (
         <>
           <ObjectivePanel />
+          <CampaignPanel />
           <HostPanel />
           {scale === 'slice' && <SlicePanel />}
+          {scale === 'field' && <FieldPanel />}
           <ParasiteInfoPanel scale={scale} />
         </>
       )}
@@ -70,7 +75,7 @@ export function ViewportOverlay({ scale }: ScaleProps<ParasiteViewScale>) {
       <ParasiteViewportHint scale={scale} />
       {scale === 'sandbox' && <LyticTimeline />}
       {scale === 'slice' && <SliceOverlay />}
-      {scale === 'sandbox' ? <LyticHud /> : <ParasiteHud scale={scale} />}
+      {scale === 'sandbox' ? <LyticHud /> : scale === 'field' ? <FieldHud /> : <ParasiteHud scale={scale} />}
     </>
   )
 }

@@ -184,7 +184,7 @@ describe('versions and migrations', () => {
   })
 
   it('upgrades a real v1 file: the behavioural layer’s fields get their defaults', async () => {
-    // A v1 file is this build's file with the three fields issue #75 added taken
+    // A v1 file is this build's file with the three fields issue #76 added taken
     // back out — `world.behaviour`, `config.behaviour` and the campaign — which is
     // exactly what a save written before that change looks like.
     await import('../modes/parasite/persist') // register the section so there is one to capture

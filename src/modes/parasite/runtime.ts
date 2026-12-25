@@ -2,6 +2,7 @@ import { wakeOnChange } from '../../rendering/renderDemand'
 import { registerModeTicker } from '../../stores/clockDriver'
 import { useLyticStore } from '../../stores/lyticStore'
 import { useParasiteStore } from '../../stores/parasiteStore'
+import { useFieldViewStore } from '../../stores/fieldViewStore'
 import { useSliceViewStore } from '../../stores/sliceViewStore'
 // the parasite part of a session save registers with the chunk (and applies a save read before it loaded)
 import './persist'
@@ -22,4 +23,4 @@ export function tickParasiteMode(clampedDt: number): void {
 
 registerModeTicker('parasite', tickParasiteMode)
 // a paused parasite scene renders again when one of these changes (the chunk stays loaded)
-wakeOnChange(useParasiteStore, useLyticStore, useSliceViewStore)
+wakeOnChange(useParasiteStore, useLyticStore, useSliceViewStore, useFieldViewStore)

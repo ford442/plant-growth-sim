@@ -8,7 +8,7 @@
  */
 
 import { nextRange, type Rng } from '../math'
-import { createOdourField } from './arena'
+import { createOdourField, depositOdour, inArena, vec2 } from './arena'
 import { makeFelid, type FelidAgent } from './felid'
 import { makeRodent, type RodentAgent } from './rodent'
 
@@ -34,6 +34,17 @@ export const ARENA_RODENTS = 24
 
 /** Cats. TUNING — more than one so a territory can be avoided, few enough to track. */
 export const ARENA_CATS = 2
+
+/** Hours of marking a territory already carries when a run starts. TUNING. */
+export const ODOUR_PRIOR_HOURS = 8
+
+/**
+ * Points around a territory the prior marking is laid at. TUNING — a cat marks
+ * the ground it patrols, not the spot it happens to be standing on, and a
+ * one-cell plume is far narrower than the range at which it hunts, so a rodent
+ * reading only that would get no useful warning.
+ */
+export const ODOUR_PRIOR_POINTS = 48
 
 /** Chance per settle that an uninfected rodent swallows oocysts, per viable oocyst. TUNING. */
 export const INGEST_CHANCE_PER_OOCYST = 0.0016
@@ -77,12 +88,32 @@ export function createBehaviour(rng: Rng, firstId: number, rodents = ARENA_RODEN
   for (let i = 0; i < cats; i++) pride.push(makeFelid(firstId + rodents + i, rng))
   // the focal rodent starts away from its burrow, as an animal already out foraging
   if (herd.length > 0) herd[0].hunger = nextRange(rng, 0.55, 0.9)
+
+  // Cats have been living here: lay their marks down before the first step, so
+  // rodents have a gradient to read from the start rather than wandering blind
+  // into a territory for the first few hours of every run.
+  const odour = createOdourField()
+  for (const cat of pride) {
+    depositOdour(odour, cat.territory, ODOUR_PRIOR_HOURS)
+    for (let i = 0; i < ODOUR_PRIOR_POINTS; i++) {
+      // two turns of a spiral out to the patrol radius: the ground it walks
+      const t = i / ODOUR_PRIOR_POINTS
+      const a = t * Math.PI * 4
+      const r = cat.range * (0.3 + 0.7 * t)
+      depositOdour(
+        odour,
+        vec2(inArena(cat.territory.x + Math.cos(a) * r), inArena(cat.territory.z + Math.sin(a) * r)),
+        ODOUR_PRIOR_HOURS,
+      )
+    }
+  }
+
   return {
     settleHours: 0,
     settles: 0,
     rodents: herd,
     cats: pride,
-    odour: createOdourField(),
+    odour,
     focalId: herd.length > 0 ? herd[0].id : -1,
     firstPredationHour: null,
     predations: 0,

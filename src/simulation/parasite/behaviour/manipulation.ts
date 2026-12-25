@@ -38,8 +38,17 @@ export const AMYGDALA_WEIGHT = 1.6
 /** Niches that are CNS, and so count toward the phenotype at all. */
 export const CNS_NICHES: NicheId[] = ['cnsCortex', 'cnsAmygdala']
 
-/** A cyst only counts once its wall has formed and it holds bradyzoites. */
-export const BEHAVIOUR_MIN_BRADYZOITES = 2
+/**
+ * Bradyzoites a cyst needs before it counts toward the phenotype. TUNING.
+ *
+ * It is not 2 — the count a cyst starts at — because the reported phenotype is a
+ * **chronic** one (§11A.4): it appears at low densities of established cysts,
+ * not the moment a vacuole converts. 32 bradyzoites is a cyst of about 20 µm
+ * through `cystDiameter`, days old rather than hours. Keeping the threshold here
+ * rather than in the arena is what stops a rodent losing its fear before it is
+ * carrying anything a predator could use.
+ */
+export const BEHAVIOUR_MIN_BRADYZOITES = 32
 
 /**
  * Weighted CNS cysts at which aversion is half gone. TUNING — the phenotype is
