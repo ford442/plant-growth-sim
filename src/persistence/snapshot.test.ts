@@ -3,6 +3,7 @@ import { useSimStore, type SimState } from '../stores/simStore'
 import { useGemStore, type GemState } from '../stores/gemStore'
 import { useModeStore } from '../stores/modeStore'
 import { useTimeStore } from '../stores/timeStore'
+import { useParasiteStore } from '../stores/parasiteStore'
 import {
   applySnapshot,
   clearPendingSections,
@@ -136,22 +137,26 @@ describe('versions and migrations', () => {
   it('refuses a file from a newer version with a readable message', () => {
     const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
     file['version'] = SNAPSHOT_VERSION + 1
-    expect(() => readSnapshot(JSON.stringify(file))).toThrow(/newer version.*v2.*reads up to v1/)
+    expect(() => readSnapshot(JSON.stringify(file))).toThrow(
+      new RegExp(`newer version.*v${SNAPSHOT_VERSION + 1}.*reads up to v${SNAPSHOT_VERSION}`),
+    )
   })
 
-  it('loads a v1 file through a deliberate v2 migration', () => {
+  it('loads a current-version file through a deliberate next-version migration', () => {
     busySession()
     const expected = dataOf(useSimStore.getState())
-    const v1 = serializeSnapshot(toSnapshot())
+    const current = serializeSnapshot(toSnapshot())
+    const next = SNAPSHOT_VERSION + 1
 
-    // A pretend v2: the plant section's `weather` moved under `climate`, and the
-    // speed became "days per minute". Its reader undoes both before the sections see it.
+    // A pretend next version: the plant section's `weather` moved under `climate`,
+    // and the speed became "days per minute". Its reader undoes both before the
+    // sections see it. This pins the *mechanism*, whatever the real version is.
     const toV2: Migration = (f) => {
       const sections = f['sections'] as { plant: { weather: unknown } }
       const { weather, ...plant } = sections.plant
       return {
         ...f,
-        version: 2,
+        version: next,
         time: { ...(f['time'] as object), speed: (f['time'] as { speed: number }).speed * 60 },
         sections: { ...(f['sections'] as object), plant: { ...plant, climate: { weather } } },
       } as SnapshotJson
@@ -165,22 +170,57 @@ describe('versions and migrations', () => {
         sections: { ...(f['sections'] as object), plant: { ...plant, weather: climate.weather } },
       } as SnapshotJson
     }
-    const policy = { current: 2, migrations: { 1: toV2 } }
-    const migrated = migrate(JSON.parse(v1) as SnapshotJson, policy)
-    expect(migrated['version']).toBe(2)
+    const policy = { current: next, migrations: { [SNAPSHOT_VERSION]: toV2 } }
+    const migrated = migrate(JSON.parse(current) as SnapshotJson, policy)
+    expect(migrated['version']).toBe(next)
     expect((migrated['sections'] as { plant: object }).plant).toHaveProperty('climate')
 
-    // the v2 build reads it (here: undoes its v2 layout for the v1 sections) and gets the same plant
+    // the newer build reads it (here: undoes that layout again) and gets the same plant
     useSimStore.getState().reset()
-    const snap = readSnapshot(JSON.stringify(fromV2(migrated)), { current: 2, migrations: {} })
+    const snap = readSnapshot(JSON.stringify(fromV2(migrated)), { current: next, migrations: {} })
     applySnapshot(snap)
     expect(dataOf(useSimStore.getState())).toEqual(expected)
     expect(useTimeStore.getState().speed).toBe(3)
   })
 
+  it('upgrades a real v1 file: the behavioural layer’s fields get their defaults', async () => {
+    // A v1 file is this build's file with the three fields issue #76 added taken
+    // back out — `world.behaviour`, `config.behaviour` and the campaign — which is
+    // exactly what a save written before that change looks like.
+    await import('../modes/parasite/persist') // register the section so there is one to capture
+    const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
+    const parasite = (file['sections'] as Record<string, Record<string, Record<string, unknown>>>)['parasite']
+    expect(parasite).toBeDefined()
+    delete parasite['world']['behaviour']
+    delete parasite['config']['behaviour']
+    delete parasite['campaign']
+    file['version'] = 1
+
+    // Without the migration the section's guards refuse it, which is the point
+    // of bumping the version: `readSnapshot` only reads and upgrades, so the
+    // refusal comes from `prepareSnapshot`, before any store is touched.
+    expect(() =>
+      prepareSnapshot(readSnapshot(JSON.stringify(file), { current: 1, migrations: {} })),
+    ).toThrow(SnapshotError)
+
+    const migrated = migrate(JSON.parse(JSON.stringify(file)) as SnapshotJson)
+    expect(migrated['version']).toBe(SNAPSHOT_VERSION)
+    const out = (migrated['sections'] as Record<string, Record<string, Record<string, unknown>>>)['parasite']
+    expect(out['world']['behaviour']).toBeNull()
+    expect(out['config']['behaviour']).toBe(false)
+    expect(out['campaign']).toEqual({ stage: 0, cleared: [] })
+
+    // and the upgraded file loads for real, through the ordinary reader
+    expect(() => applySnapshot(readSnapshot(JSON.stringify(file)))).not.toThrow()
+    expect(useParasiteStore.getState().world.behaviour).toBeNull()
+    expect(useParasiteStore.getState().config.behaviour).toBe(false)
+  })
+
   it('refuses a version with no upgrade path', () => {
     const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
-    expect(() => migrate(file, { current: 3, migrations: { 1: (f) => f } })).toThrow(/no upgrade from format v2/)
+    expect(() =>
+      migrate(file, { current: SNAPSHOT_VERSION + 2, migrations: { 1: (f) => f } }),
+    ).toThrow(new RegExp(`no upgrade from format v${SNAPSHOT_VERSION}`))
   })
 })
 

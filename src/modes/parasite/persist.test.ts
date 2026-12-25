@@ -20,6 +20,7 @@ const dataOf = (s: ParasiteState) => ({
   progress: s.progress,
   seed: s.seed,
   accumulator: s.accumulator,
+  campaign: s.campaign,
 })
 
 function play(frames: number) {

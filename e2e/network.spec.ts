@@ -18,6 +18,7 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
     '/',
     'assets/index.css',
     'assets/index.js',
+    // the plant session runs off the page (issue #71); the soil kernels load after it
     'assets/sim.worker.js',
     'assets/vendor-r3f.js',
     'assets/vendor-react.js',

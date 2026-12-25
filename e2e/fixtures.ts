@@ -45,7 +45,15 @@ export const MODES: ModeUnderTest[] = [
   {
     id: 'parasite',
     button: 'Parasite',
-    scales: { environment: 'Soil', tissue: 'Tissue', slice: 'Cyst garden', cell: 'Cell / PV', organelle: 'Organelle', sandbox: 'Lytic cycle' },
+    scales: {
+      environment: 'Soil',
+      field: 'Field',
+      tissue: 'Tissue',
+      slice: 'Cyst garden',
+      cell: 'Cell / PV',
+      organelle: 'Organelle',
+      sandbox: 'Lytic cycle',
+    },
     nodeReady: false,
   },
 ]

@@ -14,14 +14,49 @@
 import type { Json } from './codec'
 import { SnapshotError } from './guard'
 
-export const SNAPSHOT_VERSION = 1
+export const SNAPSHOT_VERSION = 2
 
 export type SnapshotJson = { [key: string]: Json }
 /** Upgrade a file of version v to version v + 1 (pure; it may return the input changed or a new object). */
 export type Migration = (file: SnapshotJson) => SnapshotJson
 
-/** `MIGRATIONS[v]` upgrades a v file to v + 1. Empty while there is only v1. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {}
+/**
+ * v1 → v2: the behavioural layer (issue #76) added `behaviour` to the parasite
+ * world and to its config, and `campaign` to the parasite section. A v1 file has
+ * none of the three, and the section's guards require all of them, so this fills
+ * the defaults — the layer off, no arena, and a campaign at its first stage.
+ *
+ * Nothing else moved: a v1 plant or gem section is read unchanged.
+ */
+const parasiteBehaviour: Migration = (file) => {
+  const sections = file['sections']
+  if (!sections || typeof sections !== 'object' || Array.isArray(sections)) return file
+  const parasite = (sections as { [key: string]: Json })['parasite']
+  if (!parasite || typeof parasite !== 'object' || Array.isArray(parasite)) return file
+
+  const part = parasite as { [key: string]: Json }
+  const world = part['world']
+  const config = part['config']
+  return {
+    ...file,
+    sections: {
+      ...(sections as { [key: string]: Json }),
+      parasite: {
+        ...part,
+        ...(world && typeof world === 'object' && !Array.isArray(world)
+          ? { world: { ...(world as { [key: string]: Json }), behaviour: null } }
+          : {}),
+        ...(config && typeof config === 'object' && !Array.isArray(config)
+          ? { config: { ...(config as { [key: string]: Json }), behaviour: false } }
+          : {}),
+        campaign: { stage: 0, cleared: [] },
+      },
+    },
+  }
+}
+
+/** `MIGRATIONS[v]` upgrades a v file to v + 1. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour }
 
 export interface VersionPolicy {
   /** The version this build reads natively. */

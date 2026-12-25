@@ -15,7 +15,7 @@ One browser lab (Vite + React + R3F + Zustand) that can switch “simulation org
 |------|----------|---------------------|-------------|
 | **Plant** (Phase 0 live) | L-system / FSPM growth | Weather (T, light, RH, rain, wind) | Macro → architecture → cellular → roots |
 | **Gem** ([#1](https://github.com/ford442/plant-growth-sim/issues/1)) | Crystallographic growth | T, pressure, mineral saturation | Macro → crystal habit → lattice |
-| **Parasite / *T. gondii*** ([#3](https://github.com/ford442/plant-growth-sim/issues/3)) | Multi-host life-cycle FSM + sim-game objectives | Host immunity, tissue niche, felid gut, soil/water oocyst field | Environment → tissue → PV/cell → organelle |
+| **Parasite / *T. gondii*** ([#3](https://github.com/ford442/plant-growth-sim/issues/3)) | Multi-host life-cycle FSM + sim-game objectives | Host immunity, tissue niche, felid gut, soil/water oocyst field, **rodent behaviour** | Environment → field → tissue → PV/cell → organelle |
 
 Shared rules (from `AGENTS.md`):
 - Pure simulation (no Three.js objects in stores)
@@ -32,7 +32,7 @@ Shared rules (from `AGENTS.md`):
 | [#74](https://github.com/ford442/plant-growth-sim/issues/74) | Foundation | Browser smoke + visual regression, kernel splits, one three.js in tests, adaptive quality | In review |
 | [#71](https://github.com/ford442/plant-growth-sim/issues/71) | Ecosystem | Sim in a Web Worker, `SoilKernel` backends (JS / WASM / WebGPU), shared soil, canopy light, reproduction | Open (the `SoilKernel` interface is in with #74) |
 | [#75](https://github.com/ford442/plant-growth-sim/issues/75) | Gem | Lapidary: facet a cut inside the grown rough, ray-traced light return, clarity grading | In review |
-| [#76](https://github.com/ford442/plant-growth-sim/issues/76) | Parasite | Emergent host behaviour + objective campaign (plugs into `parasite/systems/`) | Open |
+| [#76](https://github.com/ford442/plant-growth-sim/issues/76) | Parasite | Emergent host behaviour + objective campaign (plugs into `parasite/systems/`) | In review — the arena, two objectives and the campaign are in; see the design lock §7 for the conditions |
 | [#77](https://github.com/ford442/plant-growth-sim/issues/77) | App | Guided lessons, glossary, accessibility, typed i18n, offline PWA | Open |
 
 ---

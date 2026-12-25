@@ -8,6 +8,8 @@
  *   INTRACELL:   Tachyzoite --[endodyogeny ~7 h in PV]--> Tachyzoite ×2
  *                Tachyzoite --[stress + BFD1 lock]--> Bradyzoite
  *                Bradyzoite --[immunity ≈ 0 / wall rupture]--> Tachyzoite
+ *   CARNIVORY:   TissueCyst --[carrier eaten by a felid]--> Bradyzoite
+ *                TissueCyst --[carrier died unpredated]--> (terminal)
  *   FELID_GUT:   Bradyzoite --> Merozoite --[endopolygeny]--> gametes --> Oocyst
  *
  * Keeping it declarative means the graph can be rendered in the UI and tested
@@ -18,6 +20,13 @@ import { isCommitted, isLocked, REACTIVATION_IMMUNITY, type BfdState } from './b
 import type { Modifiers } from './modifiers'
 import { SPORULATION_MIN_HOURS, type Compartment, type LifeStage } from './stages'
 
+/**
+ * Lesion hours a cyst needs before a predator eating it transmits anything.
+ * TUNING — a cyst that converted an hour ago has a wall but barely any
+ * bradyzoites. Three days is the shoulder of `cystDiameter`'s growth curve.
+ */
+export const INFECTIOUS_CYST_HOURS = 72
+
 export type TransitionId =
   | 'sporulation'
   | 'excystation'
@@ -26,6 +35,8 @@ export type TransitionId =
   | 'bradyzoiteReactivation'
   | 'bradyzoiteToMerozoite'
   | 'gametogony'
+  | 'predation'
+  | 'rodentDeath'
 
 export interface TransitionContext {
   stage: LifeStage
@@ -46,12 +57,23 @@ export interface TransitionContext {
   inVacuole?: boolean | undefined
   /** Has the cyst wall been breached? */
   cystRuptured?: boolean | undefined
+  /** Carnivory: the carrier has just been eaten by a definitive host. */
+  predated?: boolean | undefined
+  /** Is there an intact cyst to be eaten at all? */
+  cystIntact?: boolean | undefined
+  /** Is the carrier still alive? `false` ends the lineage unless it was predated. */
+  hostAlive?: boolean | undefined
 }
 
 export interface Transition {
   id: TransitionId
   from: LifeStage
-  to: LifeStage
+  /**
+   * The stage this becomes, or `null` for a **terminal** transition: the lineage
+   * ends and there is no next morphology. `rodentDeath` is the only one — a
+   * carrier that dies unpredated takes its cysts with it.
+   */
+  to: LifeStage | null
   name: string
   /** Compartments this transition can happen in; empty means anywhere. */
   compartments: Compartment[]
@@ -60,6 +82,18 @@ export interface Transition {
   /** Pure guard: is this transition allowed right now? */
   test: (ctx: TransitionContext) => boolean
 }
+
+/**
+ * Is there a cyst in this carrier that a predator could actually make use of?
+ * Shared by the two transitions out of `tissueCyst` so that they are exact
+ * complements of each other: exactly one of them is open at any moment the
+ * carrier's life ends, and the order of this table never has to break a tie.
+ */
+const transmissibleCyst = (ctx: TransitionContext): boolean =>
+  ctx.cystIntact === true && ctx.hoursInStage >= INFECTIOUS_CYST_HOURS
+
+/** Carnivory happened *and* there was something in it worth eating. */
+const carnivoryTransmits = (ctx: TransitionContext): boolean => ctx.predated === true && transmissibleCyst(ctx)
 
 export const LIFE_CYCLE: Transition[] = [
   {
@@ -115,6 +149,29 @@ export const LIFE_CYCLE: Transition[] = [
       (ctx.cystRuptured === true || !isLocked(ctx.bfd)),
   },
   {
+    id: 'predation',
+    from: 'tissueCyst',
+    to: 'bradyzoite',
+    name: 'Predation (carnivory)',
+    compartments: ['intermediateTissue'],
+    note:
+      'A felid eats the carrier. Bradyzoites survive the stomach and reach the enterocytes — ' +
+      'the route the behavioural layer makes the parasite earn (research §11A).',
+    test: carnivoryTransmits,
+  },
+  {
+    id: 'rodentDeath',
+    from: 'tissueCyst',
+    to: null,
+    name: 'Carrier died unpredated',
+    compartments: ['intermediateTissue'],
+    note: 'Terminal. A cyst is only a ticket to the next host while something eats the one it is in.',
+    // The complement of `predation`, not merely "was not eaten": a carrier eaten
+    // with nothing infectious in it is this transition too, because nothing was
+    // transmitted. The two therefore never compete.
+    test: (ctx) => ctx.hostAlive === false && !carnivoryTransmits(ctx),
+  },
+  {
     id: 'bradyzoiteToMerozoite',
     from: 'bradyzoite',
     to: 'merozoite',
@@ -156,9 +213,13 @@ export function nextTransition(ctx: TransitionContext): Transition | null {
   return null
 }
 
-/** Convenience wrapper: the stage after applying any allowed transition. */
-export function nextStage(ctx: TransitionContext): LifeStage {
-  return nextTransition(ctx)?.to ?? ctx.stage
+/**
+ * Convenience wrapper: the stage after applying any allowed transition, the same
+ * stage when none is allowed, and `null` when a terminal one fired.
+ */
+export function nextStage(ctx: TransitionContext): LifeStage | null {
+  const t = nextTransition(ctx)
+  return t ? t.to : ctx.stage
 }
 
 /** Can this stage replicate, and on what period? Research §12.2. */

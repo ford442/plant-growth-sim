@@ -1,5 +1,11 @@
 import { create } from 'zustand'
 import { activateAbility, type AbilityId } from '../simulation/parasite/abilities'
+import {
+  campaignStage,
+  clearObjective,
+  DEFAULT_CAMPAIGN,
+  type CampaignProgress,
+} from '../simulation/parasite/campaign'
 import { advanceFixed } from '../simulation/parasite/fixedStep'
 import type { EffectorFlags, NicheId, StressLevers } from '../simulation/parasite/hostImmunity'
 import {
@@ -45,6 +51,12 @@ export interface ParasiteState {
   /** Seed of the current run, so a run can be replayed exactly. */
   seed: number
   /**
+   * Where the player is in the campaign (`parasite/campaign.ts`). Progression,
+   * not run state: it survives a reset and rides in the session snapshot, so a
+   * save and a share link carry the same position as the run they came from.
+   */
+  campaign: CampaignProgress
+  /**
    * Real time not yet spent, as a fraction of one fixed step (always in
    * [0, 1)). `tick` converts each frame's `dt` into whole fixed steps and keeps
    * the remainder here, so a run depends on the seed and the step count, never
@@ -64,7 +76,16 @@ export interface ParasiteState {
   setNicheFocus: (niche: NicheId) => void
   setSpecies: (species: ParasiteSpeciesId) => void
   setObjective: (objective: ObjectiveId) => void
+  /** Start the campaign stage the player is on, with its modifiers and strain. */
+  startCampaignStage: () => void
   setForceEgress: (on: boolean) => void
+  /**
+   * Turn the behavioural layer on or off. This **restarts the run**: the arena is
+   * built by `createWorld`, so it cannot be added to a world that is already
+   * going, and a world that has one cannot have it taken away mid-run without
+   * leaving the objective judging a layer that is no longer there.
+   */
+  setBehaviour: (on: boolean) => void
   /** Retune the win/lose thresholds (the Leva debug panel). */
   setTuning: (partial: Partial<GameTuning>) => void
   /**
@@ -90,6 +111,9 @@ function configFor(objective: ObjectiveId, previous: ParasiteConfig): ParasiteCo
     ...previous,
     // scenario modifiers are forced on; the player keeps their other choices
     modifiers: { ...DEFAULT_MODIFIERS, ...def.modifiers },
+    // an objective that needs the arena turns it on; the others leave the
+    // player's choice alone, so an ordinary run still costs nothing
+    behaviour: def.behaviour === true ? true : previous.behaviour,
   }
 }
 
@@ -105,6 +129,7 @@ const initialConfig = configFor(DEFAULT_OBJECTIVE, DEFAULT_CONFIG)
 export const useParasiteStore = create<ParasiteState>((set, get) => ({
   config: initialConfig,
   objective: DEFAULT_OBJECTIVE,
+  campaign: DEFAULT_CAMPAIGN,
   ...freshRun(DEFAULT_OBJECTIVE, initialConfig, INITIAL_SEED),
 
   tick: (dt) => {
@@ -130,7 +155,13 @@ export const useParasiteStore = create<ParasiteState>((set, get) => ({
     }
     // pause on the win/lose beat so the result is readable
     if (latest.status !== 'active') useTimeStore.getState().pause()
-    set({ world: result.world, progress: latest, accumulator: result.accumulator })
+    set((s) => ({
+      world: result.world,
+      progress: latest,
+      accumulator: result.accumulator,
+      // a win is the only thing that moves the campaign, and it moves it once
+      campaign: latest.status === 'won' ? clearObjective(s.campaign, objective) : s.campaign,
+    }))
   },
 
   reset: () => {
@@ -182,7 +213,30 @@ export const useParasiteStore = create<ParasiteState>((set, get) => ({
     })
   },
 
+  startCampaignStage: () => {
+    useTimeStore.getState().play()
+    set((s) => {
+      const stage = campaignStage(s.campaign)
+      const config = {
+        ...configFor(stage.objective, s.config),
+        ...(stage.species ? { species: stage.species } : {}),
+      }
+      // the stage's own modifiers sit on top of the objective's
+      const withMods = { ...config, modifiers: { ...config.modifiers, ...stage.modifiers } }
+      return { ...freshRun(stage.objective, withMods, s.seed), config: withMods, objective: stage.objective }
+    })
+  },
+
   setForceEgress: (forceEgress) => set((s) => ({ config: { ...s.config, forceEgress } })),
+
+  setBehaviour: (on) => {
+    if (get().config.behaviour === on) return
+    useTimeStore.getState().play()
+    set((s) => {
+      const config = { ...s.config, behaviour: on }
+      return { ...freshRun(s.objective, config, s.seed), config }
+    })
+  },
 
   setTuning: (partial) =>
     set((s) => {

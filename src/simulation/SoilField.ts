@@ -38,11 +38,10 @@
  * growth. Mineral time is compressed the same way gem growth is: real
  * cementation and geode growth take centuries; here they take weeks so they
  * can be watched alongside the plant.
- */
-/*
- * This file is the model's public face; it lives in `soil/`: the grid, profiles
- * and state, then one file per phase (water, minerals, nodules, roots), the
- * kernel that runs them and the metrics the views read.
+ *
+ * This file is the model's public face; the code lives in `soil/`: the grid,
+ * profiles and state, then one file per phase (water, minerals, nodules, roots),
+ * the kernel that runs them and the metrics the views read.
  */
 
 export * from './soil/grid'
@@ -50,11 +49,11 @@ export { SOIL_PROFILE_IDS, SOIL_PROFILES, type SoilMineral, type SoilProfileDef,
 export { createSoilState, type SoilNodule, type SoilPlant, type SoilState, type SoilWeather } from './soil/state'
 export {
   HARDPAN,
-  ROOT_SPEED,
-  SEEDLING_ROOT_DEPTH,
   rootField,
+  ROOT_SPEED,
   rootSpread,
   rootSystem,
+  SEEDLING_ROOT_DEPTH,
   SPECIES_ROOTS,
   type RootFieldResult,
   type RootKind,

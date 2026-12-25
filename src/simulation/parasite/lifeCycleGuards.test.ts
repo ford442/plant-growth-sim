@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COMMIT_THRESHOLD, createBfdState, REACTIVATION_IMMUNITY, type BfdState } from './bfdSwitch'
 import {
+  INFECTIOUS_CYST_HOURS,
   LIFE_CYCLE,
   nextStage,
   nextTransition,
@@ -26,11 +27,17 @@ import { SPORULATION_MIN_HOURS, type Compartment, type LifeStage } from './stage
 type Patch = Partial<TransitionContext>
 interface Case {
   from: LifeStage
-  to: LifeStage
+  /** `null` for a terminal transition — the lineage ends and there is no next stage. */
+  to: LifeStage | null
   /** A context in which the transition is allowed. */
   allowed: TransitionContext
-  /** Each patch, applied to `allowed`, must block it. */
-  blockedBy: Array<[label: string, patch: Patch]>
+  /**
+   * Each patch, applied to `allowed`, must block it. A third element names the
+   * transition that legitimately fires *instead*: `tissueCyst` is the one stage
+   * with two transitions out of it, and which of them wins is itself part of the
+   * graph (being eaten beats dying, because being eaten transmits).
+   */
+  blockedBy: Array<[label: string, patch: Patch, instead?: TransitionId]>
   /** Each patch, applied to `allowed`, must leave it allowed (boundaries, optional inputs). */
   stillAllowedBy?: Array<[label: string, patch: Patch]>
   /** Compartments in which it must never fire, whatever else is true. */
@@ -162,6 +169,59 @@ const CASES: Record<TransitionId, Case> = {
     blockedBy: [['schizogony still running (under 36 h)', { hoursInStage: 35.99 }]],
     forbiddenIn: ['intermediateTissue', 'environment'],
   },
+
+  // `hostAlive` is deliberately not stated here: being eaten is a death too, and
+  // stating it would let `rodentDeath` answer instead of this guard.
+  predation: {
+    from: 'tissueCyst',
+    to: 'bradyzoite',
+    allowed: ctx({
+      stage: 'tissueCyst',
+      compartment: 'intermediateTissue',
+      hoursInStage: INFECTIOUS_CYST_HOURS,
+      predated: true,
+      cystIntact: true,
+    }),
+    blockedBy: [
+      ['nothing ate the carrier', { predated: false }],
+      ['nothing ate the carrier (not stated at all)', { predated: undefined }],
+      ['no intact cyst left to be eaten', { cystIntact: false }],
+      ['whether there is a cyst is not stated', { cystIntact: undefined }],
+      ['the cyst is an hour short of being infectious', { hoursInStage: INFECTIOUS_CYST_HOURS - 0.01 }],
+    ],
+    stillAllowedBy: [
+      ['a cyst that has been latent for months', { hoursInStage: 5000 }],
+      ['whatever the host immunity was doing', { immunity: 0 }],
+      ['a strain that can never reactivate (Hammondia): carnivory is not reactivation', { modifiers: { ...DEFAULT_MODIFIERS, lockedLatency: true } }],
+    ],
+    forbiddenIn: ['environment', 'felidGut'],
+  },
+
+  rodentDeath: {
+    from: 'tissueCyst',
+    to: null,
+    allowed: ctx({
+      stage: 'tissueCyst',
+      compartment: 'intermediateTissue',
+      hoursInStage: 5000,
+      hostAlive: false,
+      cystIntact: true,
+    }),
+    blockedBy: [
+      ['the carrier is still alive', { hostAlive: true }],
+      ['the carrier’s state is not stated', { hostAlive: undefined }],
+      [
+        'it was eaten, so carnivory transmits instead of ending the lineage',
+        { predated: true, hoursInStage: INFECTIOUS_CYST_HOURS },
+        'predation',
+      ],
+    ],
+    stillAllowedBy: [
+      ['a carrier that died with no infectious cyst in it', { cystIntact: false }],
+      ['a carrier eaten so soon after conversion that nothing could be transmitted', { predated: false, hoursInStage: 1 }],
+    ],
+    forbiddenIn: ['environment', 'felidGut'],
+  },
 }
 
 const COMPARTMENT_LIST: Compartment[] = ['environment', 'intermediateTissue', 'felidGut']
@@ -192,13 +252,18 @@ describe('life-cycle guards', () => {
         expect(nextStage(c.allowed)).toBe(c.to)
       })
 
-      for (const [label, patch] of c.blockedBy) {
+      for (const [label, patch, instead] of c.blockedBy) {
         it(`is blocked by: ${label}`, () => {
           const blocked = { ...c.allowed, ...patch }
           expect(byId(id).test(blocked)).toBe(false)
-          // and the graph as a whole agrees: it stays in the same stage
-          expect(nextTransition(blocked)).toBeNull()
-          expect(nextStage(blocked)).toBe(c.from)
+          if (instead === undefined) {
+            // and the graph as a whole agrees: it stays in the same stage
+            expect(nextTransition(blocked)).toBeNull()
+            expect(nextStage(blocked)).toBe(c.from)
+          } else {
+            // another transition out of the same stage takes priority
+            expect(nextTransition(blocked)?.id).toBe(instead)
+          }
         })
       }
 
@@ -228,12 +293,35 @@ describe('life-cycle guards', () => {
 describe('life-cycle graph structure', () => {
   it('lets no two guards compete for the same stage in the same compartment', () => {
     // `nextTransition` takes the first allowed transition, so if two could be
-    // open at once the order of LIFE_CYCLE would silently decide the biology
+    // open at once the order of LIFE_CYCLE would silently decide the biology.
+    // Two transitions may share a compartment only if their guards are exact
+    // complements — `predation` and `rodentDeath` are, by construction.
+    const choices: Patch[] = []
+    for (const predated of [true, false, undefined]) {
+      for (const cystIntact of [true, false, undefined]) {
+        for (const hostAlive of [true, false, undefined]) {
+          for (const hoursInStage of [0, INFECTIOUS_CYST_HOURS - 0.01, INFECTIOUS_CYST_HOURS, 5000]) {
+            for (const immunity of [0, 1]) {
+              for (const cystRuptured of [true, false, undefined]) {
+                choices.push({ predated, cystIntact, hostAlive, hoursInStage, immunity, cystRuptured })
+              }
+            }
+          }
+        }
+      }
+    }
+
     for (const [stage, outgoing] of Object.entries(TRANSITIONS_FROM)) {
       for (let i = 0; i < outgoing.length; i++) {
         for (let j = i + 1; j < outgoing.length; j++) {
           const shared = outgoing[i].compartments.filter((k) => outgoing[j].compartments.includes(k))
-          expect(shared, `${stage}: ${outgoing[i].id} vs ${outgoing[j].id}`).toEqual([])
+          for (const compartment of shared) {
+            for (const patch of choices) {
+              const c = ctx({ stage: stage as LifeStage, compartment, bile: 1, oxygen: 1, inVacuole: true, ...patch })
+              const both = outgoing[i].test(c) && outgoing[j].test(c)
+              expect(both, `${stage} in ${compartment}: ${outgoing[i].id} and ${outgoing[j].id} both open at ${JSON.stringify(patch)}`).toBe(false)
+            }
+          }
         }
       }
     }
@@ -254,7 +342,8 @@ describe('life-cycle graph structure', () => {
       while (queue.length) {
         const s = queue.shift()!
         for (const t of TRANSITIONS_FROM[s] ?? []) {
-          if (!seen.has(t.to)) {
+          // a terminal transition leads nowhere, so it adds nothing to the reach set
+          if (t.to !== null && !seen.has(t.to)) {
             seen.add(t.to)
             queue.push(t.to)
           }
@@ -270,11 +359,34 @@ describe('life-cycle graph structure', () => {
     expect(fromSporozoite.has('sporozoite')).toBe(true)
   })
 
-  it('has no way out of a tissue cyst: it is a structure, not a cell', () => {
-    expect(TRANSITIONS_FROM.tissueCyst).toBeUndefined()
+  it('lets a tissue cyst out only by what happens to the animal around it', () => {
+    // It is a structure, not a cell: nothing it does by itself gets it out. The
+    // two ways out are both events in the host's life — being eaten, or dying —
+    // which is the whole reason the behavioural layer exists (research §11A).
+    expect(TRANSITIONS_FROM.tissueCyst?.map((t) => t.id)).toEqual(['predation', 'rodentDeath'])
     for (const compartment of COMPARTMENT_LIST) {
-      expect(nextTransition(ctx({ stage: 'tissueCyst', compartment, hoursInStage: 1e6, bile: 1, oxygen: 1 }))).toBeNull()
+      // every environmental cue turned up to maximum, and the carrier untouched
+      expect(
+        nextTransition(ctx({ stage: 'tissueCyst', compartment, hoursInStage: 1e6, bile: 1, oxygen: 1, immunity: 0 })),
+      ).toBeNull()
     }
+  })
+
+  it('prefers carnivory to death: a carrier that is eaten transmits rather than ending the lineage', () => {
+    const eaten = ctx({
+      stage: 'tissueCyst',
+      compartment: 'intermediateTissue',
+      hoursInStage: INFECTIOUS_CYST_HOURS,
+      predated: true,
+      cystIntact: true,
+      hostAlive: false,
+    })
+    expect(nextTransition(eaten)?.id).toBe('predation')
+    expect(nextStage(eaten)).toBe('bradyzoite')
+    // the same death with nothing infectious in it is terminal
+    const empty = { ...eaten, cystIntact: false }
+    expect(nextTransition(empty)?.id).toBe('rodentDeath')
+    expect(nextStage(empty)).toBeNull()
   })
 
   it('walks the full cycle when each guard is satisfied in turn', () => {
@@ -291,8 +403,10 @@ describe('life-cycle graph structure', () => {
     for (const id of steps) {
       const c = CASES[id]
       expect(stage).toBe(c.from)
-      stage = nextStage(c.allowed)
-      expect(stage).toBe(c.to)
+      const next = nextStage(c.allowed)
+      expect(next).toBe(c.to)
+      if (next === null) throw new Error(`${id} is terminal and cannot be part of the loop`)
+      stage = next
     }
     expect(stage).toBe('sporulatedOocyst')
   })

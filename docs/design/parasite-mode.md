@@ -41,11 +41,12 @@ imagery, and names no real people. It does not need a content warning beyond
 the fact that it is a simulation of an infection; the surreal register is in
 the *scale-jumping*, not in gore.
 
-**Deliberately out of scope:** congenital transmission as a playable route, and
-the host-behaviour-manipulation literature as a mechanic. The amygdala niche
-exists as a tropism target with its reported predilection noted, but the sim
-does not claim behavioural effects — the evidence is contested and a sim-game
-is the wrong place to overstate it.
+**Deliberately out of scope:** congenital transmission as a playable route.
+
+~~and the host-behaviour-manipulation literature as a mechanic~~ — **revised,
+see §7.** The amygdala niche shipped as a tropism target with its reported
+predilection noted, and the sim claimed no behavioural effect. Issue #76 brought
+the rodent phenotype in as a mechanic, under conditions recorded in §7.
 
 ---
 
@@ -257,8 +258,67 @@ research doc. The mapping:
 | `hostImmunity.ts` | §2.2 tropism, §7 effectors |
 | `lifeCycleGraph.ts` | §12.1 |
 | `modifiers.ts` | §11 comparative species |
+| `behaviour/` | §11A host behaviour |
 | `objectives.ts` | §12.7 |
 
 Numbers that are *tuned for play* rather than measured — the two gears, the
 oocyst ageing multiplier, scene caps, hazard rates — are named constants with a
 comment saying so.
+
+
+---
+
+## 7. Revision: host behaviour as a mechanic (issue #76)
+
+**Status:** revised 2026-12-25. §1 locked the behaviour literature *out* of the
+mode. This records why that was reopened, and the conditions the mechanic ships
+under — because the original reason for excluding it was a good one and has not
+gone away.
+
+### Why it was excluded
+
+"The evidence is contested and a sim-game is the wrong place to overstate it."
+That is right about **human** behaviour, and it was applied to the whole topic.
+It conflated two literatures of very different quality:
+
+- the **rodent** phenotype — infected rodents losing their innate aversion to
+  cat odour — which is replicated and has quantitative anatomy behind it;
+- the **human** claims, which are correlational, inconsistently replicated and
+  cannot separate cause from consequence.
+
+### What changed
+
+The mode skipped the step that makes the life cycle a *cycle*. The felid stage
+was reached with a button, so the single most interesting thing about this
+parasite — that the route to its definitive host runs through its intermediate
+host's behaviour — was the one step the player did not have to earn.
+
+### The conditions
+
+1. **Rodents only.** There are no people in the arena, and nothing in the mode
+   claims an effect on human behaviour. Research §11A.6 records why.
+2. **Every parameter is tagged.** §11A carries the citations with a confidence
+   tag — measured, derived, contested or TUNING — and each constant repeats its
+   tag. The two measured anchors are Berdoy et al. (2000) for the phenotype and
+   Vyas et al. (2007) for the ~2× amygdalar cyst density.
+3. **The invented part is labelled as invented.** No paper gives a dose–response
+   curve, so `fearResponse` is a shape chosen to fit four facts (§11A.4) and
+   every one of its constants is `// TUNING`.
+4. **One correction shipped with it.** §2.2 described a "medial / basolateral"
+   amygdala predilection. Vyas 2007 found no significant difference between
+   those two nuclei; §11A.3 is the correction, and `hostImmunity.ts` treats the
+   amygdala as one niche.
+5. **It is off by default.** `config.behaviour` is false, the system that would
+   step it returns before drawing a random number, and every golden run recorded
+   before it existed is byte-identical. The mechanic costs nothing to anyone who
+   does not ask for it.
+6. **The UI says all of this where the mechanic is.** The Field panel carries a
+   short note: well replicated in rodents, mechanism unsettled, human evidence
+   contested.
+
+### The one thing it does not do
+
+Predation does not auto-switch the player's view to the felid gut. A view that
+changes under the player is worse than one that does not, and the shell owns the
+active scale on purpose (`App.tsx` knows no mode). The arena flashes where the
+carrier was taken and the HUD says where the cysts went.

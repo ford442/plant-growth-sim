@@ -7,7 +7,7 @@
  */
 export type ViewScale = 'macro' | 'garden' | 'architecture' | 'cellular' | 'roots'
 export type GemViewScale = 'formation' | 'crystal' | 'cut' | 'lattice'
-export type ParasiteViewScale = 'environment' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
+export type ParasiteViewScale = 'environment' | 'field' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
 
 export interface ScaleCamera {
   position: [number, number, number]
@@ -46,6 +46,7 @@ export const GEM_SCALE_CAMERA: Record<GemViewScale, ScaleCamera> = {
  */
 export const PARASITE_VIEW_TARGET: Record<ParasiteViewScale, [number, number, number]> = {
   environment: [0, 0, 0],
+  field: [0, 0, 0],
   tissue: [0, 0, 0],
   slice: [0, 0, 0],
   cell: [0, 0, 0],

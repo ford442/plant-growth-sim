@@ -13,6 +13,7 @@ import { advanceClocks, type Clocks } from './stages'
 import { createAbilityStates } from './abilities'
 import { createHostState, pickNiche } from './hostImmunity'
 import { PARASITE_SPECIES } from './modifiers'
+import { enterFelidGut } from './passage'
 import { emptyTally, makeAgent, makeCell, randomDirection } from './entities'
 import {
   CELL_COUNT,
@@ -23,8 +24,10 @@ import {
   type ParasiteConfig,
   type ParasiteWorld,
 } from './model'
+import { createBehaviour } from './behaviour/state'
 import { commit, createDraft, type System } from './systems/draft'
 import { extracellular, overflowPool } from './systems/agents'
+import { behaviour } from './systems/behaviour'
 import { cysts } from './systems/cysts'
 import { hostResponse } from './systems/immunity'
 import { oocysts } from './systems/oocysts'
@@ -53,6 +56,9 @@ export function createWorld(cfg: ParasiteConfig = DEFAULT_CONFIG, seed = 2026081
     const dir = randomDirection(rng)
     agents.push(makeAgent(CELL_COUNT + i, 'sporozoite', scaleV(dir, TISSUE_RADIUS * 0.6), rng))
   }
+  // Last, and only when asked for: with the layer off nothing is drawn here, so
+  // the draw sequence of every run recorded before it existed is untouched.
+  const arena = cfg.behaviour ? createBehaviour(rng, CELL_COUNT + inoculum + 1) : null
   return {
     rng,
     compartment: 'intermediateTissue',
@@ -76,8 +82,9 @@ export function createWorld(cfg: ParasiteConfig = DEFAULT_CONFIG, seed = 2026081
         text: `${PARASITE_SPECIES[cfg.species].short}: ${inoculum} sporozoites excysted into host tissue.`,
       },
     ],
-    nextId: CELL_COUNT + inoculum + 1,
+    nextId: arena === null ? CELL_COUNT + inoculum + 1 : arena.nextId,
     justPassaged: true,
+    behaviour: arena,
   }
 }
 
@@ -93,10 +100,11 @@ const HOST_SYSTEMS: readonly System[] = [
   cysts, // bradyzoites, and reactivation
   hostResponse, // immune fields and health
   hostTally,
+  behaviour, // the arena around the host: rodents, cats, cat odour
 ]
 
 /** In soil and water there are only oocysts. */
-const ENVIRONMENT_SYSTEMS: readonly System[] = [oocysts, soilTally]
+const ENVIRONMENT_SYSTEMS: readonly System[] = [oocysts, soilTally, behaviour]
 
 /**
  * One simulation step. Pure: `world` is never modified, and the same
@@ -109,7 +117,10 @@ export function stepWorld(world: ParasiteWorld, cfg: ParasiteConfig, clocks: Clo
   for (const system of world.compartment === 'environment' ? ENVIRONMENT_SYSTEMS : HOST_SYSTEMS) {
     system(draft, cfg, clocks, draft.rng)
   }
-  return commit(draft)
+  const next = commit(draft)
+  // A cat ate the carrier. The passage itself is the function it always was —
+  // the behavioural layer only decides *when* it is called, instead of a button.
+  return draft.predation ? enterFelidGut(next, cfg) : next
 }
 
 /**

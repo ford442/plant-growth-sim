@@ -11,6 +11,7 @@ import { emptyTally, forkRng, LOG_LIMIT } from '../entities'
 import type { EffectorFlags, HostState } from '../hostImmunity'
 import type { Rng } from '../math'
 import { resolveModifiers, type Modifiers } from '../modifiers'
+import type { BehaviourState } from '../behaviour/state'
 import type { Agent, Cyst, EventKind, HostCell, Oocyst, ParasiteConfig, ParasiteWorld, SimEvent, Tally } from '../model'
 import type { Clocks } from '../stages'
 
@@ -56,6 +57,15 @@ export interface Draft {
   log: SimEvent[]
   nextId: number
   lysedThisStep: number
+  /** The arena, or null while the behavioural layer is off. */
+  behaviour: BehaviourState | null
+  /**
+   * A cat ate the carrier and the `predation` transition allowed it. `stepWorld`
+   * reads this after `commit` and applies `enterFelidGut` to the committed
+   * world — a system cannot replace a whole world, and this is the one event
+   * that has to.
+   */
+  predation: boolean
 }
 
 /** A system is one stage of the step. */
@@ -89,6 +99,8 @@ export function createDraft(world: ParasiteWorld, cfg: ParasiteConfig, clocks: C
     log: world.log.slice(),
     nextId: world.nextId,
     lysedThisStep: 0,
+    behaviour: world.behaviour,
+    predation: false,
   }
 }
 
@@ -111,6 +123,7 @@ export function commit(d: Draft): ParasiteWorld {
       log,
       nextId,
       justPassaged: false,
+      behaviour: d.behaviour,
     }
   }
   return {
@@ -131,6 +144,7 @@ export function commit(d: Draft): ParasiteWorld {
     log,
     nextId,
     justPassaged: false,
+    behaviour: d.behaviour,
   }
 }
 
