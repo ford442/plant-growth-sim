@@ -50,10 +50,14 @@ export const MODES: ModeUnderTest[] = [
   },
 ]
 
-/** A new session, paused at its first step, at full quality and detail whatever the machine. */
+/**
+ * A new session, paused at its first step, at full quality and detail whatever the machine. The
+ * plants run on the page: `__lab.run` is synchronous, and the sim worker answers one tick at a
+ * time, so it would drop nearly all of a run (`network.spec.ts` loads the app with the worker).
+ */
 export async function openLab(page: Page, renderer: Renderer = 'classic'): Promise<void> {
   const query = renderer === 'webgpu' ? '&renderer=webgpu' : ''
-  await page.goto(`/?e2e=1&fresh&quality=high&lod=high${query}`)
+  await page.goto(`/?e2e=1&fresh&quality=high&lod=high&worker=off${query}`)
   await page.waitForFunction(() => window.__lab?.renderer() != null && window.__lab.frames() > 0)
 }
 
