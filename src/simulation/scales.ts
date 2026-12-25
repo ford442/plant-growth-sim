@@ -6,7 +6,7 @@
  * macro bed's far plane can share it without z-fighting.
  */
 export type ViewScale = 'macro' | 'garden' | 'architecture' | 'cellular' | 'roots'
-export type GemViewScale = 'formation' | 'crystal' | 'lattice'
+export type GemViewScale = 'formation' | 'crystal' | 'cut' | 'lattice'
 export type ParasiteViewScale = 'environment' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
 
 export interface ScaleCamera {
@@ -35,6 +35,8 @@ export const SCALE_CAMERA: Record<ViewScale, ScaleCamera> = {
 export const GEM_SCALE_CAMERA: Record<GemViewScale, ScaleCamera> = {
   formation: { position: [0, 4, 8], target: [0, 0.6, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
   crystal: { position: [0, 3, 8], target: [0, 1.2, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
+  // from further above than the crystal: a cut stone is looked at through its table
+  cut: { position: [0, 4.7, 5.9], target: [0, 1.2, 0], fov: 45, near: 0.05, far: 200, minDistance: 1.5, maxDistance: 30 },
   lattice: { position: [0, 3, 8], target: [0, -0.2, 0], fov: 45, near: 0.001, far: 100, minDistance: 0.1, maxDistance: 30 },
 }
 

@@ -4,17 +4,20 @@
  * in its chunk, not in the plant-only first load.
  */
 import { CrystalViewer } from '../../components/CrystalViewer'
+import { CutPanel } from '../../components/gem/cut/CutPanel'
 import { GemInfoPanel } from '../../components/GemInfoPanel'
 import { GeologyPanel } from '../../components/GeologyPanel'
 import { RendererPanel } from '../../components/RendererPanel'
 import { GEMSTONE_PRESETS } from '../../simulation/GemstonePresets'
 import type { GemViewScale } from '../../simulation/scales'
 import { useGemStore } from '../../stores/gemStore'
+import { useLapidaryStore } from '../../stores/lapidaryStore'
 import { useGemViewStore } from '../../stores/gemViewStore'
 import { useTimeStore } from '../../stores/timeStore'
 import { KeyLights } from '../shared/KeyLights'
 import type { ScaleProps } from '../types'
 import { GemControls } from './GemControls'
+import './runtime'
 
 export { GemstoneSelector as Selector } from '../../components/GemstoneSelector'
 
@@ -35,6 +38,7 @@ export function Sidebar({ scale }: ScaleProps<GemViewScale>) {
   return (
     <>
       <GemControls />
+      {scale === 'cut' && <CutPanel />}
       <GeologyPanel />
       <GemInfoPanel scale={scale} options={options} onOptions={setOptions} />
       <RendererPanel />
@@ -51,6 +55,28 @@ const STATUS_HUD: Record<string, string> = {
   resorbing: 'RESORBING',
 }
 
+/** The grades in short, over the view, so they can be watched while a slider further down moves. */
+function StoneHud() {
+  const stone = useLapidaryStore((s) => s.stone)
+  const cutGrade = useLapidaryStore((s) => s.quality?.grade)
+  if (!stone) return null
+  const { grade, fit } = stone
+  return (
+    <>
+      <div className="hud-item">
+        <span className="label">Yield</span>
+        <span className="value">{(fit.yield * 100).toFixed(1)}%</span>
+      </div>
+      <div className="hud-item">
+        <span className="label">Clarity · colour · cut</span>
+        <span className="value">
+          {grade.clarity.grade} · {grade.colour.grade} · {cutGrade === undefined ? '…' : (cutGrade ?? 'domed')}
+        </span>
+      </div>
+    </>
+  )
+}
+
 export function ViewportOverlay({ scale }: ScaleProps<GemViewScale>) {
   const gemstone = useGemStore((s) => s.gemstone)
   const crystalStatus = useGemStore((s) => s.crystal.status)
@@ -65,6 +91,7 @@ export function ViewportOverlay({ scale }: ScaleProps<GemViewScale>) {
         <span className="label">View</span>
         <span className="value">{scale}</span>
       </div>
+      {scale === 'cut' && <StoneHud />}
       <div className="hud-item">
         <span className="label">Sim</span>
         <span className={`value ${isPlaying ? 'playing' : ''}`}>{!isPlaying ? 'PAUSED' : STATUS_HUD[crystalStatus]}</span>

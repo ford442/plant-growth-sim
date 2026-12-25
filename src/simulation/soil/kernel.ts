@@ -17,7 +17,7 @@ import { CELL_MM, drain, evaporate, infiltrate, openPores, redistribute, takeUp 
 import type { SoilWork } from './work'
 
 const MAX_SUBSTEP = 0.1 // days
-const CA_NEED = 0.3 // root-zone calcium concentration for full nutrition
+export const CA_NEED = 0.3 // root-zone calcium concentration for full nutrition
 
 /** What a slice is stepped against. */
 export interface SoilInputs {

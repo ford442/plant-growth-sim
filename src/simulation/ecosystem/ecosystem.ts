@@ -246,7 +246,7 @@ export interface EcoGarden {
   plot: Individual[]
   soilProfile: SoilProfileId
   ecosystem: EcosystemState
-  climate?: ClimateState
+  climate?: ClimateState | undefined
   weather: WeatherState
 }
 

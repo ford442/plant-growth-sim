@@ -114,13 +114,21 @@ export function blackbodyColor(tC: number): string {
 export const incandescenceOf = (tC: number) => 0.07 * smoothstep(650, 1600, tC)
 
 /** Fraction of a zone's volume that grew fast enough to trap inclusions. */
-const trapping = (saturation: number) => smoothstep(1.15, 2.0, saturation)
+export const trapping = (saturation: number) => smoothstep(1.15, 2.0, saturation)
 
-export function gemAppearance(def: GemstoneDef, crystal: CrystalState, env: GeologyState): GemAppearance {
+/** Inclusion density (0–1) of material of which this share grew fast enough to trap some. */
+export const inclusionLoad = (def: GemstoneDef, trapped: number) => clamp01(def.look.inclusions.density * (0.35 + 0.65 * trapped))
+
+/**
+ * What the crystal looks like now. `weights` says how much of each growth zone the piece holds:
+ * by default the whole specimen, for a cut stone the volumes inside the cut (`lapidary/grade.ts`).
+ */
+export function gemAppearance(def: GemstoneDef, crystal: CrystalState, env: GeologyState, weights?: readonly number[]): GemAppearance {
   const { look, optics } = def
 
   // history: body colour and inclusion load, both volume-weighted over the zones
   const zones = zoneColors(def, crystal)
+  if (weights) zones.forEach((z, i) => (z.weight = weights[i] ?? 0))
   let body = mixColors(zones)
   let w = 0
   let trapped = 0
@@ -128,7 +136,7 @@ export function gemAppearance(def: GemstoneDef, crystal: CrystalState, env: Geol
     trapped += zones[i].weight * trapping(crystal.zones[i].saturation)
     w += zones[i].weight
   }
-  const inclusions = clamp01(look.inclusions.density * (0.35 + 0.65 * (w > 0 ? trapped / w : 0)))
+  const inclusions = inclusionLoad(def, w > 0 ? trapped / w : 0)
 
   // current conditions: reversible colour while hot
   if (look.thermochromism) {

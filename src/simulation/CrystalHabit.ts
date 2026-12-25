@@ -43,23 +43,23 @@ export interface Polyhedron {
 // Small vector helpers
 // ---------------------------------------------------------------------------
 
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a: Vec3, b: Vec3): Vec3 => [
+export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ]
 const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2])
-const normalize = (a: Vec3): Vec3 => {
+export const normalize = (a: Vec3): Vec3 => {
   const l = len(a) || 1
   return [a[0] / l, a[1] / l, a[2] / l]
 }
 
-type Mat3 = [Vec3, Vec3, Vec3] // rows
-const mul = (m: Mat3, v: Vec3): Vec3 => [dot(m[0], v), dot(m[1], v), dot(m[2], v)]
+export type Mat3 = [Vec3, Vec3, Vec3] // rows
+export const mul = (m: Mat3, v: Vec3): Vec3 => [dot(m[0], v), dot(m[1], v), dot(m[2], v)]
 
-function rotY(deg: number): Mat3 {
+export function rotY(deg: number): Mat3 {
   const r = (deg * Math.PI) / 180
   const c = Math.cos(r)
   const s = Math.sin(r)
@@ -221,20 +221,36 @@ function dedupe(points: Vec3[], tol: number): Vec3[] {
   return out
 }
 
+/** n·x ≤ d. `family` labels the face it cuts. */
+export interface HalfSpace {
+  normal: Vec3
+  d: number
+  family: number
+}
+
 /**
  * Convex polyhedron bounded by planes n·x ≤ h[family].
  * `h` holds one central distance per face family (all > 0).
  */
 export function buildPolyhedron(planes: FacePlane[], h: number[]): Polyhedron {
-  const scale = Math.max(1e-9, ...h)
+  return intersectHalfSpaces(planes.map(({ normal, family }) => ({ normal, d: h[family], family })), Math.max(1e-9, ...h))
+}
+
+/** The convex body `spaces` enclose; `scale` is about its size (it has to fit in a box 8 times that). */
+export function intersectHalfSpaces(spaces: readonly HalfSpace[], scale: number): Polyhedron {
+  return clipPolyhedron({ faces: boundingCube(scale * 8) }, spaces, scale)
+}
+
+/** What is left of a convex polyhedron inside every one of `spaces` (no faces at all if nothing is). */
+export function clipPolyhedron(poly: Polyhedron, spaces: readonly HalfSpace[], scale: number): Polyhedron {
   const eps = scale * 1e-9
   const tol = scale * 1e-7
-  let faces = boundingCube(scale * 8)
+  let faces = poly.faces
 
-  for (const plane of planes) {
+  for (const plane of spaces) {
     const n = plane.normal
-    const d = h[plane.family]
-    let clipped = false
+    const d = plane.d
+    if (!faces.some((f) => f.verts.some((v) => dot(n, v) - d > eps))) continue // all inside already
     const cap: Vec3[] = []
     const next: PolyFace[] = []
 
@@ -246,7 +262,6 @@ export function buildPolyhedron(planes: FacePlane[], h: number[]): Polyhedron {
         const prev = vs[(i + vs.length - 1) % vs.length]
         const dc = dot(n, cur) - d
         const dp = dot(n, prev) - d
-        if (dc > eps) clipped = true
         if (dc <= eps) {
           if (dp > eps) {
             const t = dp / (dp - dc)
@@ -267,7 +282,6 @@ export function buildPolyhedron(planes: FacePlane[], h: number[]): Polyhedron {
       if (loop.length >= 3) next.push({ ...face, verts: loop })
     }
 
-    if (!clipped) continue
     const capLoop = dedupe(cap, tol)
     if (capLoop.length >= 3) {
       next.push({ family: plane.family, normal: n, verts: orderLoop(capLoop, n) })
@@ -282,7 +296,7 @@ export function buildPolyhedron(planes: FacePlane[], h: number[]): Polyhedron {
 // Measurements
 // ---------------------------------------------------------------------------
 
-function faceArea(f: PolyFace): number {
+export function faceArea(f: PolyFace): number {
   let a: Vec3 = [0, 0, 0]
   const v0 = f.verts[0]
   for (let i = 1; i < f.verts.length - 1; i++) {

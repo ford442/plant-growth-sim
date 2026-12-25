@@ -76,15 +76,17 @@ export function GemInfoPanel({
 
       {scale !== 'lattice' && (
         <div className="toggle-row">
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={options.faceIndexing}
-              onChange={(e) => onOptions({ ...options, faceIndexing: e.target.checked })}
-            />
-            Face indexing
-          </label>
-          {scale === 'crystal' && (
+          {scale !== 'cut' && (
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={options.faceIndexing}
+                onChange={(e) => onOptions({ ...options, faceIndexing: e.target.checked })}
+              />
+              Face indexing
+            </label>
+          )}
+          {scale !== 'formation' && (
             <label className="toggle">
               <input
                 type="checkbox"

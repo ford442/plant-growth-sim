@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { useSimStore, type SimState } from '../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../simulation/LSystem'
 import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
 import type { HistoryRecord } from '../simulation/plantSession'
+import { disposeExportScene, downloadBuffer, exportSceneGLB } from './glb'
 import { heroScale } from './plant/heroScale'
 import { branchDetail } from './plant/branchMatrix'
 import { FLOWERS, FLOWER_PBR, flowerStep, getFlowerGeometry, writeFlowers } from './plant/flowers'
@@ -248,15 +248,6 @@ export function buildPlantExportScene(plant: MorphedPlant, colors: PlantColors, 
   return root
 }
 
-/** Release what `buildPlantExportScene` created (the materials; the shared geometry stays). */
-export function disposeExportScene(root: THREE.Object3D): void {
-  root.traverse((o) => {
-    const material = (o as THREE.Mesh).material
-    if (Array.isArray(material)) material.forEach((m) => m.dispose())
-    else material?.dispose()
-  })
-}
-
 /**
  * The hero plant as the sim holds it right now: the focused individual's species,
  * seed, development, water status and season → its shared `MorphedPlant`, re-posed to
@@ -271,12 +262,6 @@ export function buildHeroExportScene(state: SimState = useSimStore.getState()): 
   return { scene: buildPlantExportScene(plant, colors, heroScale(state.species, state.height, plant.top), seasonLook(state.species, state.phenology)), plant }
 }
 
-/** Serialise a scene to a binary glTF, with `animations` (none by default: a static file). */
-export async function exportSceneGLB(root: THREE.Object3D, animations: THREE.AnimationClip[] = []): Promise<ArrayBuffer> {
-  const exporter = new GLTFExporter()
-  return (await exporter.parseAsync(root, { binary: true, onlyVisible: true, animations })) as ArrayBuffer
-}
-
 export async function exportPlantGLB(): Promise<ArrayBuffer> {
   const { scene } = buildHeroExportScene()
   try {
@@ -288,17 +273,6 @@ export async function exportPlantGLB(): Promise<ArrayBuffer> {
 
 export async function downloadPlantGLB(filename: string) {
   downloadBuffer(await exportPlantGLB(), filename)
-}
-
-function downloadBuffer(buf: ArrayBuffer, filename: string) {
-  const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // ---------------------------------------------------------------------------

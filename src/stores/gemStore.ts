@@ -19,8 +19,8 @@ export type { GemstoneId, GeologyState }
  */
 export interface GemState {
   gemstone: GemstoneId
-  /** Switch gemstone: loads its formation conditions and reseeds the crystal. */
-  setGemstone: (g: GemstoneId) => void
+  /** Switch gemstone: loads its formation conditions (or `conditions`, where given) and reseeds the crystal in them. */
+  setGemstone: (g: GemstoneId, conditions?: Partial<GeologyState>) => void
   geology: GeologyState
   setGeology: (partial: Partial<GeologyState>) => void
   crystal: CrystalState
@@ -37,8 +37,8 @@ const defaultGemstone: GemstoneId = 'quartz'
 
 export const useGemStore = create<GemState>((set, get) => ({
   gemstone: defaultGemstone,
-  setGemstone: (gemstone) => {
-    const geology = { ...GEMSTONE_PRESETS[gemstone].defaults }
+  setGemstone: (gemstone, conditions) => {
+    const geology = { ...GEMSTONE_PRESETS[gemstone].defaults, ...conditions }
     set({ gemstone, geology, crystal: createCrystalState(gemstone, geology), clockAccumulator: 0 })
   },
   geology: { ...GEMSTONE_PRESETS[defaultGemstone].defaults },

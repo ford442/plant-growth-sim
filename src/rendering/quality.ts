@@ -30,12 +30,17 @@ export interface QualitySettings {
   /** Share of a view's branch sides and leaf-blade rows that are kept. */
   branchSides: number
   leafRows: number
+  /**
+   * Times a traced ray may bounce inside a cut stone before it is let go. 0: no tracing, the
+   * stone is drawn with the plain physical material.
+   */
+  gemBounces: number
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  low: { maxDpr: 1, shadowMapSize: 512, branchSides: 0.5, leafRows: 0.5 },
-  medium: { maxDpr: 1.25, shadowMapSize: 768, branchSides: 0.7, leafRows: 0.75 },
-  high: { maxDpr: 1.5, shadowMapSize: KEY_LIGHT_SHADOW.mapSize[0], branchSides: 1, leafRows: 1 },
+  low: { maxDpr: 1, shadowMapSize: 512, branchSides: 0.5, leafRows: 0.5, gemBounces: 0 },
+  medium: { maxDpr: 1.25, shadowMapSize: 768, branchSides: 0.7, leafRows: 0.75, gemBounces: 3 },
+  high: { maxDpr: 1.5, shadowMapSize: KEY_LIGHT_SHADOW.mapSize[0], branchSides: 1, leafRows: 1, gemBounces: 6 },
 }
 
 /** The tier the page URL pins (`?quality=low|medium|high`), or null. */

@@ -41,7 +41,7 @@ export interface ModeUnderTest {
 
 export const MODES: ModeUnderTest[] = [
   { id: 'plant', button: 'Plant', scales: { macro: 'Macro', architecture: 'Architecture', cellular: 'Cellular', roots: 'Roots' }, nodeReady: true },
-  { id: 'gem', button: 'Gem', scales: { formation: 'Formation', crystal: 'Crystal', lattice: 'Lattice' }, nodeReady: true },
+  { id: 'gem', button: 'Gem', scales: { formation: 'Formation', crystal: 'Crystal', cut: 'Cut', lattice: 'Lattice' }, nodeReady: true },
   {
     id: 'parasite',
     button: 'Parasite',
@@ -50,10 +50,14 @@ export const MODES: ModeUnderTest[] = [
   },
 ]
 
-/** A new session, paused at its first step, at full quality and detail whatever the machine. */
-export async function openLab(page: Page, renderer: Renderer = 'classic'): Promise<void> {
+/**
+ * A new session, paused at its first step, at full quality (unless told) and detail whatever the machine. The
+ * plants run on the page: `__lab.run` is synchronous, and the sim worker answers one tick at a
+ * time, so it would drop nearly all of a run (`network.spec.ts` loads the app with the worker).
+ */
+export async function openLab(page: Page, renderer: Renderer = 'classic', quality: 'low' | 'high' = 'high'): Promise<void> {
   const query = renderer === 'webgpu' ? '&renderer=webgpu' : ''
-  await page.goto(`/?e2e=1&fresh&quality=high&lod=high${query}`)
+  await page.goto(`/?e2e=1&fresh&quality=${quality}&lod=high&worker=off${query}`)
   await page.waitForFunction(() => window.__lab?.renderer() != null && window.__lab.frames() > 0)
 }
 
