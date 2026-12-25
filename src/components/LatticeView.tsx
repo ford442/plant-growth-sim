@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { motionDelta } from '../rendering/motion'
 import { useGemStore } from '../stores/gemStore'
 import type { GemstoneDef } from '../simulation/GemstonePresets'
 import type { GrowthZone } from '../simulation/CrystalGrowth'
@@ -98,10 +99,15 @@ export function LatticeView({ def }: { def: GemstoneDef }) {
   const particles = useMemo(() => {
     const hw = model.halfWidth * S
     const p = new Float32Array(PARTICLES * 3)
+    // scattered by a hash of the index, so the fluid starts the same every time
+    const r = (i: number, k: number) => {
+      const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+      return x - Math.floor(x)
+    }
     for (let i = 0; i < PARTICLES; i++) {
-      p[i * 3] = (Math.random() * 2 - 1) * hw
-      p[i * 3 + 1] = Y_BASE + 0.4 + Math.random() * 3.5
-      p[i * 3 + 2] = (Math.random() * 2 - 1) * hw
+      p[i * 3] = (r(i, 1) * 2 - 1) * hw
+      p[i * 3 + 1] = Y_BASE + 0.4 + r(i, 2) * 3.5
+      p[i * 3 + 2] = (r(i, 3) * 2 - 1) * hw
     }
     return p
   }, [model])
@@ -255,6 +261,7 @@ export function LatticeView({ def }: { def: GemstoneDef }) {
     }
     gm.instanceMatrix.needsUpdate = true
 
+    const drift = motionDelta(dt)
     // solute growth units drifting to (or away from) the surface
     const pm = particlesRef.current
     if (pm) {
@@ -263,9 +270,9 @@ export function LatticeView({ def }: { def: GemstoneDef }) {
       const speed = 0.25 + Math.min(1.5, Math.abs(crystal.radialRate) * 3)
       const active = Math.abs(crystal.velocity) > 1e-5
       for (let i = 0; i < PARTICLES; i++) {
-        let y = particles[i * 3 + 1] + (active ? dir * speed * dt : 0)
-        particles[i * 3] += (Math.random() - 0.5) * dt * 0.6
-        particles[i * 3 + 2] += (Math.random() - 0.5) * dt * 0.6
+        let y = particles[i * 3 + 1] + (active ? dir * speed * drift : 0)
+        particles[i * 3] += (Math.random() - 0.5) * drift * 0.6
+        particles[i * 3 + 2] += (Math.random() - 0.5) * drift * 0.6
         if (y < Y_BASE + 0.25) y = Y_BASE + 3.9
         if (y > Y_BASE + 4) y = Y_BASE + 0.3
         particles[i * 3 + 1] = y

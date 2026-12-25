@@ -44,7 +44,7 @@ export interface SimClientOptions {
 interface Request {
   resolve: (m: FromWorker) => void
   reject: (e: Error) => void
-  progress?: (p: ReplayProgress) => void
+  progress?: ((p: ReplayProgress) => void) | undefined
 }
 
 export class SimClient implements PlantRemote {

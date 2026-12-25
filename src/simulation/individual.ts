@@ -33,7 +33,7 @@ export interface Planting {
   x: number
   z: number
   /** Seed of its soil slice's nodules, if not the plant's own. */
-  soilSeed?: number
+  soilSeed?: number | undefined
 }
 
 /** A new seedling; `season` (null: no climate) decides whether a deciduous one goes in bare. */

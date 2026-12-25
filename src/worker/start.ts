@@ -2,6 +2,7 @@
  * Moves the plant session into the sim worker, or keeps it on the page where that is not possible.
  *
  *   ?worker=off            run on the page
+ *   ?e2e=1                 run on the page by default for synchronous test steps
  *   ?soil=js|wasm|webgpu   name the soil kernel (default: a real GPU if the page runs with
  *                          `?renderer=webgpu`, else wasm if it was built, else js)
  *
@@ -44,7 +45,7 @@ const defaultWorker = (): WorkerPort => new Worker(new URL('./sim.worker.ts', im
 export function startSimWorker(search: string = window.location.search, create: () => WorkerPort = defaultWorker): void {
   const params = new URLSearchParams(search)
   const soil = parseSoilChoice(params)
-  if (params.get('worker') === 'off') return onPage(soil, null)
+  if (params.get('worker') === 'off' || (params.has('e2e') && !params.has('worker'))) return onPage(soil, null)
 
   // shared memory needs COOP / COEP headers, which GitHub Pages cannot send (docs/design/sim-worker.md)
   const shared = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' ? createSharedFrames(frameLength(POPULATION_CAP)) : null

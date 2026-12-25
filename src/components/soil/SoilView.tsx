@@ -129,7 +129,7 @@ function RootLines({ pose }: { pose: RootPose }) {
     if (seen.current === pose.version) return
     seen.current = pose.version
 
-    const pos = geometry.attributes.position as THREE.BufferAttribute
+    const pos = geometry.attributes['position'] as THREE.BufferAttribute
     const arr = pos.array as Float32Array
     let n = 0
     for (let i = 0; i < skeleton.length; i++) {

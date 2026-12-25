@@ -62,7 +62,7 @@ export interface PlantOrigin {
   /** The climate it starts in. Absent (a link from before there was one) = hand-set weather. */
   climate?: ClimateState
   /** Start as an ecosystem: shared soil and light, births and deaths (`ecosystem/`). Absent = six plants that never meet. */
-  ecosystem?: boolean
+  ecosystem?: boolean | undefined
 }
 
 /** One input to the bed. Applied between steps, never inside one. */

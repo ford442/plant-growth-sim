@@ -37,15 +37,15 @@ export interface TransitionContext {
   immunity: number
   modifiers: Modifiers
   /** Environment: dissolved O₂ / aeration, 0–1 (sporulation needs it). */
-  oxygen?: number
+  oxygen?: number | undefined
   /** Environment: temperature, °C (sporulation stalls when cold). */
-  temperature?: number
+  temperature?: number | undefined
   /** Gut: bile salts + trypsin activity, 0–1 (drives excystation). */
-  bile?: number
+  bile?: number | undefined
   /** Is the parasite inside a parasitophorous vacuole? */
-  inVacuole?: boolean
+  inVacuole?: boolean | undefined
   /** Has the cyst wall been breached? */
-  cystRuptured?: boolean
+  cystRuptured?: boolean | undefined
 }
 
 export interface Transition {
