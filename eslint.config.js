@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'playwright-report', 'test-results'] , 'src/simulation/ecosystem/kernels/generated']},
+  // `kernels/generated` holds the emsdk build output (git-ignored, absent unless `npm run build:wasm` ran)
+  { ignores: ['dist', 'playwright-report', 'test-results', 'src/simulation/ecosystem/kernels/generated'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['src/**/*.{ts,tsx}', 'bench/**/*.ts', 'e2e/**/*.ts', 'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'eslint.config.js'],
