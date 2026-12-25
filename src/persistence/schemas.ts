@@ -5,7 +5,8 @@
  * is a compile error here until it is listed.
  *
  * What the seasons added (phenology, the climate, the wood's calendar) reads as "there were
- * none" when it is absent, so saves and links from before them open as they were.
+ * none" when it is absent, so saves and links from before them open as they were. So does the
+ * ecosystem: absent, the plants of the bed never meet.
  */
 import type { CrystalState, CrystalStatus, GrowthZone, Nucleus } from '../simulation/CrystalGrowth'
 import type { Vec3 } from '../simulation/CrystalHabit'
@@ -13,6 +14,11 @@ import type { GemstoneId, GeologyState } from '../simulation/GemstonePresets'
 import { CLIMATE_PRESET_IDS, type ClimateOffsets, type ClimatePresetId, type ClimateSettings, type ClimateState } from '../simulation/climate'
 import { IN_LEAF, type PhenologyState, type PhenoStage } from '../simulation/phenology'
 import type { Individual } from '../simulation/plot'
+import { MAX_CENSUS, MAX_LOG, type CensusRecord, type EcosystemState, type LifeEvent } from '../simulation/ecosystem/ecosystem'
+import type { EcoPlant } from '../simulation/ecosystem/member'
+import { MAX_SEED_BANK, type DeathCause, type Seed } from '../simulation/ecosystem/population'
+import { GARDEN_GRID, gridCells, type SoilGrid } from '../simulation/ecosystem/soilKernel'
+import type { SoilForcing } from '../simulation/ecosystem/volume'
 import type { HistoryRecord, JournalEntry, PlantJournal, PlantOrigin } from '../simulation/plantSession'
 import { HISTORY_CAPACITY } from '../simulation/plantSession'
 import {
@@ -24,7 +30,7 @@ import {
   type SoilProfileId,
   type SoilState,
 } from '../simulation/SoilField'
-import type { SpeciesId } from '../simulation/species'
+import { SPECIES_IDS, type SpeciesId } from '../simulation/species'
 import type {
   CambialCell,
   RadialFile,
@@ -51,6 +57,7 @@ import {
   str,
   tuple,
   u32,
+  f32,
   f64,
   SnapshotError,
   type Guard,
@@ -199,7 +206,29 @@ export const soilState = obj<SoilState>({
 /** An individual id: short, printable. */
 export const individualId = str(32)
 
-export const individual = obj<Individual>({
+const ecoPlant = obj<EcoPlant>({
+  light: range(0, 1),
+  lightMean: range(0, 1),
+  supply: range(0, 1),
+  nutrient: range(0, 1),
+  reach: range(0, 1e9),
+  demand: range(0, 1e9),
+  rootDepth: range(0, 10),
+  reserve: range(0, 1),
+  lifespan: range(0, 1e6),
+  ripe: bool,
+  offspring: count,
+  parent: nullable(individualId),
+  generation: count,
+})
+
+/**
+ * An individual as saved. In an ecosystem most slices have never been looked at, so they are what
+ * `createSoilState` gives: only its nodule seed is written.
+ */
+export type SavedIndividual = Omit<Individual, 'soil'> & { soil: SoilState | { fresh: number } }
+
+export const individual = obj<SavedIndividual>({
   id: individualId,
   seed: u32,
   x: num,
@@ -215,8 +244,59 @@ export const individual = obj<Individual>({
   lsystemProgress: range(0, 1000),
   phenology: defaulted(phenologyState, IN_LEAF),
   tissue: tissueState,
-  soil: soilState,
+  soil: (v, p) => (typeof v === 'object' && v !== null && 'fresh' in v ? obj<{ fresh: number }>({ fresh: rngState })(v, p) : soilState(v, p)),
+  eco: optional(ecoPlant),
 })
+
+// --- the ecosystem ------------------------------------------------------------------
+
+const soilGrid: Guard<SoilGrid> = (v, p) => {
+  const g = obj<SoilGrid>({ nx: int(4, GARDEN_GRID.nx), nz: int(1, GARDEN_GRID.nz), nk: int(1, GARDEN_GRID.nk) })(v, p)
+  if (g.nx % 4 !== 0) throw new SnapshotError(`${p}.nx: expected a multiple of 4`)
+  return g
+}
+
+const seed = obj<Seed>({
+  n: count,
+  species: speciesId,
+  seed: u32,
+  parent: individualId,
+  generation: count,
+  x: range(-100, 100),
+  z: range(-100, 100),
+  day: num,
+})
+
+const lifeEvent = obj<LifeEvent>({
+  day: num,
+  id: individualId,
+  species: speciesId,
+  what: oneOf<'born' | DeathCause>({ born: true, starved: true, old: true, withered: true, felled: true }),
+  parent: optional(individualId),
+})
+
+/** The ecosystem as saved. The last step's uptake is only a picture and comes back with the next one. */
+export type SavedEcosystem = Omit<EcosystemState, 'fields'> & { fields: Pick<EcosystemState['fields'], 'water' | 'solute'> }
+
+export const ecosystemState: Guard<SavedEcosystem> = (v, p) => {
+  const grid = soilGrid((v as { grid?: unknown } | null)?.grid, `${p}.grid`)
+  const cells = gridCells(grid)
+  return obj<SavedEcosystem>({
+    grid: soilGrid,
+    seed: u32,
+    fields: obj<SavedEcosystem['fields']>({ water: f32(cells, 0, 2), solute: f32(cells, 0, 1e6) }),
+    forcing: obj<SoilForcing>({ rain: range(0, 1e4), drying: range(0, 1e3), temperature: range(-60, 70) }),
+    tick: int(0, 6),
+    settled: count,
+    nextId: count,
+    shed: count,
+    seedBank: arr(seed, MAX_SEED_BANK),
+    births: count,
+    deaths: count,
+    log: arr(lifeEvent, MAX_LOG),
+    census: arr(obj<CensusRecord>({ day: count, counts: tuple(count, SPECIES_IDS.length) }), MAX_CENSUS),
+  })(v, p)
+}
 
 export const historyRecord = obj<HistoryRecord>({
   day: count,
@@ -232,7 +312,7 @@ export const historyRecord = obj<HistoryRecord>({
 
 export const history = arr(historyRecord, HISTORY_CAPACITY)
 
-export const plantOrigin = obj<PlantOrigin>({ species: speciesId, soilProfile: soilProfileId, weather, climate: optional(climateState) })
+export const plantOrigin = obj<PlantOrigin>({ species: speciesId, soilProfile: soilProfileId, weather, climate: optional(climateState), ecosystem: optional(bool) })
 
 const journalEntry: Guard<JournalEntry> = (v, p) => {
   const kind = (v as { kind?: unknown } | null)?.kind
@@ -249,8 +329,12 @@ const journalEntry: Guard<JournalEntry> = (v, p) => {
       return obj<Extract<JournalEntry, { kind: 'replant' }>>({ kind: literal('replant'), step: count, species: speciesId })(v, p)
     case 'soil':
       return obj<Extract<JournalEntry, { kind: 'soil' }>>({ kind: literal('soil'), step: count, soilProfile: soilProfileId })(v, p)
+    case 'ecosystem':
+      return obj<Extract<JournalEntry, { kind: 'ecosystem' }>>({ kind: literal('ecosystem'), step: count, on: bool })(v, p)
+    case 'remove':
+      return obj<Extract<JournalEntry, { kind: 'remove' }>>({ kind: literal('remove'), step: count, id: individualId })(v, p)
     default:
-      return oneOf({ weather: true, climate: true, species: true, focus: true, replant: true, soil: true })(kind, `${p}.kind`) as never
+      return oneOf({ weather: true, climate: true, species: true, focus: true, replant: true, soil: true, ecosystem: true, remove: true })(kind, `${p}.kind`) as never
   }
 }
 

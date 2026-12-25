@@ -166,7 +166,7 @@ export async function replayRecipe(recipe: ShareRecipe, opts: ReplayOptions = {}
   for (;;) {
     const r = it.next()
     if (r.done) {
-      useSimStore.setState({ ...r.value, journal: recipe.journal, clockAccumulator: 0 })
+      useSimStore.getState().load({ ...r.value, journal: recipe.journal, clockAccumulator: 0 })
       opts.onProgress?.({ done: recipe.steps, total: recipe.steps })
       return
     }

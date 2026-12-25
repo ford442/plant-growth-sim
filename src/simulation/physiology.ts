@@ -412,8 +412,19 @@ export function stepPhysiology(
   days: number,
   season: SeasonInput | null = null,
 ): PhysiologyState {
-  const p = SPECIES_PHYSIOLOGY[plant.species]
   const { rate } = growthFactors(plant.species, weather, plant.waterStatus, plant.nutrientStatus, plant.phenology)
+  return growBy(plant, weather, rate, days, season)
+}
+
+/** {@link stepPhysiology} at a growth rate the caller has already worked out. */
+export function growBy(
+  plant: PhysiologyState,
+  weather: Pick<PhysiologyWeather, 'temperature'>,
+  rate: number,
+  days: number,
+  season: SeasonInput | null,
+): PhysiologyState {
+  const p = SPECIES_PHYSIOLOGY[plant.species]
   const growth = days * BIOMASS_PER_DAY * rate
   const h = plant.height
   const height = Math.min(p.heightMax, Math.max(h, h + days * rate * p.heightRate * h * (1 - h / p.heightMax)))

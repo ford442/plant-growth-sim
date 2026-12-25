@@ -18,7 +18,12 @@
  * GLB time-lapse read it; nothing in the simulation does.
  */
 import { createSeedling, PLANT_STEP_DAYS, type PlantFields } from './clock'
-import { createPlot, focusFields, plantIndividual, stepGarden, syncFocus, type GardenSnapshot } from './plot'
+import { createPlot, focusFields, nearestTo, sliceNow, soilSeedOf, stepGarden, syncFocus, type GardenOptions, type GardenSnapshot, type Individual } from './plot'
+import { createEcosystem, joinEcosystem, leaveEcosystem, removeMember, type EcosystemState } from './ecosystem/ecosystem'
+import { createMember } from './ecosystem/member'
+import type { SoilGrid } from './ecosystem/soilKernel'
+import { createVolume } from './ecosystem/volume'
+import { createIndividual } from './individual'
 import { createSoilState, type SoilProfileId } from './SoilField'
 import type { SpeciesId } from './species'
 import { climateWeather, MANUAL_CLIMATE, seasonOf, type ClimateSettings, type ClimateState } from './climate'
@@ -56,6 +61,8 @@ export interface PlantOrigin {
   weather: WeatherState
   /** The climate it starts in. Absent (a link from before there was one) = hand-set weather. */
   climate?: ClimateState
+  /** Start as an ecosystem: shared soil and light, births and deaths (`ecosystem/`). Absent = six plants that never meet. */
+  ecosystem?: boolean
 }
 
 /** One input to the bed. Applied between steps, never inside one. */
@@ -66,6 +73,8 @@ export type PlantEvent =
   | { kind: 'focus'; id: string }
   | { kind: 'replant'; species: SpeciesId }
   | { kind: 'soil'; soilProfile: SoilProfileId }
+  | { kind: 'ecosystem'; on: boolean }
+  | { kind: 'remove'; id: string }
 
 /** An event stamped with the step count at which it was applied (before that step ran). */
 export type JournalEntry = PlantEvent & { step: number }
@@ -83,6 +92,7 @@ export interface PlantSession extends GardenSnapshot {
   history: HistoryRecord[]
   /** The calendar and the weather generator (`climate.ts`); `manual` when the weather is set by hand. */
   climate: ClimateState
+  ecosystem: EcosystemState | null
 }
 
 /** The focused plant now, as a history record for `day`. */
@@ -112,7 +122,7 @@ export function appendHistory(history: readonly HistoryRecord[], record: History
  * A fresh run: what the first load and `reset` give. Slot 0 is the focus; its
  * tissue and soil are the slot's own objects.
  */
-export function createPlantSession(origin: PlantOrigin): PlantSession & PlantFields {
+export function createPlantSession(origin: PlantOrigin, grid?: SoilGrid): PlantSession & PlantFields {
   const { species, soilProfile, climate = MANUAL_CLIMATE } = origin
   const weather = climate.manual ? origin.weather : climateWeather(climate)
   const plot = createPlot(species, soilProfile, seasonOf(climate))
@@ -129,8 +139,30 @@ export function createPlantSession(origin: PlantOrigin): PlantSession & PlantFie
     soil: plot[0].soil,
     steps: 0,
     history: [] as HistoryRecord[],
+    ecosystem: null,
   }
-  return { ...base, history: [historyRecord(base, 0)] }
+  const run = origin.ecosystem ? setEcosystem(base, true, grid) : base
+  return { ...run, history: [historyRecord(run, 0)] }
+}
+
+/** Turn the bed into an ecosystem (its soil new, its plants as they are), or back into plants that never meet. */
+function setEcosystem<S extends GardenSnapshot>(s: S, on: boolean, grid?: SoilGrid): S {
+  if (Boolean(s.ecosystem) === on) return s
+  const plot = syncFocus(s.plot, s.focusId, s)
+  if (!on) return withFocus({ ...s, ecosystem: null, plot: leaveEcosystem(plot) }, s.focusId)
+  // the climate's seed is the root of everything that is left to chance
+  return withFocus({ ...s, ecosystem: createEcosystem(plot, s.soilProfile, (s.climate ?? MANUAL_CLIMATE).seed, grid), plot: joinEcosystem(plot) }, s.focusId)
+}
+
+/** Focus a plant of the bed (whose slots are in sync): its fields go to the top level, its slice is brought up to date. */
+function withFocus<S extends GardenSnapshot>(s: S, id: string): S {
+  let target = s.plot.find((p) => p.id === id)!
+  let { plot } = s
+  if (s.ecosystem) {
+    target = { ...target, soil: sliceNow(target, s.ecosystem) }
+    plot = plot.map((p) => (p.id === id ? target : p))
+  }
+  return { ...s, plot, focusId: id, ...focusFields(target) }
 }
 
 /** Every plant in the bed (and the focus at the top level) with a new phenology. */
@@ -175,31 +207,44 @@ export function applyPlantEvent<S extends GardenSnapshot>(s: S, ev: PlantEvent):
     }
     case 'climate':
       return setClimate(s, ev.settings)
-    case 'species':
+    case 'species': {
+      if (s.species === ev.species) return s
       // the stepper reads `species` from the state it steps, so this is also the swap of the physiology table
       // (and, in a climate, of its year: an evergreen has no use for an oak's dormancy)
-      return s.species === ev.species
-        ? s
-        : { ...s, species: ev.species, phenology: plantedPhenology(SPECIES_PHYSIOLOGY[ev.species].phenology, seasonOf(s.climate)) }
+      const next = { ...s, species: ev.species, phenology: plantedPhenology(SPECIES_PHYSIOLOGY[ev.species].phenology, seasonOf(s.climate)) }
+      if (!s.ecosystem) return next
+      // …and of how long it lives
+      const plot = s.plot.map((p) => (p.id === s.focusId ? { ...p, eco: { ...p.eco!, lifespan: createMember(ev.species, p.seed).lifespan, ripe: false } } : p))
+      return { ...next, plot }
+    }
     case 'focus': {
       if (ev.id === s.focusId) return s
       const plot = syncFocus(s.plot, s.focusId, s)
-      const target = plot.find((p) => p.id === ev.id)
-      if (!target) return s
-      return { ...s, plot, focusId: ev.id, ...focusFields(target) }
+      return plot.some((p) => p.id === ev.id) ? withFocus({ ...s, plot }, ev.id) : s
     }
     case 'replant': {
-      const slot = s.plot.findIndex((p) => p.id === s.focusId)
-      if (slot < 0) return s
-      const fresh = plantIndividual(slot, ev.species, s.soilProfile, seasonOf(s.climate))
-      return { ...s, plot: s.plot.map((p, i) => (i === slot ? fresh : p)), ...focusFields(fresh) }
+      const old = s.plot.find((p) => p.id === s.focusId)
+      if (!old) return s
+      // the same spot and the same seed: replanting gives the same leaves back
+      const { id, seed, x, z } = old
+      const fresh: Individual = createIndividual({ id, species: ev.species, seed, x, z, soilSeed: soilSeedOf(id) }, s.soilProfile, seasonOf(s.climate))
+      if (s.ecosystem) fresh.eco = createMember(ev.species, seed)
+      return withFocus({ ...s, plot: s.plot.map((p) => (p === old ? fresh : p)) }, id)
     }
     case 'soil': {
-      const plot = syncFocus(s.plot, s.focusId, s).map((ind, slot) => ({
-        ...ind,
-        soil: createSoilState(ev.soilProfile, ind.species, slot === 0 ? undefined : ind.seed),
-      }))
-      return { ...s, soilProfile: ev.soilProfile, plot, soil: plot.find((ind) => ind.id === s.focusId)!.soil }
+      const plot = syncFocus(s.plot, s.focusId, s).map((ind) => ({ ...ind, soil: createSoilState(ev.soilProfile, ind.species, soilSeedOf(ind.id) ?? ind.seed) }))
+      const { ecosystem: eco, focusId } = s
+      const ecosystem = eco && { ...eco, fields: createVolume(eco.grid, ev.soilProfile, eco.seed) }
+      return withFocus({ ...s, soilProfile: ev.soilProfile, plot, ecosystem }, focusId)
+    }
+    case 'ecosystem':
+      return setEcosystem(s, ev.on)
+    case 'remove': {
+      // (only an ecosystem has a bed that can lose a plant, and never its last one)
+      if (!s.ecosystem || s.plot.length < 2 || !s.plot.some((p) => p.id === ev.id)) return s
+      const garden = { ...s, plot: syncFocus(s.plot, s.focusId, s), ecosystem: s.ecosystem }
+      const next = removeMember(garden, ev.id, 'felled', s.climate && !s.climate.manual ? s.climate.day : s.time)
+      return withFocus(next, ev.id === s.focusId ? nearestTo(garden.plot, ev.id, next.plot).id : s.focusId)
     }
   }
 }
@@ -226,8 +271,8 @@ export function journalEvent(journal: PlantJournal, ev: PlantEvent, step: number
  * One fixed step of the session: the bed (`stepGarden`), the step count, and a
  * history record whenever the count completes a day. Pure.
  */
-export function stepSession<S extends PlantSession>(s: S, days: number = PLANT_STEP_DAYS): S {
-  const next = stepGarden(s, days)
+export function stepSession<S extends PlantSession>(s: S, days: number = PLANT_STEP_DAYS, options?: GardenOptions): S {
+  const next = stepGarden(s, days, options)
   const steps = s.steps + 1
   const history = steps % STEPS_PER_DAY === 0 ? appendHistory(s.history, historyRecord(next, steps / STEPS_PER_DAY)) : s.history
   return { ...s, ...next, steps, history }
@@ -249,6 +294,7 @@ export function* replayPlantSteps(
   journal: PlantJournal,
   steps: number,
   chunk = STEPS_PER_DAY * 5,
+  options?: GardenOptions,
 ): Generator<ReplayProgress, PlantSession & PlantFields, void> {
   let s = createPlantSession(journal.origin)
   const events = journal.events
@@ -256,15 +302,15 @@ export function* replayPlantSteps(
   for (let i = 0; i <= steps; i++) {
     while (e < events.length && events[e].step === i) s = applyPlantEvent(s, events[e++])
     if (i === steps) break
-    s = stepSession(s)
+    s = stepSession(s, PLANT_STEP_DAYS, options)
     if ((i + 1) % chunk === 0) yield { done: i + 1, total: steps }
   }
   return s
 }
 
 /** {@link replayPlantSteps} run to the end in one go. */
-export function replayPlant(journal: PlantJournal, steps: number): PlantSession & PlantFields {
-  const it = replayPlantSteps(journal, steps, Number.MAX_SAFE_INTEGER)
+export function replayPlant(journal: PlantJournal, steps: number, options?: GardenOptions): PlantSession & PlantFields {
+  const it = replayPlantSteps(journal, steps, Number.MAX_SAFE_INTEGER, options)
   for (;;) {
     const r = it.next()
     if (r.done) return r.value

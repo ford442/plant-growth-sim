@@ -1,0 +1,52 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden garden > twenty years from one seed 1`] = `
+[
+  "year 2: sunflower 4, oak 1, rose 2, fern 1, bamboo 1, ivy 1; 6 standing, 5 born, 5 died, 110 seeds shed",
+  "year 4: sunflower 17, oak 1, rose 5, fern 3, bamboo 3, ivy 3; 15 standing, 44 born, 35 died, 611 seeds shed",
+  "year 6: sunflower 11, oak 1, rose 7, fern 5, bamboo 3, ivy 5; 21 standing, 74 born, 59 died, 1170 seeds shed",
+  "year 8: sunflower 1, oak 1, rose 12, fern 7, bamboo 3, ivy 8; 31 standing, 92 born, 67 died, 1710 seeds shed",
+  "year 10: sunflower 0, oak 2, rose 12, fern 7, bamboo 3, ivy 8; 32 standing, 93 born, 67 died, 2305 seeds shed",
+  "year 12: sunflower 0, oak 2, rose 12, fern 7, bamboo 3, ivy 8; 29 standing, 93 born, 70 died, 2920 seeds shed",
+  "year 14: sunflower 0, oak 3, rose 10, fern 6, bamboo 2, ivy 9; 28 standing, 99 born, 77 died, 3484 seeds shed",
+  "year 16: sunflower 0, oak 5, rose 9, fern 8, bamboo 1, ivy 8; 28 standing, 105 born, 83 died, 3979 seeds shed",
+  "year 18: sunflower 0, oak 5, rose 8, fern 8, bamboo 1, ivy 10; 32 standing, 111 born, 85 died, 4514 seeds shed",
+  "year 20: sunflower 0, oak 6, rose 6, fern 7, bamboo 1, ivy 12; 31 standing, 115 born, 90 died, 5066 seeds shed",
+]
+`;
+
+exports[`golden garden > twenty years from one seed 2`] = `
+[
+  "p1 oak, child 0 of the first bed, 7.00 m",
+  "p29 ivy, child 2 of p12, 3.00 m",
+  "p48 bamboo, child 1 of p4, 5.00 m",
+  "p50 ivy, child 2 of p12, 3.00 m",
+  "p84 ivy, child 3 of p29, 3.00 m",
+  "p90 rose, child 2 of p28, 1.80 m",
+  "p91 fern, child 3 of p30, 1.20 m",
+  "p92 ivy, child 3 of p63, 3.00 m",
+  "p96 ivy, child 1 of p5, 3.00 m",
+  "p98 oak, child 1 of p1, 7.00 m",
+  "p99 ivy, child 4 of p84, 3.00 m",
+  "p100 fern, child 1 of p3, 1.20 m",
+  "p102 oak, child 1 of p1, 6.99 m",
+  "p103 rose, child 2 of p23, 1.80 m",
+  "p104 ivy, child 4 of p84, 3.00 m",
+  "p105 oak, child 1 of p1, 7.00 m",
+  "p106 oak, child 2 of p98, 6.70 m",
+  "p107 fern, child 2 of p80, 1.20 m",
+  "p108 fern, child 2 of p74, 1.20 m",
+  "p109 fern, child 2 of p74, 1.20 m",
+  "p110 rose, child 4 of p93, 1.80 m",
+  "p111 ivy, child 4 of p84, 2.99 m",
+  "p112 ivy, child 3 of p29, 2.85 m",
+  "p113 fern, child 3 of p108, 1.20 m",
+  "p114 ivy, child 4 of p92, 3.00 m",
+  "p115 rose, child 3 of p90, 1.79 m",
+  "p116 rose, child 3 of p90, 1.70 m",
+  "p117 oak, child 2 of p102, 1.03 m",
+  "p118 ivy, child 3 of p50, 2.50 m",
+  "p119 fern, child 2 of p74, 0.99 m",
+  "p120 ivy, child 2 of p96, 0.45 m",
+]
+`;

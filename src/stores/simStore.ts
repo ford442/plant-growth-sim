@@ -3,6 +3,7 @@ import { advanceClock } from '../simulation/clock'
 import { createClimate, MANUAL_CLIMATE, restartClimate, type ClimateSettings, type ClimateState } from '../simulation/climate'
 import type { PhenologyState } from '../simulation/phenology'
 import type { Individual } from '../simulation/plot'
+import type { EcosystemState } from '../simulation/ecosystem/ecosystem'
 import {
   applyPlantEvent,
   createPlantSession,
@@ -81,8 +82,21 @@ export interface SimState {
   climate: ClimateState
   /** Change the preset or the offsets, or switch between the generator and manual weather. */
   setClimate: (partial: Partial<ClimateSettings>) => void
-  /** Start a new run on 1 April in a temperate climate. */
+  /** Start a new run on 1 April in a temperate climate, as an ecosystem. */
   startSeasons: () => void
+
+  /**
+   * The shared soil and canopy, the seeds in the ground and the census
+   * (`simulation/ecosystem/`), or null: six plants that never meet. Like the climate, off in a
+   * store nobody told otherwise and on in a new session.
+   */
+  ecosystem: EcosystemState | null
+  setEcosystem: (on: boolean) => void
+  /** Take a plant out of the ecosystem (its neighbours get its light and water). Never the last one. */
+  removePlant: (id: string) => void
+
+  /** Replace the whole plant session: a restored save, a replayed link, a new run. */
+  load: (run: PlantRun) => void
 
   // plant status (simplified for now)
   age: number // days
@@ -124,6 +138,9 @@ const defaultWeather: WeatherState = {
 
 const defaultSoil: SoilProfileId = 'loam'
 
+/** A plant session with its inputs and its part-step: everything {@link SimState.load} puts in place. */
+export type PlantRun = PlantSession & Pick<SimState, 'journal' | 'clockAccumulator'>
+
 /** The slice of store state one plant step reads and writes (no actions). */
 export function snapshotOf(s: SimState): PlantSession {
   return {
@@ -147,11 +164,12 @@ export function snapshotOf(s: SimState): PlantSession {
     soil: s.soil,
     steps: s.steps,
     history: s.history,
+    ecosystem: s.ecosystem,
   }
 }
 
 /** A run from `origin`, with an empty journal: the first load and `reset`. */
-function freshRun(origin: PlantOrigin) {
+function freshRun(origin: PlantOrigin): PlantRun {
   return { ...createPlantSession(origin), journal: { origin, events: [] }, clockAccumulator: 0 }
 }
 
@@ -183,8 +201,11 @@ export const useSimStore = create<SimState>((set, get) => {
     },
     startSeasons: () => {
       const { species, soilProfile, weather } = get()
-      set(freshRun({ species, soilProfile, weather, climate: createClimate() }))
+      get().load(freshRun({ species, soilProfile, weather, climate: createClimate(), ecosystem: true }))
     },
+    setEcosystem: (on) => input({ kind: 'ecosystem', on }),
+    removePlant: (id) => input({ kind: 'remove', id }),
+    load: (run) => set(run),
     setSoilProfile: (soilProfile) => input({ kind: 'soil', soilProfile }),
 
     tick: (dt) => {
@@ -201,9 +222,9 @@ export const useSimStore = create<SimState>((set, get) => {
     },
     reset: () => {
       useTimeStore.getState().play()
-      const { species, soilProfile, weather, climate } = get()
+      const { species, soilProfile, weather, climate, ecosystem } = get()
       // slot 0 is the focus after a reset; the journal starts again from here (and the calendar from 1 April)
-      set(freshRun({ species, soilProfile, weather, climate: restartClimate(climate) }))
+      get().load(freshRun({ species, soilProfile, weather, climate: restartClimate(climate), ecosystem: ecosystem !== null || undefined }))
     },
   }
 })

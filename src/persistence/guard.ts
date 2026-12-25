@@ -115,10 +115,19 @@ export function f64(length: number): Guard<Float64Array> {
   }
 }
 
+/** A `Float32Array` of exactly `length` values in [lo, hi]. */
+export function f32(length: number, lo: number, hi: number): Guard<Float32Array> {
+  return (v, p) => {
+    if (!(v instanceof Float32Array) || v.length !== length) return fail(p, `${length} numbers`)
+    for (let i = 0; i < v.length; i++) if (!(v[i] >= lo && v[i] <= hi)) fail(`${p}[${i}]`, `a number in [${lo}, ${hi}]`)
+    return v
+  }
+}
+
 export type Shape<T> = { [K in keyof T]-?: Guard<T[K]> }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Float64Array)
+  typeof v === 'object' && v !== null && !Array.isArray(v) && !ArrayBuffer.isView(v)
 
 /**
  * An object with exactly the fields of `shape` (an unknown field is refused, so a

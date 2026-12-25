@@ -28,3 +28,6 @@ dist-ssr
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# The WASM soil kernel, built from native/ (`npm run build:wasm`): no binaries in the repository
+src/simulation/ecosystem/kernels/generated

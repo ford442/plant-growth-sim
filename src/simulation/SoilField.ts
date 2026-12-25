@@ -260,16 +260,16 @@ export const MINERALS: Record<SoilMineral, MineralDef> = {
 // ---------------------------------------------------------------------------
 
 const MAX_SUBSTEP = 0.1 // days
-const WILT = 0.16 // relative saturation below which roots cannot pull water
+export const WILT = 0.16 // relative saturation below which roots cannot pull water
 const CELL_MM = CELL_H * 1000 // mm of soil per cell height
-const EVAP = 4 // mm/day potential surface evaporation
-const DEMAND = 7 // mm/day transpiration per m² of canopy for a full-size plant in full sun
-const K_ROOT = 4 // mm/day uptake per unit root density in moist soil
-const DIFF_WATER = 0.7 // 1/day capillary redistribution
-const DIFF_SOLUTE = 0.25 // 1/day solute diffusion
+export const EVAP = 4 // mm/day potential surface evaporation
+export const DEMAND = 7 // mm/day transpiration per m² of canopy for a full-size plant in full sun
+export const K_ROOT = 4 // mm/day uptake per unit root density in moist soil
+export const DIFF_WATER = 0.7 // 1/day capillary redistribution
+export const DIFF_SOLUTE = 0.25 // 1/day solute diffusion
 const EXCHANGE_RATE = 1.5 // 1/day solution ↔ exchange pool
-const CA_NEED = 0.3 // root-zone calcium concentration for full nutrition
-const CA_UPTAKE = 0.25 // calcium taken per unit water uptake per unit concentration (the rest piles up at the root surface)
+export const CA_NEED = 0.3 // root-zone calcium concentration for full nutrition
+export const CA_UPTAKE = 0.25 // calcium taken per unit water uptake per unit concentration (the rest piles up at the root surface)
 const SI_UPTAKE = 0.35 // silica taken up with the transpiration stream (phytoliths)
 const ROOT_ACID = 2 // silicate weathering boost from root exudates (× root density)
 const PCO2_ROOT = 3 // rhizosphere pCO₂ boost (× root density × activity)
@@ -281,8 +281,8 @@ export const HARDPAN = 0.5 // cement fraction roots cannot penetrate
 const NUCLEATION_S = 1.03 // below this no new nodules
 export const MAX_NODULES = 40
 export const MAX_NODULE_RADIUS = 48 // mm
-const ROOT_SPEED = 0.07 // m/day root front advance at growth rate 1
-const SEEDLING_ROOT_DEPTH = 0.3 // m
+export const ROOT_SPEED = 0.07 // m/day root front advance at growth rate 1
+export const SEEDLING_ROOT_DEPTH = 0.3 // m
 const MIN_SPREAD = 0.35 // m
 
 // ---------------------------------------------------------------------------
