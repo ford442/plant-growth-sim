@@ -45,14 +45,14 @@ describe('the parasite part of a snapshot', () => {
     const raw = encode(saved)
 
     const file = JSON.parse(serializeSnapshot(toSnapshot())) as { sections: Record<string, unknown> }
-    expect(file.sections.parasite).toBeUndefined() // not registered yet: nothing to capture
-    file.sections.parasite = raw
+    expect(file.sections['parasite']).toBeUndefined() // not registered yet: nothing to capture
+    file.sections['parasite'] = raw
 
     useParasiteStore.getState().reroll()
     applySnapshot(readSnapshot(JSON.stringify(file)))
     expect(pendingSection('parasite')).toEqual(raw)
     // an autosave now still carries it
-    expect(toSnapshot().sections.parasite).toEqual(raw)
+    expect(toSnapshot().sections['parasite']).toEqual(raw)
     // the store is untouched until the chunk loads…
     expect(useParasiteStore.getState().seed).not.toBe(saved.seed)
 

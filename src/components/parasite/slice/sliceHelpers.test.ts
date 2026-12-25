@@ -51,7 +51,7 @@ describe('describeCyst', () => {
   })
 
   it('marks a cyst at the 1 024 cap as full', () => {
-    expect(Object.fromEntries(describeCyst({ ...base, bradyzoites: CYST_MAX_BRADYZOITES }).rows).Bradyzoites).toMatch(/full/)
+    expect(Object.fromEntries(describeCyst({ ...base, bradyzoites: CYST_MAX_BRADYZOITES }).rows)['Bradyzoites']).toMatch(/full/)
   })
 })
 

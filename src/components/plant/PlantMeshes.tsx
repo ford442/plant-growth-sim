@@ -11,7 +11,7 @@ interface Props {
   detail: PlantDetail
   colors: PlantColors
   /** The TSL leaf when the view has one loaded; otherwise the classic one (`leafMaterial.ts`) in `colors.leaf`. */
-  leafMaterial?: THREE.Material | null
+  leafMaterial?: THREE.Material | null | undefined
   /** Hands the layers to the view, whose one `useFrame` keeps them up to date (null on unmount). */
   onLayers: (layers: PlantLayers | null) => void
 }

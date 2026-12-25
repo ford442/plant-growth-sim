@@ -77,7 +77,7 @@ function noise3(x: number, y: number, z: number): number {
 }
 
 function roughen(g: THREE.BufferGeometry, amp: number, keepTop?: number) {
-  const p = g.attributes.position as THREE.BufferAttribute
+  const p = g.attributes['position'] as THREE.BufferAttribute
   const v = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i)
@@ -100,7 +100,7 @@ function Substrate({ kind, color }: { kind: SubstrateKind; color: string }) {
       const inner = new THREE.SphereGeometry(GEODE_RADIUS + 0.02, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)
       const rim = new THREE.RingGeometry(GEODE_RADIUS, GEODE_RADIUS + 1.0, 96, 6)
       // agate banding as vertex colours
-      const pos = rim.attributes.position as THREE.BufferAttribute
+      const pos = rim.attributes['position'] as THREE.BufferAttribute
       const cols = new Float32Array(pos.count * 3)
       const c = new THREE.Color()
       for (let i = 0; i < pos.count; i++) {
@@ -123,7 +123,7 @@ function Substrate({ kind, color }: { kind: SubstrateKind; color: string }) {
 
   useEffect(() => () => Object.values(parts).forEach((g) => g.dispose()), [parts])
 
-  if ('outer' in parts) {
+  if (parts.outer) {
     return (
       <group>
         <mesh geometry={parts.outer} receiveShadow>
@@ -460,7 +460,7 @@ const CRYSTAL_Y = 1.25
 function GradientDome() {
   const geo = useMemo(() => {
     const g = new THREE.SphereGeometry(24, 48, 32)
-    const pos = g.attributes.position as THREE.BufferAttribute
+    const pos = g.attributes['position'] as THREE.BufferAttribute
     const cols = new Float32Array(pos.count * 3)
     const c = new THREE.Color()
     for (let i = 0; i < pos.count; i++) {

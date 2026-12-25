@@ -43,6 +43,8 @@ describe('project toolchain', () => {
         strict: true,
         noUnusedLocals: true,
         noUnusedParameters: true,
+        exactOptionalPropertyTypes: true,
+        noPropertyAccessFromIndexSignature: true,
         noEmit: true,
       })
       expect(parseConfig(name).options.paths).toBeUndefined()

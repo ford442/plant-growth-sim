@@ -127,7 +127,7 @@ describe('codec', () => {
 
   it('never builds a prototype from a "__proto__" key', () => {
     const back = decode(JSON.parse('{"__proto__": {"polluted": true}}')) as Record<string, unknown>
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined()
     expect(Object.getPrototypeOf(back)).toBe(Object.prototype)
   })
 })
@@ -135,7 +135,7 @@ describe('codec', () => {
 describe('versions and migrations', () => {
   it('refuses a file from a newer version with a readable message', () => {
     const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
-    file.version = SNAPSHOT_VERSION + 1
+    file['version'] = SNAPSHOT_VERSION + 1
     expect(() => readSnapshot(JSON.stringify(file))).toThrow(/newer version.*v2.*reads up to v1/)
   })
 
@@ -147,28 +147,28 @@ describe('versions and migrations', () => {
     // A pretend v2: the plant section's `weather` moved under `climate`, and the
     // speed became "days per minute". Its reader undoes both before the sections see it.
     const toV2: Migration = (f) => {
-      const sections = f.sections as { plant: { weather: unknown } }
+      const sections = f['sections'] as { plant: { weather: unknown } }
       const { weather, ...plant } = sections.plant
       return {
         ...f,
         version: 2,
-        time: { ...(f.time as object), speed: (f.time as { speed: number }).speed * 60 },
-        sections: { ...(f.sections as object), plant: { ...plant, climate: { weather } } },
+        time: { ...(f['time'] as object), speed: (f['time'] as { speed: number }).speed * 60 },
+        sections: { ...(f['sections'] as object), plant: { ...plant, climate: { weather } } },
       } as SnapshotJson
     }
     const fromV2 = (f: SnapshotJson): SnapshotJson => {
-      const sections = f.sections as { plant: { climate: { weather: unknown } } }
+      const sections = f['sections'] as { plant: { climate: { weather: unknown } } }
       const { climate, ...plant } = sections.plant
       return {
         ...f,
-        time: { ...(f.time as object), speed: (f.time as { speed: number }).speed / 60 },
-        sections: { ...(f.sections as object), plant: { ...plant, weather: climate.weather } },
+        time: { ...(f['time'] as object), speed: (f['time'] as { speed: number }).speed / 60 },
+        sections: { ...(f['sections'] as object), plant: { ...plant, weather: climate.weather } },
       } as SnapshotJson
     }
     const policy = { current: 2, migrations: { 1: toV2 } }
     const migrated = migrate(JSON.parse(v1) as SnapshotJson, policy)
-    expect(migrated.version).toBe(2)
-    expect((migrated.sections as { plant: object }).plant).toHaveProperty('climate')
+    expect(migrated['version']).toBe(2)
+    expect((migrated['sections'] as { plant: object }).plant).toHaveProperty('climate')
 
     // the v2 build reads it (here: undoes its v2 layout for the v1 sections) and gets the same plant
     useSimStore.getState().reset()
@@ -187,7 +187,7 @@ describe('versions and migrations', () => {
 describe('lazy sections', () => {
   it('refuses an unknown part', () => {
     const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
-    ;(file.sections as Record<string, unknown>).weird = {}
+    ;(file['sections'] as Record<string, unknown>)['weird'] = {}
     expect(() => readSnapshot(JSON.stringify(file))).toThrow(SnapshotError)
     expect(pendingSection('weird')).toBeUndefined()
   })
@@ -274,7 +274,7 @@ describe('corrupt, truncated or hostile input (fuzz)', () => {
           const op = r()
           if (op < 0.6) (node as Record<string, unknown>)[k] = garbage[Math.floor(r() * garbage.length)]
           else if (op < 0.8 && !Array.isArray(node)) delete (node as Record<string, unknown>)[k]
-          else if (!Array.isArray(node)) (node as Record<string, unknown>).extra = 1
+          else if (!Array.isArray(node)) (node as Record<string, unknown>)['extra'] = 1
           else (node as unknown[]).push(garbage[Math.floor(r() * garbage.length)])
           break
         }
