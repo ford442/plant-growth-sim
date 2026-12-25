@@ -15,6 +15,10 @@ import {
   type SoilNodule,
 } from '../simulation/SoilField'
 import { OVERLAYS, overlayGradient, SOIL_OVERLAY_IDS, MINERAL_HEX, type SoilOverlay } from './soil/palette'
+import { GLOSSARY } from '../content/glossary'
+import { Term } from './learn/Term'
+import { useDisplayStore } from '../stores/displayStore'
+import { m as text } from '../i18n'
 
 interface Snapshot {
   metrics: SoilMetrics
@@ -64,6 +68,7 @@ function useSoilSnapshot(): Snapshot {
   return snap
 }
 
+const t = text.soilPanel
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
 /** What the soil is doing to the plant right now, and what to try. */
@@ -116,6 +121,7 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
   const roots = rootSystem(species)
   const m = snap.metrics
   const ov = OVERLAYS[overlay]
+  const colourSafe = useDisplayStore((s) => s.colourSafe)
 
   const openGeode = () => {
     const { lining } = read()
@@ -127,10 +133,10 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
   return (
     <div className="panel soil-panel">
       <h3>
-        Soil &amp; minerals <span className="muted">root zone</span>
+        {t.heading} <span className="muted">{t.rootZone}</span>
       </h3>
 
-      <div className="soil-profiles" role="radiogroup" aria-label="Soil parent material">
+      <div className="soil-profiles" data-lesson="soil" role="radiogroup" aria-label={t.profiles}>
         {SOIL_PROFILE_IDS.map((id) => (
           <button
             key={id}
@@ -151,43 +157,49 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
         <p>{explain(snap, profile.name)}</p>
       </div>
 
-      <Meter label="Water supply to the plant" value={snap.supply} hint="Root water uptake ÷ transpiration demand. Drives the plant's water status." />
-      <Meter label="Calcium nutrition" value={snap.nutrient} hint="Root-zone dissolved calcium vs what the plant needs. Scales growth." />
+      <div data-lesson="supply">
+        <Meter label={t.supply} value={snap.supply} hint={t.supplyHint} />
+      </div>
+      <Meter label={t.calcium} value={snap.nutrient} hint={t.calciumHint} />
 
       <div className="tissue-kv">
-        <span>Root front</span>
+        <span>{t.rootFront}</span>
         <b>
-          {snap.rootDepth.toFixed(2)} m <span className="muted">/ {roots.maxDepth} m {roots.kind}</span>
+          {snap.rootDepth.toFixed(2)} m <span className="muted">{t.rootLimit(roots.maxDepth, roots.kind)}</span>
         </b>
-        <span>Root-zone water</span>
+        <span>{t.zoneWater}</span>
         <b>{pct(m.rootZoneMoisture)}</b>
-        <span>Silica S · calcite S</span>
+        <span>{t.saturation}</span>
         <b>
           {m.silicaS.toFixed(2)} · {m.calciteS.toFixed(2)}
         </b>
-        <span>Root CO₂ (vs bare soil)</span>
+        <span>{t.rootCo2}</span>
         <b>×{snap.pco2.toFixed(1)}</b>
-        <span>Cement (max)</span>
+        <span>{t.cement}</span>
         <b>
           {pct(m.maxCement)}
-          {m.cementDepth !== null && <span className="muted"> from {m.cementDepth.toFixed(2)} m</span>}
+          {m.cementDepth !== null && <span className="muted">{t.cementFrom(m.cementDepth.toFixed(2))}</span>}
         </b>
-        <span>Nodules</span>
+        <span>
+          <Term term={GLOSSARY.rhizolith}>{t.nodules}</Term>
+        </span>
         <b>
-          <span style={{ color: MINERAL_HEX.silica }}>{m.nodules.silica} silica</span> ·{' '}
-          <span style={{ color: MINERAL_HEX.calcite }}>{m.nodules.calcite} calcite</span>
+          <span style={{ color: MINERAL_HEX.silica }}>{t.silicaCount(m.nodules.silica)}</span> ·{' '}
+          <span style={{ color: MINERAL_HEX.calcite }}>{t.calciteCount(m.nodules.calcite)}</span>
         </b>
-        <span>Largest</span>
+        <span>{t.largest}</span>
         <b>{m.largest ? `${noduleLabel(m.largest)}, ${(m.largest.radius * 2).toFixed(0)} mm` : '—'}</b>
-        <span>Transpiration · uptake</span>
+        <span>
+          <Term term={GLOSSARY.transpiration} /> · {t.uptake}
+        </span>
         <b>
-          {snap.demand.toFixed(1)} · {snap.uptake.toFixed(1)} <span className="muted">mm/d</span>
+          {snap.demand.toFixed(1)} · {snap.uptake.toFixed(1)} <span className="muted">{t.perDay}</span>
         </b>
-        <span>Evaporation · drainage</span>
+        <span>{t.evaporation}</span>
         <b>
-          {snap.evaporation.toFixed(1)} · {snap.drainage.toFixed(1)} <span className="muted">mm/d</span>
+          {snap.evaporation.toFixed(1)} · {snap.drainage.toFixed(1)} <span className="muted">{t.perDay}</span>
         </b>
-        <span>Soil temperature</span>
+        <span>{t.temperature}</span>
         <b>{snap.temperature.toFixed(1)}°C</b>
       </div>
 
@@ -199,7 +211,7 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
             </button>
           ))}
         </div>
-        <div className="soil-ramp" style={{ background: overlayGradient(overlay) }} />
+        <div className="soil-ramp" style={{ background: overlayGradient(overlay, colourSafe) }} />
         <div className="soil-ramp-ticks">
           {ov.ticks.map((t, i) => (
             <span key={i}>{t}</span>
@@ -208,7 +220,7 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
         <p className="tissue-note">{ov.hint}</p>
         <label className="soil-toggle">
           <input type="checkbox" checked={flow} onChange={(e) => onFlow(e.target.checked)} />
-          <span>Show water flow</span>
+          <span>{t.showFlow}</span>
         </label>
         {flow && (
           <div className="tissue-legend-row">
@@ -235,7 +247,7 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
       </div>
 
       <button className="btn soil-geode-btn" disabled={!snap.geode} onClick={openGeode}>
-        {snap.geode ? 'Grow its quartz lining in Gem mode →' : 'No geode yet — dry the ash soil around the roots'}
+        {snap.geode ? t.openGeode : t.noGeode}
       </button>
       {snap.lining && (
         <p className="tissue-note">

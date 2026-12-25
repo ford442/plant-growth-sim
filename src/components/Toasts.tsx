@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useToastStore, type Toast } from '../stores/toastStore'
+import { m } from '../i18n'
 
 /** How long a message stays: errors longer, they usually need reading. */
 const LIFETIME_MS = { info: 6000, error: 10000 }
@@ -13,7 +14,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   return (
     <div className={`toast toast-${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
       <span>{toast.text}</span>
-      <button className="toast-close" onClick={() => dismiss(toast.id)} aria-label="Dismiss">
+      <button className="toast-close" onClick={() => dismiss(toast.id)} aria-label={m.session.dismiss}>
         ×
       </button>
     </div>

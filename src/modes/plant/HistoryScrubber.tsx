@@ -3,6 +3,7 @@ import { downloadTimeLapseGLB, timeLapseRecords } from '../../components/plantEx
 import { recordFor } from '../../components/plant/viewedHistory'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
+import { m } from '../../i18n'
 
 /**
  * The focused plant's timeline: one record per simulated day (`simStore.history`). Dragging shows
@@ -38,8 +39,8 @@ export function HistoryScrubber() {
   return (
     <div className="history-scrubber control">
       <label>
-        Timeline
-        <span className="val">{viewed ? `day ${viewed.day} · ${viewed.height.toFixed(2)} m` : 'live'}</span>
+        {m.timeline.label}
+        <span className="val">{viewed ? m.timeline.value(viewed.day, viewed.height.toFixed(2)) : m.timeline.live}</span>
       </label>
       <input
         type="range"
@@ -48,23 +49,23 @@ export function HistoryScrubber() {
         step={1}
         value={viewed?.day ?? last}
         disabled={history.length < 2}
-        aria-label="Day of the focused plant's history to view"
+        aria-label={m.timeline.slider}
         onChange={(e) => setDay(+e.target.value)}
       />
       <div className="btn-row">
-        <button className="btn" onClick={() => setDay(null)} disabled={day === null} title="Back to the plant as it is now">
-          ● Live
+        <button className="btn" onClick={() => setDay(null)} disabled={day === null} title={m.timeline.liveTitle}>
+          {m.timeline.liveButton}
         </button>
         <button
           className="btn"
           onClick={exportTimeLapse}
           disabled={exporting || frames < 2}
-          title={`An animated GLB of the focused plant's growth: ${frames} sampled days, one shown at a time`}
+          title={m.timeline.exportTitle(frames)}
         >
-          ⭳ Time-lapse GLB
+          {m.timeline.export}
         </button>
       </div>
-      {error && <div className="stat-label">Time-lapse failed: {error}</div>}
+      {error && <div className="stat-label">{m.timeline.failed(error)}</div>}
     </div>
   )
 }

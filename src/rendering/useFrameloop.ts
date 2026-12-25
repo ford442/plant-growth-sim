@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useDisplayStore } from '../stores/displayStore'
 import { useGemStore } from '../stores/gemStore'
 import { useGemViewStore } from '../stores/gemViewStore'
 import { useModeStore } from '../stores/modeStore'
@@ -15,7 +16,7 @@ export function useFrameloop(): 'always' | 'demand' {
   const awake = useRenderDemand((s) => s.awake)
   useEffect(() => {
     // none of these is written while the clock is paused unless something really changed
-    const off = wakeOnChange(useSimStore, useGemStore, useTimeStore, useModeStore, usePlantViewStore, useGemViewStore, useRendererStore, useQualityStore)
+    const off = wakeOnChange(useSimStore, useGemStore, useTimeStore, useModeStore, usePlantViewStore, useGemViewStore, useRendererStore, useQualityStore, useDisplayStore)
     window.addEventListener('resize', wake)
     wake()
     return () => {

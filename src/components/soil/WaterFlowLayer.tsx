@@ -8,6 +8,7 @@ import { useTimeStore } from '../../stores/timeStore'
 import type { RootPose } from './rootSkeleton'
 import { stemTopOf } from './stemTop'
 import { FLOW, PHASE_FREE, PHASE_SOIL, PHASE_STEM, WaterFlow } from './waterFlow'
+import { m as text } from '../../i18n'
 
 /**
  * The Roots view's water: particles that leave the soil where the sim says the
@@ -97,7 +98,7 @@ export function WaterFlowLayer({ pose }: { pose: RootPose }) {
     <>
       <group ref={label} position={[0.12, 0.4, 0]} userData={{ noExport: true }}>
         <Html zIndexRange={[20, 0]} style={{ pointerEvents: 'none', transform: 'translate(0, -50%)' }}>
-          <span className="soil-callout flow">↑ xylem carries it to the canopy</span>
+          <span className="soil-callout flow">{text.soilScene.xylem}</span>
         </Html>
       </group>
       <instancedMesh

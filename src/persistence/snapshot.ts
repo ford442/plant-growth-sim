@@ -29,6 +29,7 @@ import { plantSection } from './sections/plant'
 import { useModeStore, type SimMode } from '../stores/modeStore'
 import { useTimeStore } from '../stores/timeStore'
 import { toastError } from '../stores/toastStore'
+import { m } from '../i18n'
 
 export { SnapshotError } from './guard'
 export type { SnapshotSection } from './section'
@@ -76,7 +77,7 @@ export function registerSnapshotSection(id: string, section: SnapshotSection): v
   try {
     section.prepare(decode(raw, id))()
   } catch (e) {
-    toastError(`The saved ${id} run could not be restored: ${messageOf(e)}`)
+    toastError(m.session.runRestoreFailed(id, messageOf(e)))
   }
 }
 

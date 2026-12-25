@@ -6,6 +6,8 @@ export interface TabDef<T extends string> {
   id: T
   label: string
   icon: string
+  /** What the 3D view shows on this tab: the canvas's accessible name. */
+  description: string
 }
 
 /** What the shell hands every per-mode component: the view scale the tabs have selected. */

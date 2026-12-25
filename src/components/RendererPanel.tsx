@@ -2,22 +2,21 @@ import type { ActiveRenderer, RendererBackend } from '../rendering'
 import { useModeStore } from '../stores/modeStore'
 import { useRendererStore } from '../stores/rendererStore'
 import { useSimStatusStore, type SimStatus } from '../stores/simStatusStore'
+import { m } from '../i18n'
 
 /** What is drawing — the renderer only; whether the leaf shader chunk loaded is a separate matter. */
 function statusLine(active: ActiveRenderer | null, preference: RendererBackend): string {
-  if (active === null) return 'Starting renderer…'
-  if (active === 'webgpu') return 'WebGPU device active.'
-  if (active === 'webgl2-nodes') return 'No WebGPU adapter here — node renderer running on its WebGL2 backend.'
-  return preference === 'webgpu'
-    ? 'WebGPU renderer could not start — fell back to classic WebGL.'
-    : 'Classic WebGL renderer.'
+  if (active === null) return m.renderer.starting
+  if (active === 'webgpu') return m.renderer.device
+  if (active === 'webgl2-nodes') return m.renderer.nodes
+  return preference === 'webgpu' ? m.renderer.fellBack : m.renderer.classic
 }
 
 /** Where the plants are simulated, and what steps their soil. */
 function simLine({ where, soil, shared, note }: SimStatus): string {
-  if (where === 'starting') return 'Starting the simulation worker…'
-  if (where === 'worker') return `Simulation in a worker (${shared ? 'shared memory' : 'transferred frames'}), soil kernel: ${soil}.`
-  return `Simulation in the page, soil kernel: ${soil}.${note ? ` No worker: ${note}.` : ''}`
+  if (where === 'starting') return m.renderer.simStarting
+  if (where === 'worker') return m.renderer.simWorker(shared, soil)
+  return m.renderer.simPage(soil, note)
 }
 
 /**
@@ -35,16 +34,16 @@ export function RendererPanel() {
   return (
     <div className="panel renderer-panel">
       <h3>
-        Renderer <span className="muted">experimental</span>
+        {m.renderer.heading} <span className="muted">{m.renderer.experimental}</span>
       </h3>
-      <div className="btn-row" role="group" aria-label="Renderer">
+      <div className="btn-row" role="group" aria-label={m.renderer.heading}>
         <button
           type="button"
           className={`btn ${preference === 'webgl' ? 'primary' : ''}`}
           aria-pressed={preference === 'webgl'}
           onClick={() => setPreference('webgl')}
         >
-          WebGL
+          {m.renderer.webgl}
         </button>
         <button
           type="button"
@@ -52,7 +51,7 @@ export function RendererPanel() {
           aria-pressed={preference === 'webgpu'}
           onClick={() => setPreference('webgpu')}
         >
-          WebGPU · TSL
+          {m.renderer.webgpu}
         </button>
       </div>
       <p className="small muted" data-testid="renderer-status" data-active={active ?? ''}>
@@ -62,9 +61,7 @@ export function RendererPanel() {
         {simLine(sim)}
       </p>
       <p className="small muted">
-        {mode === 'gem'
-          ? 'The WebGPU option shades gems with a TSL material: inclusions (silk, jardin, veils, cleavage…), pleochroism, fluorescence, heat glow and etch frost.'
-          : 'The WebGPU option shades leaves with a TSL material: translucency, chlorophyll, rain wetness and wind flutter. Stems get ridged bark with moss on the shaded side.'}
+        {mode === 'gem' ? m.renderer.gemNote : m.renderer.leafNote}
       </p>
     </div>
   )

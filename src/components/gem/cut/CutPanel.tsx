@@ -6,41 +6,23 @@ import type { ClarityGrade } from '../../../simulation/lapidary/grade'
 import { useGemStore } from '../../../stores/gemStore'
 import { useLapidaryStore, type CutStone } from '../../../stores/lapidaryStore'
 import { downloadCutGLB } from './cutExport'
+import { gm } from '../../../i18n/gem'
 
 /** How long a slider has to rest before the light is traced again. */
 const MEASURE_AFTER_MS = 120
 
-const PARAM_LABEL: Record<keyof CutParams, string> = {
-  crownAngle: 'Crown angle',
-  pavilionAngle: 'Pavilion angle',
-  table: 'Table',
-  girdle: 'Girdle',
-  star: 'Star facets',
-  lowerHalf: 'Lower halves',
-}
+const PARAM_LABEL: Record<keyof CutParams, string> = gm.cut.param
 const isAngle = (key: keyof CutParams) => key === 'crownAngle' || key === 'pavilionAngle'
 
 const TURNS: { key: keyof CutOrientation; label: string; max: number; hint: string }[] = [
-  { key: 'tilt', label: 'Tilt from the c-axis', max: 90, hint: '0° looks straight down c through the table; 90° has c lying in the table.' },
-  { key: 'azimuth', label: 'Lean direction', max: 360, hint: 'Which side of the crystal the table leans to.' },
-  { key: 'spin', label: 'Turn of the outline', max: 360, hint: 'Turns the stone about the axis of its own table.' },
+  { key: 'tilt', max: 90, ...gm.cut.turns.tilt },
+  { key: 'azimuth', max: 360, ...gm.cut.turns.azimuth },
+  { key: 'spin', max: 360, ...gm.cut.turns.spin },
 ]
 
-const PLAN_LABEL: Record<OrientationPlan, string> = {
-  'c-perpendicular': 'table square to the c-axis',
-  'c-parallel': 'c-axis in the table',
-  longest: 'outline along the longest line of the rough',
-}
+const PLAN_LABEL: Record<OrientationPlan, string> = gm.cut.plan
 
-const CLARITY_NOTE: Record<ClarityGrade, string> = {
-  IF: 'internally flawless',
-  VVS: 'very, very slightly included',
-  VS: 'very slightly included',
-  SI: 'slightly included',
-  I1: 'included',
-  I2: 'heavily included',
-  I3: 'clouded by inclusions',
-}
+const CLARITY_NOTE: Record<ClarityGrade, string> = gm.cut.clarityNote
 
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`
 
@@ -59,8 +41,8 @@ export function CutPanel() {
 
   return (
     <div className="panel cut-panel">
-      <h3>Lapidary</h3>
-      <div className="cut-picker" role="group" aria-label="Cut">
+      <h3>{gm.cut.heading}</h3>
+      <div className="cut-picker" role="group" aria-label={gm.cut.picker}>
         {CUT_IDS.map((id) => (
           <button key={id} type="button" className={`btn ${id === cut ? 'primary' : ''}`} aria-pressed={id === cut} onClick={() => setCut(id)}>
             {CUT_DESIGNS[id].name}
@@ -69,23 +51,23 @@ export function CutPanel() {
       </div>
       <p className="gem-blurb">{design.blurb}</p>
 
-      <div className="btn-row" role="group" aria-label="Show">
+      <div className="btn-row" role="group" aria-label={gm.cut.show}>
         <button type="button" className={`btn ${finished ? '' : 'primary'}`} aria-pressed={!finished} onClick={() => setView({ finished: false })}>
-          In the rough
+          {gm.cut.inRough}
         </button>
         <button type="button" className={`btn ${finished ? 'primary' : ''}`} aria-pressed={finished} onClick={() => setView({ finished: true })}>
-          Finished stone
+          {gm.cut.finished}
         </button>
       </div>
       <label className="toggle">
         <input type="checkbox" checked={turntable} onChange={(e) => setView({ turntable: e.target.checked })} />
-        Turntable with a moving lamp
+        {gm.cut.turntable}
       </label>
 
       {stone && <GradingCard stone={stone} />}
 
       <div className="status-bar">
-        <div className="status-label">Orientation in the crystal</div>
+        <div className="status-label">{gm.cut.orientation}</div>
         {TURNS.map(({ key, label, max, hint }) => (
           <div className="control" key={key}>
             <label title={hint}>
@@ -96,15 +78,15 @@ export function CutPanel() {
           </div>
         ))}
         <button type="button" className="btn cut-wide" onClick={orientBest}>
-          Best orientation
+          {gm.cut.best}
         </button>
         <p className="muted small">
-          {plan ? `Chosen for yield × colour: ${PLAN_LABEL[plan]}.` : 'Set by hand.'}
+          {plan ? gm.cut.chosen(PLAN_LABEL[plan]) : gm.cut.byHand}
         </p>
       </div>
 
       <div className="status-bar">
-        <div className="status-label">Proportions</div>
+        <div className="status-label">{gm.cut.proportions}</div>
         {design.controls.map((key) => {
           const { min, max, step } = CUT_PARAM_RANGES[key]
           return (
@@ -118,7 +100,7 @@ export function CutPanel() {
           )
         })}
         <button type="button" className="btn cut-wide" disabled={params === design.defaults} onClick={() => setParams(design.defaults)}>
-          Standard proportions
+          {gm.cut.standard}
         </button>
       </div>
 
@@ -167,50 +149,50 @@ function GradingCard({ stone }: { stone: CutStone }) {
       </div>
 
       <div className="kv-grid">
-        <span>Yield from the rough</span>
+        <span>{gm.cut.yield}</span>
         <b data-testid="cut-yield">{pct(fit.yield, 1)}</b>
-        <span>Table to c-axis</span>
+        <span>{gm.cut.tableToC}</span>
         <b>{fit.tableToC.toFixed(0)}°</b>
       </div>
 
-      <Row label="Clarity" grade={clarity.grade}>
+      <Row label={gm.cut.clarity} grade={clarity.grade}>
         {CLARITY_NOTE[clarity.grade]}
         {worst && clarity.trapped > 0.02
-          ? `; ${pct(clarity.trapped)} of it grew fast enough to trap inclusions, most of that in the zone laid down from day ${worst.age.toFixed(0)} at S ${worst.saturation.toFixed(2)}`
-          : '; it all grew slowly enough to stay clean'}
+          ? gm.cut.trapped(pct(clarity.trapped), worst.age.toFixed(0), worst.saturation.toFixed(2))
+          : gm.cut.clean}
       </Row>
-      <Row label="Colour" grade={colour.grade}>
-        saturation {pct(colour.saturation)}, tone {pct(colour.tone)}, through the table
+      <Row label={gm.cut.colour} grade={colour.grade}>
+        {gm.cut.colourWhy(pct(colour.saturation), pct(colour.tone))}
       </Row>
       {CUT_DESIGNS[cut].style === 'cabochon' ? (
-        <Row label="Star" grade={grade.star > 0.7 ? 'Strong' : grade.star > 0.3 ? 'Weak' : grade.star > 0 ? 'Faint' : 'None'}>
+        <Row label={gm.cut.star} grade={gm.cut.starGrade[grade.star > 0.7 ? 'strong' : grade.star > 0.3 ? 'weak' : grade.star > 0 ? 'faint' : 'none']}>
           {def.look.inclusions.kind !== 'silk'
-            ? `${def.name.toLowerCase()} has no silk to make one`
+            ? gm.cut.noSilk(def.name.toLowerCase())
             : grade.star > 0
-              ? 'silk along three directions of the basal plane'
-              : 'the c-axis has to stand up through the dome'}
+              ? gm.cut.silk
+              : gm.cut.domeNeeded}
         </Row>
       ) : (
-        <Row label="Cut" grade={quality?.grade ?? '…'}>
-          {quality ? `${pct(quality.ratio)} of what the standard proportions return` : 'tracing the light'}
+        <Row label={gm.cut.cutGrade} grade={quality?.grade ?? '…'}>
+          {quality ? gm.cut.ratio(pct(quality.ratio)) : gm.cut.tracing}
         </Row>
       )}
       {quality?.light && (
         <div className="kv-grid cut-light">
-          <span>Brightness</span>
+          <span>{gm.cut.brightness}</span>
           <b>{pct(quality.light.brightness)}</b>
-          <span>Fire</span>
+          <span>{gm.cut.fire}</span>
           <b>{quality.light.fire.toFixed(2)}°</b>
-          <span>Leaks out below</span>
+          <span>{gm.cut.leaks}</span>
           <b>{pct(quality.light.leakage)}</b>
         </div>
       )}
 
-      <button type="button" className="btn cut-wide" onClick={save} title="The finished stone, true size, with standard glTF glass optics">
-        ⭳ Export GLB
+      <button type="button" className="btn cut-wide" onClick={save} title={gm.cut.exportTitle}>
+        {gm.cut.exportGlb}
       </button>
-      {error && <div className="stat-label">Export failed: {error}</div>}
-      <p className="muted small">Grades use a laboratory's words but this simulator's own thresholds.</p>
+      {error && <div className="stat-label">{gm.cut.exportFailed(error)}</div>}
+      <p className="muted small">{gm.cut.thresholds}</p>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { CensusRecord } from '../../simulation/ecosystem/ecosystem'
 import { populationColumns, populationSeries, thin, yearly } from './populationSeries'
+import { m } from '../../i18n'
 
 const W = 132
 const H = 22
@@ -37,19 +38,19 @@ export function PopulationChart({ census }: { census: readonly CensusRecord[] })
     e.preventDefault()
     setAt(Math.max(0, Math.min(last, shown + step)))
   }
-  const date = `year ${(points[shown].day / 365).toFixed(1)}`
+  const date = m.population.year((points[shown].day / 365).toFixed(1))
 
   return (
     <div className="population">
       <div className="population-head">
-        <span>Plants per species</span>
-        <span>{at === null ? 'now' : date}</span>
+        <span>{m.population.heading}</span>
+        <span>{at === null ? m.population.now : date}</span>
       </div>
-      <div className="population-rows" tabIndex={0} role="group" aria-label={`Plants per species, ${date}. Arrow keys move through time.`} onKeyDown={key} onBlur={() => setAt(null)}>
+      <div className="population-rows" tabIndex={0} role="group" aria-label={m.population.keys(date)} onKeyDown={key} onBlur={() => setAt(null)}>
         {series.map(({ species, counts }) => (
           <div className="population-row" key={species}>
-            <span className="population-name">{species}</span>
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${species}: ${counts[last]} now, at most ${Math.max(...counts)}`} onPointerMove={point} onPointerLeave={() => setAt(null)}>
+            <span className="population-name">{m.explain.plant.name[species]}</span>
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={m.population.row(m.explain.plant.name[species], counts[last], Math.max(...counts))} onPointerMove={point} onPointerLeave={() => setAt(null)}>
               <line className="population-base" x1={PAD} x2={W - PAD} y1={y(0)} y2={y(0)} />
               {last > 0 && <polyline className="population-line" points={counts.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(' ')} />}
               {at !== null && <line className="population-hair" x1={x(shown)} x2={x(shown)} y1={0} y2={H} />}
@@ -60,14 +61,14 @@ export function PopulationChart({ census }: { census: readonly CensusRecord[] })
         ))}
       </div>
       <details className="population-table">
-        <summary>Table</summary>
+        <summary>{m.population.table}</summary>
         <table>
           <thead>
             <tr>
-              <th scope="col">Year</th>
+              <th scope="col">{m.population.yearColumn}</th>
               {series.map((s) => (
                 <th scope="col" key={s.species}>
-                  {s.species}
+                  {m.explain.plant.name[s.species]}
                 </th>
               ))}
             </tr>

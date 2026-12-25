@@ -23,6 +23,7 @@ import { effectiveImmunity } from '../../simulation/parasite/bfdSwitch'
 import { reservoirCysts } from '../../simulation/parasite/objectives'
 import { DEFAULT_TUNING } from '../../simulation/parasite/tuning'
 import { useParasiteStore } from '../../stores/parasiteStore'
+import { pm } from '../../i18n/parasite'
 
 interface Snap {
   inHost: boolean
@@ -57,7 +58,7 @@ function read(): Snap {
     return {
       id,
       label: def.name,
-      title: `${def.gene}\n${def.effect}\n\n${def.use}\n\n${def.durationHours} h of secretion, then ${def.cooldownHours} h to recharge.${avail.blocked ? `\n\n${avail.blocked}` : ''}`,
+      title: `${def.gene}\n${def.effect}\n\n${def.use}\n\n${pm.game.ability(def.durationHours, def.cooldownHours)}${avail.blocked ? `\n\n${avail.blocked}` : ''}`,
       state: state as Snap['abilities'][number]['state'],
       fill:
         state === 'active'
@@ -69,14 +70,14 @@ function read(): Snap {
               : 0,
       note:
         state === 'active'
-          ? `${s.activeHours.toFixed(1)} h left`
+          ? pm.game.left(s.activeHours.toFixed(1))
           : state === 'cooling'
             ? `${s.cooldownHours.toFixed(1)} h`
             : state === 'ready'
-              ? `ready${s.uses > 0 ? ` · ${s.uses}×` : ''}`
+              ? `${pm.game.ready}${s.uses > 0 ? ` · ${s.uses}×` : ''}`
               : avail.carried
-                ? 'locked'
-                : 'knocked out',
+                ? pm.game.locked
+                : pm.game.knockedOut,
     }
   })
   return {
@@ -121,36 +122,36 @@ export function GameHud() {
     <div className="game-hud">
       <div className="game-bars">
         <Meter
-          label="Host"
+          label={pm.game.host}
           value={snap.health}
           color={healthColor(snap.health, snap.hostFloor)}
           text={`${Math.round(snap.health * 100)}%`}
           marker={snap.hostFloor}
-          title={`Host health. Below ${Math.round(snap.hostFloor * 100)}% the run is lost: that is acute disease, not latency.`}
+          title={pm.game.hostTitle(Math.round(snap.hostFloor * 100))}
         />
         <Meter
-          label="Immunity"
+          label={pm.game.immunity}
           value={snap.immunity}
           color="#fbbf24"
           text={`${Math.round(snap.immunity * 100)}%`}
-          title={`Effective immunity — IFN-γ ${Math.round(snap.ifn * 100)}%, and the IRG that strips vacuoles. It is also the cheapest stress you have: NO is at ${Math.round(snap.no * 100)}%.`}
+          title={pm.game.immunityTitle(Math.round(snap.ifn * 100), Math.round(snap.no * 100))}
         />
         {primary && (
           <Meter
-            label="Reservoir"
+            label={pm.game.reservoir}
             value={snap.target > 0 ? snap.banked / snap.target : 0}
             color="#5eead4"
             text={`${snap.banked} / ${snap.target}`}
-            title={`Intact cysts of ${DEFAULT_TUNING.matureDiameterUm} µm or more in CNS and muscle.`}
+            title={pm.game.reservoirTitle(DEFAULT_TUNING.matureDiameterUm)}
           />
         )}
         {primary && (
           <Meter
-            label="Day"
+            label={pm.game.day}
             value={snap.holdDays > 0 ? snap.day / snap.holdDays : 0}
             color="#60a5fa"
             text={`${snap.day.toFixed(1)} / ${snap.holdDays}`}
-            title="Lesion clock. The objective is judged when it reaches the end of the window."
+            title={pm.game.dayTitle}
           />
         )}
       </div>
@@ -228,19 +229,19 @@ export function ObjectiveModal() {
   if (status === 'active' || dismissed) return null
 
   return (
-    <div className={`objective-modal ${status}`} role="dialog" aria-label="Run result">
-      <h4>{status === 'won' ? 'Objective complete' : 'Run over'}</h4>
+    <div className={`objective-modal ${status}`} role="dialog" aria-label={pm.game.result}>
+      <h4>{status === 'won' ? pm.objective.complete : pm.objective.over}</h4>
       <p className="objective-modal-metric">{metric}</p>
       <p className="objective-modal-reason">{reason}</p>
       <div className="objective-modal-actions">
         <button className="btn primary" onClick={reset}>
-          ↺ Same seed
+          {pm.game.sameSeed}
         </button>
         <button className="btn" onClick={reroll}>
-          ⟳ New seed
+          {pm.game.newSeed}
         </button>
-        <button className="btn ghost" onClick={() => setDismissed(true)} title={`Close and inspect the ${name} run`}>
-          Inspect
+        <button className="btn ghost" onClick={() => setDismissed(true)} title={pm.game.inspectTitle(name)}>
+          {pm.game.inspect}
         </button>
       </div>
     </div>

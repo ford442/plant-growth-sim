@@ -4,6 +4,9 @@
  * chunk, so a plant-only session never downloads them.
  */
 import { lazy, Suspense } from 'react'
+import { LessonsPanel } from '../../components/learn/LessonsPanel'
+import { StatusAnnouncer } from '../../components/learn/StatusAnnouncer'
+import { announceParasite } from '../../explain/parasiteNow'
 import { HostPanel, ObjectivePanel, ParasiteInfoPanel, ParasiteViewportHint } from '../../components/ParasitePanels'
 import { ParasiteCameraRig, ParasiteLights, ParasiteViewer } from '../../components/ParasiteViewer'
 import { CampaignPanel } from '../../components/parasite/CampaignPanel'
@@ -15,6 +18,7 @@ import { SliceOverlay, SlicePanel } from '../../components/parasite/SlicePanels'
 import type { ParasiteViewScale } from '../../simulation/scales'
 import type { ScaleProps } from '../types'
 import { LyticHud, ParasiteHud } from './Hud'
+import { PARASITE_LESSON_LIST } from './lessons'
 import { ParasiteControls } from './ParasiteControls'
 import './runtime'
 
@@ -42,6 +46,7 @@ export function Sidebar({ scale }: ScaleProps<ParasiteViewScale>) {
   return (
     <>
       <ParasiteControls />
+      <LessonsPanel lessons={PARASITE_LESSON_LIST} />
       {scale === 'sandbox' ? (
         <LyticPanel />
       ) : (
@@ -61,6 +66,7 @@ export function Sidebar({ scale }: ScaleProps<ParasiteViewScale>) {
 export function ViewportOverlay({ scale }: ScaleProps<ParasiteViewScale>) {
   return (
     <>
+      <StatusAnnouncer read={announceParasite} />
       {scale !== 'sandbox' && (
         <>
           <GameHud />

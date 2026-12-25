@@ -108,6 +108,10 @@ Where the host can set headers, set them. On GitHub Pages the known workaround i
 them to every response; it reloads the page on the first visit and sits in front of all requests.
 It is not used here, since receiving a transferred answer costs about 0.05 ms a frame.
 
+The app ships its own service worker (the offline cache, `vite-plugin-pwa` in `vite.config.ts`),
+and only one can own a scope. So adding those headers would have to happen inside that worker
+(switch `generateSW` to `injectManifest` and set them there), not by registering a second one.
+
 ### What falls back to what
 
 | Missing | Then |

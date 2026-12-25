@@ -28,6 +28,9 @@ import { COMPARTMENT_LABEL, STAGE_DEFS } from '../simulation/parasite/stages'
 import { availablePassage, MATURE_CYST_BRADYZOITES } from '../simulation/parasite/world'
 import { useSliceViewStore } from '../stores/sliceViewStore'
 import type { ParasiteViewScale } from '../simulation/scales'
+import { PARASITE_GLOSSARY } from '../content/glossary.parasite'
+import { Term } from './learn/Term'
+import { pm } from '../i18n/parasite'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
@@ -37,9 +40,9 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
  * ability button in the viewport HUD (`parasite/GameHud.tsx`).
  */
 const EFFECTOR_LABELS: { key: keyof EffectorFlags; name: string; detail: string }[] = [
-  { key: 'rop16', name: 'ROP16', detail: 'Phosphorylates STAT3/6 → M2 macrophages, ↓IL-12, ↓NO, ↓ROS' },
-  { key: 'rop18rop5', name: 'ROP18 + ROP5', detail: 'Blocks IRG oligomerisation on the vacuole membrane' },
-  { key: 'tgist', name: 'TgIST', detail: 'Recruits Mi-2/NuRD in the host nucleus → represses STAT1/IFN-γ' },
+  { key: 'rop16', name: 'ROP16', detail: pm.host.effectorDetail.rop16 },
+  { key: 'rop18rop5', name: 'ROP18 + ROP5', detail: pm.host.effectorDetail.rop18rop5 },
+  { key: 'tgist', name: 'TgIST', detail: pm.host.effectorDetail.tgist },
 ]
 
 // ---------------------------------------------------------------------------
@@ -59,17 +62,14 @@ export function HostPanel() {
 
   return (
     <div className="panel host-panel">
-      <h3>{inEnvironment ? 'Soil & water' : 'Host & immunity'}</h3>
+      <h3>{inEnvironment ? pm.host.soil : pm.host.heading}</h3>
 
       {inEnvironment ? (
         <>
-          <p className="gem-blurb">
-            No host, no metabolism — only weathering. Cool, moist soil is what keeps oocysts infectious
-            for months.
-          </p>
+          <p className="gem-blurb">{pm.host.soilBlurb}</p>
           <div className="control">
             <label>
-              Temperature
+              {pm.host.temperature}
               <span className="val">{config.temperature.toFixed(0)} °C</span>
             </label>
             <input
@@ -77,15 +77,16 @@ export function HostPanel() {
               min={-5}
               max={45}
               step={1}
+              aria-label={pm.host.temperature}
               value={config.temperature}
               onChange={(e) => setConfig({ temperature: +e.target.value })}
             />
           </div>
           <div className="control">
             <label>
-              Moisture
+              {pm.host.moisture}
               <span className="val">
-                {pct(config.moisture)} <span className="muted">O₂ for sporulation</span>
+                {pct(config.moisture)} <span className="muted">{pm.host.oxygen}</span>
               </span>
             </label>
             <input
@@ -93,6 +94,7 @@ export function HostPanel() {
               min={0}
               max={1}
               step={0.01}
+              aria-label={pm.host.moisture}
               value={config.moisture}
               onChange={(e) => setConfig({ moisture: +e.target.value })}
             />
@@ -101,7 +103,7 @@ export function HostPanel() {
       ) : (
         <>
           <div className="status-bar">
-            <div className="status-label">Host health</div>
+            <div className="status-label">{pm.host.health}</div>
             <div className="bar-track">
               <div
                 className="bar-fill"
@@ -123,13 +125,13 @@ export function HostPanel() {
           </div>
           <div className={`gem-status ${host.collapsed ? 'tone-bad' : immunity > 0.3 ? 'tone-good' : 'tone-warn'}`}>
             {host.collapsed
-              ? 'Immunity collapsed — cysts can reactivate'
-              : `Effective immunity ${pct(immunity)}`}
+              ? pm.host.collapsed
+              : pm.host.immunity(pct(immunity))}
           </div>
 
-          <div className="control">
-            <label title="Drugs, co-infection, HIV — the real reactivation trigger">
-              Immunosuppression
+          <div className="control" data-lesson="immunity">
+            <label title={pm.host.immunosuppressionTitle}>
+              {pm.host.immunosuppression}
               <span className="val">{pct(config.immunosuppression)}</span>
             </label>
             <input
@@ -137,15 +139,19 @@ export function HostPanel() {
               min={0}
               max={1}
               step={0.01}
+              aria-label={pm.host.immunosuppression}
               value={config.immunosuppression}
               onChange={(e) => setConfig({ immunosuppression: +e.target.value })}
             />
           </div>
 
-          <div className="status-label">Stressors → BFD1 translation</div>
+          <div data-lesson="stress">
+          <div className="status-label">
+            {pm.host.stressorsBefore} <Term term={PARASITE_GLOSSARY.bfd1} /> {pm.host.stressorsAfter}
+          </div>
           <div className="control">
             <label>
-              Alkaline shift
+              {pm.host.alkaline}
               <span className="val">pH {leverToPh(config.stress.alkaline).toFixed(1)}</span>
             </label>
             <input
@@ -153,13 +159,14 @@ export function HostPanel() {
               min={0}
               max={1}
               step={0.01}
+              aria-label={pm.host.alkaline}
               value={config.stress.alkaline}
               onChange={(e) => setStress({ alkaline: +e.target.value })}
             />
           </div>
           <div className="control">
             <label>
-              Nutrient deprivation
+              {pm.host.starvation}
               <span className="val">{pct(config.stress.starvation)}</span>
             </label>
             <input
@@ -167,13 +174,14 @@ export function HostPanel() {
               min={0}
               max={1}
               step={0.01}
+              aria-label={pm.host.starvation}
               value={config.stress.starvation}
               onChange={(e) => setStress({ starvation: +e.target.value })}
             />
           </div>
           <div className="control">
             <label>
-              Heat shock
+              {pm.host.heatShock}
               <span className="val">{(37 + config.stress.heatShock * 6).toFixed(1)} °C</span>
             </label>
             <input
@@ -181,12 +189,18 @@ export function HostPanel() {
               min={0}
               max={1}
               step={0.01}
+              aria-label={pm.host.heatShock}
               value={config.stress.heatShock}
               onChange={(e) => setStress({ heatShock: +e.target.value })}
             />
           </div>
 
-          <div className="status-label">Effector genes carried</div>
+          </div>
+
+          <div className="status-label">{pm.host.effectors}</div>
+          <p className="term-line">
+            <Term term={PARASITE_GLOSSARY.rop16} /> · <Term term={PARASITE_GLOSSARY.tgist} /> · <Term term={PARASITE_GLOSSARY.irg} />
+          </p>
           <div className="toggle-column">
             {EFFECTOR_LABELS.map((e) => (
               <label className="toggle" key={e.key} title={e.detail}>
@@ -199,12 +213,9 @@ export function HostPanel() {
               </label>
             ))}
           </div>
-          <div className="gem-note">
-            Untick one to run the knockout. Secreting them is the ability row in the viewport — each
-            acts for a few lesion hours, then recharges.
-          </div>
+          <div className="gem-note">{pm.host.knockoutNote}</div>
 
-          <div className="status-label">Niche focus</div>
+          <div className="status-label">{pm.host.niche}</div>
           <div className="niche-row">
             {NICHES.map((id) => (
               <button
@@ -255,10 +266,11 @@ export function ObjectivePanel() {
 
   return (
     <div className="panel objective-panel">
-      <h3>Objective</h3>
+      <h3>{pm.objective.heading}</h3>
 
       <select
         className="objective-select"
+        aria-label={pm.objective.heading}
         value={objective}
         onChange={(e) => setObjective(e.target.value as ObjectiveId)}
       >
@@ -288,10 +300,10 @@ export function ObjectivePanel() {
 
       {progress.status !== 'active' && (
         <div className={`objective-result ${progress.status}`}>
-          <strong>{progress.status === 'won' ? 'Objective complete' : 'Run over'}</strong>
+          <strong>{progress.status === 'won' ? pm.objective.complete : pm.objective.over}</strong>
           <span>{progress.reason}</span>
           <button className="btn primary" onClick={reset}>
-            ↺ Run it again
+            {pm.objective.again}
           </button>
         </div>
       )}
@@ -311,7 +323,7 @@ export function ObjectivePanel() {
         </button>
       )}
 
-      <div className="status-label">Event log</div>
+      <div className="status-label">{pm.objective.log}</div>
       <ul className="event-log">
         {log.map((e) => (
           <li key={e.id} className={`event ${e.kind}`}>
@@ -319,7 +331,7 @@ export function ObjectivePanel() {
             {e.text}
           </li>
         ))}
-        {log.length === 0 && <li className="event muted">Nothing has happened yet.</li>}
+        {log.length === 0 && <li className="event muted">{pm.objective.emptyLog}</li>}
       </ul>
     </div>
   )
@@ -357,33 +369,35 @@ export function ParasiteInfoPanel({ scale }: { scale: ParasiteViewScale }) {
       <p className="gem-blurb">{species.mechanic}</p>
 
       <div className="kv-grid">
-        <span>Definitive host</span>
+        <span>{pm.info.definitiveHost}</span>
         <b>{species.definitiveHost}</b>
-        <span>Intermediate</span>
+        <span>{pm.info.intermediate}</span>
         <b>{species.intermediateHost}</b>
-        <span>Vertical</span>
+        <span>{pm.info.vertical}</span>
         <b>{species.vertical}</b>
       </div>
 
       {scale === 'cell' && focus?.pv && (
         <>
-          <div className="status-label">This vacuole</div>
+          <div className="status-label">{pm.info.thisVacuole}</div>
           <div className="kv-grid">
-            <span>Niche</span>
+            <span>{pm.info.niche}</span>
             <b>{NICHE_DEFS[focus.niche].name}</b>
-            <span>Parasites</span>
+            <span>{pm.info.parasites}</span>
             <b>
-              {focus.pv.parasites} <span className="muted">gen {focus.pv.generations}</span>
+              {focus.pv.parasites} <span className="muted">{pm.info.generation(focus.pv.generations)}</span>
             </b>
-            <span>BFD1 switch</span>
+            <span>{pm.info.bfdSwitch}</span>
             <b>
               {bfdPhase(focus.pv.bfd)} <span className="muted">{pct(focus.pv.bfd.bfd1)}</span>
             </b>
-            <span>Vacuolar pH</span>
+            <span>{pm.info.vacuolarPh}</span>
             <b>{focus.pv.egress.ph.toFixed(2)}</b>
-            <span>Egress</span>
+            <span>{pm.info.egress}</span>
             <b>{EGRESS_PHASE_LABEL[focus.pv.egress.phase]}</b>
-            <span>TgPLP1 pores</span>
+            <span>
+              <Term term={PARASITE_GLOSSARY.plp1} /> {pm.info.pores}
+            </span>
             <b>{Math.floor(focus.pv.egress.pores)}</b>
           </div>
         </>
@@ -391,7 +405,9 @@ export function ParasiteInfoPanel({ scale }: { scale: ParasiteViewScale }) {
 
       {invading?.mj && (
         <>
-          <div className="status-label">Moving junction</div>
+          <div className="status-label">
+            <Term term={PARASITE_GLOSSARY.movingJunction} />
+          </div>
           <div className="mj-steps">
             {Object.values(MJ_PHASE_DEFS)
               .filter((p) => p.duration > 0)
@@ -411,7 +427,7 @@ export function ParasiteInfoPanel({ scale }: { scale: ParasiteViewScale }) {
 
       {(scale === 'tissue' || scale === 'slice') && (
         <>
-          <div className="status-label">Cysts by niche</div>
+          <div className="status-label">{pm.info.cystsByNiche}</div>
           <div className="habit-list">
             {NICHES.map((id) => (
               <div key={id} className="habit-row">
@@ -421,44 +437,44 @@ export function ParasiteInfoPanel({ scale }: { scale: ParasiteViewScale }) {
               </div>
             ))}
           </div>
-          <div className="gem-note">
-            Mature at ≥ {MATURE_CYST_BRADYZOITES} bradyzoites · wall under 0.5 µm
-          </div>
+          <div className="gem-note">{pm.info.matureAt(MATURE_CYST_BRADYZOITES)}</div>
         </>
       )}
 
       {scale === 'environment' && (
         <div className="kv-grid">
-          <span>Oocysts tracked</span>
+          <span>{pm.info.oocystsTracked}</span>
           <b>{world.oocysts.length}</b>
-          <span>Sporulated</span>
+          <span>{pm.info.sporulated}</span>
           <b>{world.tally.sporulatedOocysts}</b>
-          <span>Oldest shelf age</span>
+          <span>{pm.info.oldestShelf}</span>
           <b>
             {(
               Math.max(0, ...world.oocysts.filter((o) => o.sporulated).map((o) => o.shelfHours)) / 24
             ).toFixed(0)}{' '}
             d
           </b>
-          <span>Shed this run</span>
+          <span>{pm.info.shed}</span>
           <b>{world.tally.oocystsShed.toLocaleString()}</b>
         </div>
       )}
 
       {scale === 'organelle' && (
         <div className="kv-grid">
-          <span>Subpellicular MTs</span>
-          <b>22 from the apical polar ring</b>
-          <span>Conoid</span>
-          <b>14 fibres · 400 × 250 nm</b>
-          <span>Apicoplast</span>
-          <b>35 kb genome · maternal only</b>
-          <span>Dense granules</span>
-          <b>~244 nm</b>
+          <span>{pm.info.subpellicular}</span>
+          <b>{pm.info.subpellicularValue}</b>
+          <span>
+            <Term term={PARASITE_GLOSSARY.conoid} />
+          </span>
+          <b>{pm.info.conoidValue}</b>
+          <span>{pm.info.apicoplast}</span>
+          <b>{pm.info.apicoplastValue}</b>
+          <span>{pm.info.denseGranules}</span>
+          <b>{pm.info.denseGranulesValue}</b>
         </div>
       )}
 
-      <div className="status-label">Challenge modifiers</div>
+      <div className="status-label">{pm.info.modifiers}</div>
       <div className="toggle-column">
         {MODIFIER_DEFS.map((m) => {
           const forced = m.id === 'lockedLatency' && locked
@@ -471,21 +487,25 @@ export function ParasiteInfoPanel({ scale }: { scale: ParasiteViewScale }) {
                 onChange={(e) => setModifier(m.id, e.target.checked)}
               />
               {m.name}
-              {forced && <span className="muted"> (species)</span>}
+              {forced && <span className="muted">{` ${pm.info.bySpecies}`}</span>}
             </label>
           )
         })}
-        <label className="toggle" title="Force every vacuole into the egress cascade now">
+        <label className="toggle" title={pm.info.forceEgressTitle}>
           <input
             type="checkbox"
             checked={config.forceEgress}
             onChange={(e) => setForceEgress(e.target.checked)}
           />
-          Force egress
+          {pm.info.forceEgress}
         </label>
       </div>
 
-      <div className="status-label">Stage reference</div>
+      <div className="status-label">{pm.info.stageReference}</div>
+      <p className="term-line">
+        <Term term={PARASITE_GLOSSARY.tachyzoite} /> · <Term term={PARASITE_GLOSSARY.bradyzoite} /> · <Term term={PARASITE_GLOSSARY.oocyst} /> ·{' '}
+        <Term term={PARASITE_GLOSSARY.glideosome} />
+      </p>
       <div className="habit-list">
         {(['tachyzoite', 'bradyzoite', 'tissueCyst', 'sporulatedOocyst', 'sporozoite'] as const).map((id) => {
           const s = STAGE_DEFS[id]
@@ -502,7 +522,7 @@ export function ParasiteInfoPanel({ scale }: { scale: ParasiteViewScale }) {
       </div>
 
       <details className="fsm-details">
-        <summary>Life-cycle transitions</summary>
+        <summary>{pm.info.transitions}</summary>
         <ul className="fsm-list">
           {LIFE_CYCLE.map((t) => (
             <li key={t.id}>
@@ -532,20 +552,13 @@ export function ParasiteViewportHint({ scale }: { scale: ParasiteViewScale }) {
 
   let hint: string | null = null
   if (scale === 'environment' && oocysts === 0) {
-    hint =
-      compartment === 'environment'
-        ? 'Every oocyst in this cohort has weathered away.'
-        : 'No oocysts in the soil yet. They appear here once a felid completes the sexual cycle and sheds.'
+    hint = compartment === 'environment' ? pm.hint.oocystsGone : pm.hint.noOocysts
   } else if ((scale === 'tissue' || scale === 'slice' || scale === 'cell') && compartment === 'environment') {
-    hint = 'This is the environmental phase — there is no host. Infect a new one from the objective panel.'
+    hint = pm.hint.noHost
   } else if (scale === 'slice' && cysts === 0 && stress === 0) {
-    hint =
-      'No tissue cysts yet. Stress a vacuole — alkaline shift, nutrient deprivation or heat shock — and it converts and walls itself off; the cyst appears here and grows.'
+    hint = pm.hint.noCysts
   } else if (scale === 'cell' && infected === 0) {
-    hint =
-      free > 0
-        ? 'No vacuole yet. A parasite has to finish a moving junction before there is anything to see here.'
-        : 'Nothing is infecting anything right now.'
+    hint = free > 0 ? pm.hint.noVacuole : pm.hint.nothing
   }
 
   if (!hint) return null

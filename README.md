@@ -49,6 +49,15 @@ how anything grows.
 | Grass / Bamboo | Monocot | Tillering, rapid vertical growth |
 | Vine (e.g. Ivy) | Climber | Thigmotropism, search for support |
 
+## Learning with it
+
+- **Guided lessons** in each mode's sidebar: Liebig’s barrel, water only comes from the soil, rings record seasons, why fast growth clouds a gem, latency is a switch, and the lytic loop. Each step can be done by hand or with “Do it for me”, and your own session is set aside and offered back
+- **Why?** under each readout says what is holding growth back right now, what is happening to the crystal, or what the host and parasite are doing
+- **Glossary and references:** underlined terms define themselves; **References** in the footer lists the sources ([`docs/research/sources.md`](docs/research/sources.md))
+- **Keyboard:** Space plays and pauses, `[` `]` change speed, number keys switch views, `?` lists them all and offers colour-safe palettes. Reduced-motion settings are respected, and a status line reads the state to screen readers
+- **Offline:** the app is installable, and plant mode works with no network after one visit. A mode's own code is kept the first time you open it
+- The interface text is a typed catalogue (`src/i18n/`), English only so far
+
 ## Cellular view
 
 The **🧬 Cellular** tab is a real stem cross-section rather than a decoration. It has two linked pictures:

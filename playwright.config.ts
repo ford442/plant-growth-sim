@@ -19,6 +19,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 1,
+    // the offline cache would answer for the server and hide what a load fetches; offline.spec.ts allows it
+    serviceWorkers: 'block',
     trace: process.env['CI'] ? 'retain-on-failure' : 'off',
     // the same software rasteriser everywhere, with or without a GPU
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },

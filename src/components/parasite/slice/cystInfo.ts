@@ -6,14 +6,15 @@
 import { NICHE_DEFS } from '../../../simulation/parasite/hostImmunity'
 import { MATURE_CYST_BRADYZOITES, type Cyst } from '../../../simulation/parasite/world'
 import { CYST_MAX_BRADYZOITES } from '../../../simulation/parasite/stages'
+import { pm } from '../../../i18n/parasite'
 
 export type CystStageId = 'growing' | 'mature'
 
 /** The two stages the sim itself distinguishes: the objectives count cysts at ≥ `MATURE_CYST_BRADYZOITES`. */
 export function cystStage(bradyzoites: number): { id: CystStageId; label: string } {
   return bradyzoites >= MATURE_CYST_BRADYZOITES
-    ? { id: 'mature', label: 'Mature tissue cyst' }
-    : { id: 'growing', label: 'Growing tissue cyst' }
+    ? { id: 'mature', label: pm.cyst.mature }
+    : { id: 'growing', label: pm.cyst.growing }
 }
 
 /** Lesion hours as the reader would say them: hours, then days, then months. */
@@ -37,11 +38,11 @@ export function describeCyst(c: CystInfoSource): CystInfo {
     stage: stage.id,
     title: stage.label,
     rows: [
-      ['Age', formatAge(c.ageHours)],
-      ['Bradyzoites', c.bradyzoites >= CYST_MAX_BRADYZOITES ? `${c.bradyzoites.toLocaleString()} (full)` : c.bradyzoites.toLocaleString()],
-      ['Diameter', `${c.diameter.toFixed(1)} µm`],
-      ['Wall', `${c.wall.toFixed(2)} µm`],
-      ['Niche', NICHE_DEFS[c.niche].name],
+      [pm.cyst.age, formatAge(c.ageHours)],
+      [pm.cyst.bradyzoites, c.bradyzoites >= CYST_MAX_BRADYZOITES ? pm.cyst.full(c.bradyzoites.toLocaleString()) : c.bradyzoites.toLocaleString()],
+      [pm.cyst.diameter, `${c.diameter.toFixed(1)} µm`],
+      [pm.cyst.wall, `${c.wall.toFixed(2)} µm`],
+      [pm.cyst.niche, NICHE_DEFS[c.niche].name],
     ],
   }
 }

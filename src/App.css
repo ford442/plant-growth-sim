@@ -172,7 +172,7 @@
   font-size: 0.65rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #5a7a5a;
+  color: #7c9c7c;
 }
 
 .hud-item .value {
@@ -229,7 +229,7 @@
   justify-content: space-between;
   padding: 0.4rem 1.2rem;
   font-size: 0.7rem;
-  color: #4a6a4a;
+  color: #759575;
   background: #0a100a;
   border-top: 1px solid #1a2a1a;
 }
@@ -288,7 +288,6 @@
   appearance: none;
   background: #1a2a1a;
   border-radius: 2px;
-  outline: none;
 }
 
 .control input[type='range']::-webkit-slider-thumb {
@@ -357,7 +356,7 @@
   font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #5a7a5a;
+  color: #7c9c7c;
 }
 
 .stat-value {
@@ -513,7 +512,7 @@
 
 .muted { color: #7a7098; font-weight: 400; }
 .panel h3 .muted { text-transform: none; letter-spacing: 0; }
-.mode-plant .muted { color: #5a7a5a; }
+.mode-plant .muted { color: #7c9c7c; }
 .small { font-size: 0.66rem; line-height: 1.4; }
 /* one-line note under the Simulation buttons: pull it up into the button row's bottom margin */
 .export-note { margin: -0.35rem 0 0.85rem; }
@@ -1618,3 +1617,216 @@
 }
 .campaign-panel .briefing h3 { margin: 0 0 0.35rem; }
 .campaign-panel .briefing .btn { margin-top: 0.45rem; }
+
+/* ------------------------------------------------------------------------ */
+/* Learning layer and accessibility                                          */
+/* ------------------------------------------------------------------------ */
+
+/* one ring for everything a keyboard can reach */
+.app :focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.sidebar:focus {
+  outline: none;
+}
+
+.sidebar:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: -2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 80;
+  padding: 8px 14px;
+  background: #142214;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "Why?" */
+.why {
+  margin-top: 0.6rem;
+}
+
+.why-chip {
+  padding: 2px 12px;
+  background: #142214;
+  border: 1px solid #3f6f46;
+  border-radius: 999px;
+  color: #c8e8c8;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.why-chip[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.why-answer {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.65rem;
+  background: #0c160c;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #d7ecd7;
+}
+
+.why-answer p + p {
+  margin-top: 0.35rem;
+}
+
+/* Lessons */
+.lesson-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.lesson-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.lesson-list li > div {
+  flex: 1;
+}
+
+.lesson-list .btn {
+  flex: none;
+}
+
+.lesson-title {
+  font-size: 0.82rem;
+  color: #e0f0e0;
+}
+
+/* Terms under a panel's prose */
+.term-line {
+  margin: 0.4rem 0;
+  font-size: 0.72rem;
+  color: #8aba8a;
+}
+
+/* Footer buttons and the sheets they open */
+.footer-tools {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.footer-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #8aba8a;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.footer-btn:disabled {
+  text-decoration: none;
+  cursor: default;
+  opacity: 0.6;
+}
+
+.sheet {
+  margin: auto;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(640px, calc(100vh - 32px));
+  overflow: auto;
+  padding: 1.1rem 1.25rem;
+  background: #0f1a12;
+  border: 1px solid #3f6f46;
+  border-radius: 12px;
+  color: #e0f0e0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.sheet h2 {
+  font-size: 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.sheet form {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.8rem;
+}
+
+.sheet form .btn {
+  flex: none;
+  min-width: 90px;
+}
+
+.sheet a {
+  color: #7dd3fc;
+}
+
+.key-list {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.8rem;
+}
+
+.key-list > div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 0.6rem;
+}
+
+kbd {
+  font: 0.75rem ui-monospace, monospace;
+  padding: 1px 6px;
+  background: #142214;
+  border: 1px solid #3f6f46;
+  border-radius: 4px;
+}
+
+.reference-list {
+  list-style: none;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

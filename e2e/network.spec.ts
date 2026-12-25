@@ -13,7 +13,8 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
   // let the scene render a while: nothing may be fetched late either
   await page.waitForTimeout(3000)
 
-  requested.delete('vite.svg') // the tab icon, fetched at the browser's leisure
+  // the icons and the manifest are fetched at the browser's leisure
+  for (const extra of ['icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest']) requested.delete(extra)
   expect([...requested].sort()).toEqual([
     '/',
     'assets/index.css',
@@ -24,6 +25,8 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
     'assets/vendor-react.js',
     'assets/vendor-three.js',
     'env/forest_slope_1k.hdr',
+    // registers the offline cache (which this run blocks; see offline.spec.ts)
+    'registerSW.js',
   ])
 })
 

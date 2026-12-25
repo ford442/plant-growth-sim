@@ -1,0 +1,96 @@
+/** Parasite mode’s references, in the parasite chunk. Built from `docs/research/sources.md`. */
+import type { Reference } from './types'
+
+export const PARASITE_REFERENCES = {
+  dubey2010: {
+    authors: 'Dubey, J. P.',
+    year: 2010,
+    title: 'Toxoplasmosis of Animals and Humans',
+    venue: '2nd ed. CRC Press',
+    doi: '10.1201/9781420092370',
+  },
+  dubey1998: {
+    authors: 'Dubey, J. P., Lindsay, D. S. & Speer, C. A.',
+    year: 1998,
+    title: 'Structures of Toxoplasma gondii tachyzoites, bradyzoites, and sporozoites and biology and development of tissue cysts',
+    venue: 'Clinical Microbiology Reviews 11, 267–299',
+    doi: '10.1128/CMR.11.2.267',
+  },
+  frenal2017: {
+    authors: 'Frénal, K., Dubremetz, J.-F., Lebrun, M. & Soldati-Favre, D.',
+    year: 2017,
+    title: 'Gliding motility powers invasion and egress in Apicomplexa',
+    venue: 'Nature Reviews Microbiology 15, 645–660',
+    doi: '10.1038/nrmicro.2017.86',
+  },
+  besteiro2011: {
+    authors: 'Besteiro, S., Dubremetz, J.-F. & Lebrun, M.',
+    year: 2011,
+    title: 'The moving junction of apicomplexan parasites: a key structure for invasion',
+    venue: 'Cellular Microbiology 13, 797–805',
+    doi: '10.1111/j.1462-5822.2011.01597.x',
+  },
+  katris2014: {
+    authors: 'Katris, N. J. et al.',
+    year: 2014,
+    title: 'The apical complex provides a regulated gateway for secretion of invasion factors in Toxoplasma',
+    venue: 'PLoS Pathogens 10, e1004074',
+    doi: '10.1371/journal.ppat.1004074',
+  },
+  waldman2020: {
+    authors: 'Waldman, B. S. et al.',
+    year: 2020,
+    title: 'Identification of a master regulator of differentiation in Toxoplasma',
+    venue: 'Cell 180, 359–372',
+    doi: '10.1016/j.cell.2019.12.013',
+  },
+  licon2023: {
+    authors: 'Licon, M. H. et al.',
+    year: 2023,
+    title: 'A positive feedback loop controls Toxoplasma chronic differentiation',
+    venue: 'Nature Microbiology 8, 889–904',
+    doi: '10.1038/s41564-023-01358-2',
+  },
+  kafsack2009: {
+    authors: 'Kafsack, B. F. C. et al.',
+    year: 2009,
+    title: 'Rapid membrane disruption by a perforin-like protein facilitates parasite exit from host cells',
+    venue: 'Science 323, 530–533',
+    doi: '10.1126/science.1165740',
+  },
+  saeij2007: {
+    authors: 'Saeij, J. P. J. et al.',
+    year: 2007,
+    title: 'Toxoplasma',
+    venue: 'co-opts host gene expression by injection of a polymorphic kinase homologue. Nature 445, 324–327',
+    doi: '10.1038/nature05395',
+  },
+  steinfeldt2010: {
+    authors: 'Steinfeldt, T. et al.',
+    year: 2010,
+    title: 'Phosphorylation of mouse immunity-related GTPase (IRG) resistance proteins is an evasion strategy for virulent Toxoplasma gondii',
+    venue: 'PLoS Biology 8, e1000576',
+    doi: '10.1371/journal.pbio.1000576',
+  },
+  gay2016: {
+    authors: 'Gay, G. et al.',
+    year: 2016,
+    title: 'Toxoplasma gondii',
+    venue: 'TgIST co-opts host chromatin repressors dampening STAT1-dependent gene regulation and IFN-γ–mediated host defenses. Journal of Experimental Medicine 213, 1779–1798',
+    doi: '10.1084/jem.20160340',
+  },
+  sheffield1968: {
+    authors: 'Sheffield, H. G. & Melton, M. L.',
+    year: 1968,
+    title: 'The fine structure and reproduction of Toxoplasma gondii',
+    venue: 'Journal of Parasitology 54, 209',
+    doi: '10.2307/3276925',
+  },
+  vyas2007: {
+    authors: 'Vyas, A. et al.',
+    year: 2007,
+    title: 'Behavioral changes induced by Toxoplasma infection of rodents are highly specific to aversion of cat odors',
+    venue: 'PNAS 104, 6442–6447',
+    doi: '10.1073/pnas.0608310104',
+  },
+} satisfies Record<string, Reference>

@@ -5,7 +5,11 @@ import { POPULATION_CAP } from '../../simulation/ecosystem/population'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { PopulationChart } from './PopulationChart'
-import { GARDEN_OVERLAYS, GARDEN_OVERLAY_IDS } from './soilVoxels'
+import { useDisplayStore } from '../../stores/displayStore'
+import { GARDEN_OVERLAYS, GARDEN_OVERLAY_IDS, gardenStops } from './soilVoxels'
+import { GLOSSARY } from '../../content/glossary'
+import { Term } from '../learn/Term'
+import { m } from '../../i18n'
 
 const SAMPLE_MS = 250
 
@@ -14,13 +18,7 @@ const read = () => {
   return { ecosystem, plot, climate, focus: plot.find((p) => p.id === focusId) }
 }
 
-const WHAT: Record<LifeEvent['what'], string> = {
-  born: 'came up',
-  starved: 'starved for light',
-  old: 'died of age',
-  withered: 'withered after seeding',
-  felled: 'was felled',
-}
+const WHAT: Record<LifeEvent['what'], string> = m.garden.what
 
 /** The shared soil and light: who competes, who comes up, who dies. Samples the store a few times a second. */
 export function GardenPanel() {
@@ -37,24 +35,29 @@ export function GardenPanel() {
   return (
     <div className="panel garden-panel">
       <h3>
-        Garden <span className="muted">{on ? `${plot.length} of ${POPULATION_CAP} places` : 'plants that never meet'}</span>
+        {m.garden.heading} <span className="muted">{on ? m.garden.places(plot.length, POPULATION_CAP) : m.garden.apart}</span>
       </h3>
       <label className="soil-toggle">
         <input type="checkbox" checked={on} onChange={(e) => setEcosystem(e.target.checked)} />
-        Shared soil and light
+        {m.garden.shared}
       </label>
-      {!on && <p className="tissue-note">Turn it on to let the plants shade each other, drink from the same ground, set seed and die.</p>}
-      {on && climate.manual && <p className="tissue-note">With the weather set by hand the calendar stands still, so nothing sets seed, comes up or dies. Turn the climate on in the weather panel.</p>}
+      {!on && <p className="tissue-note">{m.garden.offNote}</p>}
+      {on && (
+        <p className="term-line">
+          {m.garden.shading} <Term term={GLOSSARY.canopyLight} />
+        </p>
+      )}
+      {on && climate.manual && <p className="tissue-note">{m.garden.manualNote}</p>}
 
       {on && focus && eco && (
         <div className="garden-focus">
-          <Share label={`Light reaching the ${focus.species}`} value={eco.lightMean} hint="Share of the light above the canopy that its neighbours let through, over the last few days." />
-          <Share label="Water it gets ÷ needs" value={eco.supply} hint="What its roots drew from the shared soil at the last soil step, against its transpiration." />
-          <Share label="Carbon reserve" value={eco.reserve} hint="Falls while it respires more than it can photosynthesise; at zero it starves." />
+          <Share label={m.garden.lightReaching(m.explain.plant.name[focus.species])} value={eco.lightMean} hint={m.garden.lightHint} />
+          <Share label={m.garden.water} value={eco.supply} hint={m.garden.waterHint} />
+          <Share label={m.garden.reserve} value={eco.reserve} hint={m.garden.reserveHint} />
           <div className="garden-line">
-            <span>{eco.parent ? `Generation ${eco.generation}, child of ${eco.parent}` : 'Planted with the bed'}</span>
-            <button className="btn small" disabled={plot.length < 2} onClick={() => removePlant(focus.id)} title="Take this plant out: its neighbours get its light and water">
-              Fell it
+            <span>{eco.parent ? m.garden.child(eco.generation, eco.parent) : m.garden.planted}</span>
+            <button className="btn small" disabled={plot.length < 2} onClick={() => removePlant(focus.id)} title={m.garden.fellTitle}>
+              {m.garden.fell}
             </button>
           </div>
         </div>
@@ -66,22 +69,22 @@ export function GardenPanel() {
         <>
           <PopulationChart census={ecosystem.census} />
           <div className="tissue-kv">
-            <span>Came up · died</span>
+            <span>{m.garden.births}</span>
             <b>
               {ecosystem.births} · {ecosystem.deaths}
             </b>
-            <span>Seeds in the ground</span>
+            <span>{m.garden.seeds}</span>
             <b>{ecosystem.seedBank.length}</b>
           </div>
           {ecosystem.log.length > 0 && (
-            <ul className="garden-log" aria-label="Latest births and deaths">
+            <ul className="garden-log" aria-label={m.garden.log}>
               {[...ecosystem.log]
                 .reverse()
                 .slice(0, 6)
                 .map((e) => (
                   <li key={`${e.id}:${e.what}`}>
                     <span>
-                      {e.species} {WHAT[e.what]}
+                      {m.explain.plant.name[e.species]} {WHAT[e.what]}
                     </span>
                     <span className="muted">{climate.manual ? e.id : calendarDate(e.day)}</span>
                   </li>
@@ -116,16 +119,17 @@ function SoilControls() {
   const cut = usePlantViewStore((s) => s.gardenCut)
   const setCut = usePlantViewStore((s) => s.setGardenCut)
   const o = GARDEN_OVERLAYS[overlay]
+  const colourSafe = useDisplayStore((s) => s.colourSafe)
   return (
     <div className="soil-overlay">
-      <div className="soil-chips" role="group" aria-label="What the soil shows">
+      <div className="soil-chips" role="group" aria-label={m.garden.soilShows}>
         {GARDEN_OVERLAY_IDS.map((id) => (
           <button key={id} className={`soil-chip small ${id === overlay ? 'active' : ''}`} aria-pressed={id === overlay} onClick={() => setOverlay(id)}>
             {GARDEN_OVERLAYS[id].label}
           </button>
         ))}
       </div>
-      <div className="soil-ramp" style={{ background: `linear-gradient(90deg, ${o.stops.map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})` }} />
+      <div className="soil-ramp" style={{ background: `linear-gradient(90deg, ${gardenStops(overlay, colourSafe).map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})` }} />
       <div className="soil-ramp-ticks">
         {o.ticks.map((t, i) => (
           <span key={i}>{t}</span>
@@ -134,10 +138,10 @@ function SoilControls() {
       <p className="tissue-note">{o.hint}</p>
       <div className="control">
         <label>
-          <span>Cut the block open</span>
+          <span>{m.garden.cut}</span>
           <span className="value">{Math.round(cut * 100)} %</span>
         </label>
-        <input type="range" min={0} max={0.95} step={0.05} value={cut} aria-label="Cut the block open" onChange={(e) => setCut(Number(e.target.value))} />
+        <input type="range" min={0} max={0.95} step={0.05} value={cut} aria-label={m.garden.cut} onChange={(e) => setCut(Number(e.target.value))} />
       </div>
     </div>
   )

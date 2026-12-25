@@ -28,10 +28,13 @@ import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { toastError, toastInfo } from '../stores/toastStore'
 import { simWorker, simWorkerReady } from '../worker/start'
+import { m } from '../i18n'
 
 export const STORAGE_KEY = 'plantlab.session'
 export const BACKUP_KEY = 'plantlab.session.previous'
 export const BROKEN_KEY = 'plantlab.session.broken'
+/** The visitor's own session, set aside while a lesson drives the sim. */
+export const LESSON_KEY = 'plantlab.session.beforeLesson'
 /** Wall time between autosaves. */
 export const AUTOSAVE_MS = 5000
 
@@ -62,7 +65,7 @@ export function saveNow(store: Storage | null = storage()): boolean {
   } catch (e) {
     if (!quotaWarned) {
       quotaWarned = true
-      toastError(`Autosave failed: ${e instanceof Error ? e.message : String(e)}`)
+      toastError(m.session.autosaveFailed(e instanceof Error ? e.message : String(e)))
     }
     return false
   }
@@ -112,9 +115,50 @@ export function restoreSaved(store: Storage | null = storage()): boolean {
     // keep the unreadable save for a bug report, and start fresh
     store.setItem(BROKEN_KEY, text)
     store.removeItem(STORAGE_KEY)
-    toastError(`Your saved session could not be restored, so a new one was started: ${messageOf(e)}`)
+    toastError(m.session.restoreFailed(messageOf(e)))
     return false
   }
+}
+
+// ---------------------------------------------------------------------------
+// Lessons
+// ---------------------------------------------------------------------------
+
+/**
+ * Set the session aside before a lesson replaces it. A copy already there is the older one, from
+ * before an earlier lesson, so it is kept: that one is the visitor's own.
+ */
+export async function keepLessonBackup(store: Storage | null = storage()): Promise<void> {
+  if (!store || store.getItem(LESSON_KEY) !== null) return
+  try {
+    await simWorker()?.save()
+  } catch {
+    // the worker could not: keep what the page has
+  }
+  try {
+    const plant = simWorker()?.lastSaved
+    store.setItem(LESSON_KEY, sessionText(plant ? { plant } : {}))
+  } catch (e) {
+    toastError(m.session.setAsideFailed(messageOf(e)))
+  }
+}
+
+export const hasLessonBackup = (store: Storage | null = storage()): boolean => !!store && store.getItem(LESSON_KEY) !== null
+
+/** Go back to the session set aside by {@link keepLessonBackup}. */
+export async function restoreLessonBackup(store: Storage | null = storage()): Promise<void> {
+  const text = store?.getItem(LESSON_KEY)
+  if (!store || !text) return
+  try {
+    await importSnapshot(text)
+    store.removeItem(LESSON_KEY)
+  } catch (e) {
+    toastError(m.session.earlierFailed(messageOf(e)))
+  }
+}
+
+export function dropLessonBackup(store: Storage | null = storage()): void {
+  store?.removeItem(LESSON_KEY)
 }
 
 // ---------------------------------------------------------------------------
@@ -173,17 +217,17 @@ export async function openShareParam(param: string): Promise<void> {
     const payload = await readShareParam(param)
     if (payload.kind === 'full') {
       await importSnapshot(serializeSnapshot(payload.snapshot))
-      toastInfo('Opened a shared session.')
+      toastInfo(m.session.openedShared)
       return
     }
     const { recipe } = payload
     await replayRecipe(recipe, { onProgress: (p) => useSessionStore.getState().setReplay(p), worker: await simWorkerReady() })
     useModeStore.getState().setMode('plant')
     // paused on the shared day, so what opens is exactly what was shared
-    toastInfo(`Opened a shared plant bed, re-grown ${Math.floor(recipe.steps / STEPS_PER_DAY)} days from its seeds. Paused on that day: press Play to keep growing.`)
+    toastInfo(m.session.openedBed(Math.floor(recipe.steps / STEPS_PER_DAY)))
   } catch (e) {
     if (wasPlaying) useTimeStore.getState().play()
-    toastError(`The shared link could not be opened: ${messageOf(e)}`)
+    toastError(m.session.linkOpenFailed(messageOf(e)))
   } finally {
     useSessionStore.getState().setReplay(null)
   }
@@ -210,7 +254,7 @@ export async function downloadSnapshot(now = new Date()): Promise<void> {
   try {
     await simWorker()?.pull()
   } catch (e) {
-    toastError(`Could not save the session: ${messageOf(e)}`)
+    toastError(m.session.saveFailed(messageOf(e)))
     return
   }
   const text = sessionText({}, now)
@@ -225,7 +269,7 @@ export async function savePng(now = new Date()): Promise<void> {
   try {
     downloadBlob(await capturePng(), `plantlab-${useModeStore.getState().mode}-${fileStamp(now)}.png`)
   } catch (e) {
-    toastError(`The picture could not be saved: ${messageOf(e)}`)
+    toastError(m.session.pngFailed(messageOf(e)))
   }
 }
 
@@ -234,10 +278,10 @@ export async function importSnapshotFile(file: File): Promise<boolean> {
   try {
     await importSnapshot(await file.text())
     saveNow()
-    toastInfo(`Loaded ${file.name}.`)
+    toastInfo(m.session.loaded(file.name))
     return true
   } catch (e) {
-    toastError(`${file.name} could not be loaded: ${messageOf(e)}`)
+    toastError(m.session.loadFailed(file.name, messageOf(e)))
     return false
   }
 }
@@ -248,15 +292,15 @@ export async function copyShareLink(): Promise<void> {
     await simWorker()?.pull()
     const { param, kind } = await buildShareParam()
     const url = shareUrl(param)
-    const note = kind === 'recipe' ? 'It re-grows the plant bed from its seeds when opened.' : 'It holds the whole session.'
+    const note = kind === 'recipe' ? m.session.noteRecipe : m.session.noteFull
     try {
       await navigator.clipboard.writeText(url)
-      toastInfo(`Share link copied. ${note}`)
+      toastInfo(m.session.linkCopied(note))
     } catch {
-      window.prompt('Copy this link:', url)
+      window.prompt(m.session.copyPrompt, url)
     }
   } catch (e) {
-    toastError(`Could not make a share link: ${messageOf(e)}`)
+    toastError(m.session.linkFailed(messageOf(e)))
   }
 }
 
@@ -269,9 +313,9 @@ export function restoreBackup(store: Storage | null = storage()): void {
     store.removeItem(BACKUP_KEY)
     useSessionStore.getState().setHasBackup(false)
     saveNow(store)
-    toastInfo('Your previous session is back.')
+    toastInfo(m.session.previousBack)
   } catch (e) {
-    toastError(`The previous session could not be restored: ${messageOf(e)}`)
+    toastError(m.session.previousFailed(messageOf(e)))
   }
 }
 

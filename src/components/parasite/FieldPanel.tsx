@@ -14,15 +14,18 @@ import { ARENA_CATS, ARENA_RODENTS } from '../../simulation/parasite/behaviour/s
 import { useFieldViewStore } from '../../stores/fieldViewStore'
 import { useParasiteStore } from '../../stores/parasiteStore'
 import { DRAW_SCALE, FIELD_PALETTE } from './field/palette'
+import { PARASITE_GLOSSARY } from '../../content/glossary.parasite'
+import { Term } from '../learn/Term'
+import { pm } from '../../i18n/parasite'
 
 const KEY: { color: string; label: string }[] = [
-  { color: FIELD_PALETTE.alert, label: 'Aversion intact — avoids marked ground, bolts for cover' },
-  { color: FIELD_PALETTE.manipulated, label: 'Aversion lost — crosses a territory as if it were empty' },
-  { color: FIELD_PALETTE.attracted, label: 'Attracted — steers toward the odour' },
-  { color: FIELD_PALETTE.sheltering, label: 'Sheltering in a burrow, out of reach' },
-  { color: FIELD_PALETTE.felid, label: 'Cat on patrol, marking as it goes' },
-  { color: FIELD_PALETTE.hunting, label: 'Cat that has locked on' },
-  { color: FIELD_PALETTE.focal, label: 'The carrier: the rodent the tissue sim is about' },
+  { color: FIELD_PALETTE.alert, label: pm.field.key.alert },
+  { color: FIELD_PALETTE.manipulated, label: pm.field.key.manipulated },
+  { color: FIELD_PALETTE.attracted, label: pm.field.key.attracted },
+  { color: FIELD_PALETTE.sheltering, label: pm.field.key.sheltering },
+  { color: FIELD_PALETTE.felid, label: pm.field.key.felid },
+  { color: FIELD_PALETTE.hunting, label: pm.field.key.hunting },
+  { color: FIELD_PALETTE.focal, label: pm.field.key.focal },
 ]
 
 export function FieldPanel() {
@@ -36,36 +39,33 @@ export function FieldPanel() {
 
   return (
     <section className="panel field-panel">
-      <h2>Field</h2>
+      <h2>{pm.field.heading}</h2>
 
       <label className="toggle">
         <input type="checkbox" checked={on} onChange={(e) => setBehaviour(e.target.checked)} />
-        <span>Behavioural layer</span>
+        <span>{pm.field.layer}</span>
       </label>
-      <p className="objective-how">
-        Off by default, and off costs nothing: the arena is not built and the step that would run it returns before it
-        does any work. Turning it on restarts the run.
-      </p>
+      <p className="objective-how">{pm.field.offNote}</p>
 
       {on && (
         <>
           <label className="toggle">
             <input type="checkbox" checked={showOdour} onChange={(e) => setShowOdour(e.target.checked)} />
-            <span>Cat-odour field</span>
+            <span>{pm.field.odour}</span>
           </label>
           <label className="toggle">
             <input type="checkbox" checked={showVectors} onChange={(e) => setShowVectors(e.target.checked)} />
-            <span>Steering vectors</span>
+            <span>{pm.field.vectors}</span>
           </label>
 
           <div className="kv-grid">
-            <span>Rodents</span>
+            <span>{pm.field.rodents}</span>
             <b>
-              {stats.rodents} alive · {stats.infected} carrying
+              {pm.field.rodentsValue(stats.rodents, stats.infected)}
             </b>
-            <span>Cats</span>
+            <span>{pm.field.cats}</span>
             <b>{stats.cats}</b>
-            <span>Taken</span>
+            <span>{pm.field.taken}</span>
             <b>{stats.predations}</b>
           </div>
 
@@ -97,6 +97,9 @@ export function FieldPanel() {
           </p>
 
           <h3>On the evidence</h3>
+          <p className="term-line">
+            <Term term={PARASITE_GLOSSARY.catAttraction} />
+          </p>
           <p className="objective-how">
             Infected rodents losing their aversion to cat odour is well replicated (Berdoy et al. 2000; Vyas et al.
             2007), and the amygdala really does carry about twice the cyst density of other brain regions. The

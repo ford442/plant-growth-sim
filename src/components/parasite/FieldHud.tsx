@@ -14,6 +14,7 @@ import { focalRodent } from '../../simulation/parasite/behaviour/state'
 import { CAPTURE_RADIUS, PURSUIT_RADIUS } from '../../simulation/parasite/behaviour/felid'
 import { inBurrow } from '../../simulation/parasite/behaviour/rodent'
 import { useParasiteStore } from '../../stores/parasiteStore'
+import { pm } from '../../i18n/parasite'
 
 interface Snap {
   /** No arena at all: the layer is off. */
@@ -88,12 +89,12 @@ function useSnapshot(): Snap {
 
 /** How close the cat is, in words — a bar of metres would read as precision the sim does not have. */
 function proximity(metres: number | null, sheltering: boolean): string {
-  if (metres === null) return 'no cats'
-  if (sheltering) return 'sheltering'
-  if (metres <= CAPTURE_RADIUS) return 'in reach'
-  if (metres <= PURSUIT_RADIUS) return 'being stalked'
-  if (metres <= PURSUIT_RADIUS * 2.5) return 'nearby'
-  return 'far off'
+  if (metres === null) return pm.field.proximity.none
+  if (sheltering) return pm.field.proximity.sheltering
+  if (metres <= CAPTURE_RADIUS) return pm.field.proximity.inReach
+  if (metres <= PURSUIT_RADIUS) return pm.field.proximity.stalked
+  if (metres <= PURSUIT_RADIUS * 2.5) return pm.field.proximity.nearby
+  return pm.field.proximity.far
 }
 
 export function FieldHud() {
@@ -102,8 +103,8 @@ export function FieldHud() {
     return (
       <div className="hud">
         <div className="hud-item">
-          <span className="label">Arena</span>
-          <span className="value">behavioural layer off</span>
+          <span className="label">{pm.field.arena}</span>
+          <span className="value">{pm.field.layerOff}</span>
         </div>
       </div>
     )
@@ -115,8 +116,8 @@ export function FieldHud() {
   return (
     <div className="hud field-hud">
       <div className="hud-item">
-        <span className="label">Cat-odour aversion</span>
-        <span className="value" title="1.00 is an intact, stereotyped avoidance of cat odour. Below 0 the rodent steers toward it.">
+        <span className="label">{pm.field.aversion}</span>
+        <span className="value" title={pm.field.aversionTitle}>
           {snap.aversion.toFixed(2)} — {snap.label}
         </span>
         <span className="bar-track">
@@ -125,33 +126,33 @@ export function FieldHud() {
       </div>
 
       <div className="hud-item">
-        <span className="label">CNS burden</span>
+        <span className="label">{pm.field.burden}</span>
         <span
           className="value"
-          title="Amygdala cysts weighted 1.6× against the rest of the CNS, the ratio Vyas et al. (2007) measured. Cysts in muscle and retina do not count here."
+          title={pm.field.burdenTitle}
         >
-          {snap.weighted.toFixed(1)} weighted
+          {pm.field.weighted(snap.weighted.toFixed(1))}
         </span>
       </div>
 
       <div className="hud-item">
-        <span className="label">Cysts by niche</span>
+        <span className="label">{pm.field.cystsByNiche}</span>
         <span className="value">
-          {snap.byNiche.length === 0 ? 'none yet' : snap.byNiche.map((n) => `${n.name} ${n.count}`).join(' · ')}
+          {snap.byNiche.length === 0 ? pm.field.noneYet : snap.byNiche.map((n) => `${n.name} ${n.count}`).join(' · ')}
         </span>
       </div>
 
       <div className="hud-item">
-        <span className="label">Nearest cat</span>
+        <span className="label">{pm.field.nearestCat}</span>
         <span className={`value ${snap.catDistance !== null && snap.catDistance <= PURSUIT_RADIUS ? 'playing' : ''}`}>
-          {snap.eaten ? 'done' : proximity(snap.catDistance, snap.sheltering)}
+          {snap.eaten ? pm.field.done : proximity(snap.catDistance, snap.sheltering)}
         </span>
       </div>
 
       <div className="hud-item">
-        <span className="label">Carrier</span>
+        <span className="label">{pm.field.carrier}</span>
         <span className="value">
-          {snap.eaten ? 'eaten — in a felid gut' : snap.gone ? 'dead, unpredated' : `alive · ${snap.predations} taken nearby`}
+          {snap.eaten ? pm.field.eaten : snap.gone ? pm.field.dead : pm.field.alive(snap.predations)}
         </span>
       </div>
     </div>

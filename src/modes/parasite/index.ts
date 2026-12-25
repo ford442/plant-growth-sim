@@ -3,6 +3,7 @@ import { PARASITE_VIEW_TARGET, type ParasiteViewScale } from '../../simulation/s
 import { lazyViews } from '../lazyViews'
 import { defineMode } from '../types'
 import { PARASITE_TABS } from './tabs'
+import { m } from '../../i18n'
 
 // a saved parasite run is checked by code in the lazy chunk; importing a save loads it first
 registerSectionLoader('parasite', () => import('./persist'))
@@ -13,11 +14,11 @@ registerSectionLoader('parasite', () => import('./persist'))
  */
 export const parasiteMode = defineMode<ParasiteViewScale>({
   id: 'parasite',
-  switchLabel: 'Parasites',
+  switchLabel: m.chrome.parasite.switchLabel,
   icon: '🦠',
-  title: 'Toxoplasma Life-Cycle Simulator',
-  subtitle: 'Multi-scale host–parasite sim-game',
-  footer: 'Glideosome traction · Moving junction · BFD1 latency · TgPLP1 egress',
+  title: m.chrome.parasite.title,
+  subtitle: m.chrome.parasite.subtitle,
+  footer: m.chrome.parasite.footer,
 
   tabs: PARASITE_TABS,
   defaultScale: 'tissue',

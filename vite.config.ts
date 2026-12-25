@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 
 /**
  * Third-party code every mode needs, in three files that change only when a dependency does, so a
@@ -26,10 +27,53 @@ const VENDOR_CHUNKS: { chunk: string; test: RegExp }[] = [
   },
 ]
 
+/**
+ * Installable and offline. One service worker (Workbox, `generateSW`) precaches what plant mode
+ * needs, the environment maps and the icons; a mode's lazy chunks and the opt-in renderer are
+ * cached when first fetched. Everything is same-origin. A new build takes over once every tab of
+ * the old one has closed: nothing reloads under a running simulation.
+ */
+const ON_DEMAND = ['GemMode', 'ParasiteMode', 'gem-tracing', 'three.webgpu', 'three.tsl', 'TuningPanel']
+
+const pwa = VitePWA({
+  registerType: 'prompt', // no `skipWaiting`, so no forced reload
+  manifest: {
+    name: 'Plant Growth Simulator',
+    short_name: 'PlantLab',
+    description: 'Interactive multi-scale simulation of plants, crystals and a parasite, with guided lessons.',
+    lang: 'en',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: '#0a0f0a',
+    theme_color: '#0f1a12',
+    icons: [
+      { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      // the art keeps to the middle 80 %, so the same file survives a round mask
+      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    globPatterns: ['**/*.{html,js,css,wasm,svg,png,hdr,webmanifest}'],
+    globIgnores: ON_DEMAND.map((name) => `assets/${name}-*`),
+    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // the environment maps are ~2 MB
+    cleanupOutdatedCaches: true,
+    runtimeCaching: [
+      {
+        // hashed file names never change their contents, so the cached copy is always right
+        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/assets/'),
+        handler: 'CacheFirst',
+        options: { cacheName: 'on-demand-assets', expiration: { maxEntries: 60 } },
+      },
+    ],
+  },
+})
+
 // https://vite.dev/config/
 // Use relative imports: keep TypeScript paths and Vite aliases unset together.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pwa],
   base: './', // good for GitHub Pages
   server: {
     port: 5173,

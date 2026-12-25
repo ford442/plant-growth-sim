@@ -18,6 +18,7 @@ import {
 import { MODIFIER_DEFS, PARASITE_SPECIES } from '../../simulation/parasite/modifiers'
 import { OBJECTIVES } from '../../simulation/parasite/objectives'
 import { useParasiteStore } from '../../stores/parasiteStore'
+import { pm } from '../../i18n/parasite'
 
 export function CampaignPanel() {
   const campaign = useParasiteStore((s) => s.campaign)
@@ -31,7 +32,7 @@ export function CampaignPanel() {
 
   return (
     <section className="panel campaign-panel">
-      <h2>Campaign</h2>
+      <h2>{pm.campaign.heading}</h2>
 
       <ol className="objective-chips">
         {CAMPAIGN.map((s, i) => {
@@ -42,7 +43,7 @@ export function CampaignPanel() {
             <li
               key={s.objective}
               className={`chip ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${reached ? '' : 'locked'}`}
-              title={reached ? OBJECTIVES[s.objective].brief : 'Clear the stages before this one to unlock it.'}
+              title={reached ? OBJECTIVES[s.objective].brief : pm.campaign.lockedTitle}
             >
               {cleared ? '✓ ' : reached ? '' : '🔒 '}
               {OBJECTIVES[s.objective].name}
@@ -53,12 +54,12 @@ export function CampaignPanel() {
 
       <article className="briefing">
         <h3>
-          {done ? 'Campaign complete' : `Stage ${campaign.stage + 1} of ${CAMPAIGN.length}`} — {def.name}
+          {done ? pm.campaign.complete : pm.campaign.stage(campaign.stage + 1, CAMPAIGN.length)} — {def.name}
         </h3>
         <p className="gem-blurb">{stage.briefing}</p>
         <p className="objective-how">{def.how}</p>
         {stage.species && stage.species !== 'tgondii' && (
-          <p className="objective-how">Played as {PARASITE_SPECIES[stage.species].name}.</p>
+          <p className="objective-how">{pm.campaign.playedAs(PARASITE_SPECIES[stage.species].name)}</p>
         )}
         <button
           className="btn primary"
@@ -67,17 +68,17 @@ export function CampaignPanel() {
           disabled={objective === stage.objective}
           title={
             objective === stage.objective
-              ? 'This stage is already running — use Reset in the simulation panel to start it again.'
-              : 'Start this stage with its modifiers and strain.'
+              ? pm.campaign.runningTitle
+              : pm.campaign.startTitle
           }
         >
-          {objective === stage.objective ? 'Running' : 'Start this stage'}
+          {objective === stage.objective ? pm.campaign.running : pm.campaign.start}
         </button>
       </article>
 
-      <h3>Unlocked</h3>
+      <h3>{pm.campaign.unlocked}</h3>
       {won.modifiers.size === 0 && won.species.size <= 1 ? (
-        <p className="objective-how">Nothing yet. Each stage you clear opens a knockout or a comparative species.</p>
+        <p className="objective-how">{pm.campaign.nothing}</p>
       ) : (
         <div className="tissue-legend">
           {MODIFIER_DEFS.filter((m) => won.modifiers.has(m.id)).map((m) => (

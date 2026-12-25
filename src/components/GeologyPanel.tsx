@@ -1,18 +1,21 @@
 import { useGemStore } from '../stores/gemStore'
 import { GEMSTONE_PRESETS, GEOLOGY_RANGES } from '../simulation/GemstonePresets'
 import { growthMode, GROWTH_MODE_LABEL, type CrystalStatus } from '../simulation/CrystalGrowth'
+import { GEM_GLOSSARY } from '../content/glossary.gem'
+import { Term } from './learn/Term'
 import { PhaseDiagram } from './PhaseDiagram'
+import { gm } from '../i18n/gem'
 
 const LP_MIN = Math.log10(GEOLOGY_RANGES.pressure.min)
 const LP_MAX = Math.log10(GEOLOGY_RANGES.pressure.max)
 
 const STATUS_LABEL: Record<CrystalStatus, { text: string; tone: 'good' | 'warn' | 'bad' }> = {
-  growing: { text: 'Growing', tone: 'good' },
-  mature: { text: 'Mature — cavity / supply exhausted', tone: 'good' },
-  equilibrium: { text: 'Saturated — no net growth', tone: 'warn' },
-  unstable: { text: 'Outside stability field', tone: 'bad' },
-  dissolving: { text: 'Undersaturated — dissolving', tone: 'bad' },
-  resorbing: { text: 'Resorbing outside its field', tone: 'bad' },
+  growing: { text: gm.geology.status.growing, tone: 'good' },
+  mature: { text: gm.geology.status.mature, tone: 'good' },
+  equilibrium: { text: gm.geology.status.equilibrium, tone: 'warn' },
+  unstable: { text: gm.geology.status.unstable, tone: 'bad' },
+  dissolving: { text: gm.geology.status.dissolving, tone: 'bad' },
+  resorbing: { text: gm.geology.status.resorbing, tone: 'bad' },
 }
 
 const formatP = (p: number) => (p < 1 ? p.toFixed(2) : p < 10 ? p.toFixed(1) : p.toFixed(0))
@@ -33,11 +36,11 @@ export function GeologyPanel() {
 
   return (
     <div className="panel geology-panel">
-      <h3>Geology & Growth Medium</h3>
+      <h3>{gm.geology.heading}</h3>
 
       <div className="control">
         <label>
-          Temperature
+          {gm.geology.temperature}
           <span className="val">{geology.temperature.toFixed(0)}°C</span>
         </label>
         <input
@@ -45,6 +48,7 @@ export function GeologyPanel() {
           min={GEOLOGY_RANGES.temperature.min}
           max={GEOLOGY_RANGES.temperature.max}
           step={5}
+          aria-label={gm.geology.temperature}
           value={geology.temperature}
           onChange={(e) => setGeology({ temperature: +e.target.value })}
         />
@@ -52,7 +56,7 @@ export function GeologyPanel() {
 
       <div className="control">
         <label>
-          Pressure
+          {gm.geology.pressure}
           <span className="val">
             {formatP(geology.pressure)} kbar <span className="muted">≈ {(geology.pressure * 3.3).toFixed(geology.pressure < 3 ? 1 : 0)} km</span>
           </span>
@@ -62,14 +66,15 @@ export function GeologyPanel() {
           min={LP_MIN}
           max={LP_MAX}
           step={0.005}
+          aria-label={gm.geology.pressure}
           value={Math.log10(geology.pressure)}
           onChange={(e) => setGeology({ pressure: 10 ** +e.target.value })}
         />
       </div>
 
-      <div className="control">
+      <div className="control" data-lesson="saturation">
         <label>
-          Saturation S
+          {gm.geology.saturationS}
           <span className="val">
             {geology.saturation.toFixed(2)} <span className="muted">σ {sigma >= 0 ? '+' : ''}{(sigma * 100).toFixed(0)}%</span>
           </span>
@@ -79,6 +84,7 @@ export function GeologyPanel() {
           min={GEOLOGY_RANGES.saturation.min}
           max={GEOLOGY_RANGES.saturation.max}
           step={0.01}
+          aria-label={gm.geology.saturation}
           value={geology.saturation}
           onChange={(e) => setGeology({ saturation: +e.target.value })}
         />
@@ -94,6 +100,7 @@ export function GeologyPanel() {
           min={0}
           max={1}
           step={0.01}
+          aria-label={def.dopant.label}
           value={geology.impurity}
           onChange={(e) => setGeology({ impurity: +e.target.value })}
         />
@@ -102,7 +109,7 @@ export function GeologyPanel() {
       <PhaseDiagram def={def} geology={geology} onPick={(temperature, pressure) => setGeology({ temperature, pressure })} />
 
       <div className="status-bar">
-        <div className="status-label">Phase stability</div>
+        <div className="status-label">{gm.geology.stability}</div>
         <div className="bar-track">
           <div
             className="bar-fill"
@@ -114,9 +121,12 @@ export function GeologyPanel() {
         </div>
         <div className={`gem-status tone-${st.tone}`}>{st.text}</div>
         <div className="gem-mode">{GROWTH_MODE_LABEL[mode]}</div>
+        <p className="term-line">
+          <Term term={GEM_GLOSSARY.supersaturation} /> · <Term term={GEM_GLOSSARY.bcf} />
+        </p>
         {note && <div className="gem-note">{note}</div>}
         <button className="btn reset-conditions" onClick={() => setGeology({ ...def.defaults })}>
-          Restore {def.name.toLowerCase()} formation conditions
+          {gm.geology.restore(def.name.toLowerCase())}
         </button>
       </div>
     </div>

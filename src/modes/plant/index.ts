@@ -2,15 +2,16 @@ import { SCALE_CAMERA, type ViewScale } from '../../simulation/scales'
 import { defineMode } from '../types'
 import { Scene, Selector, Sidebar, ViewportOverlay } from './PlantMode'
 import { PLANT_TABS } from './tabs'
+import { m } from '../../i18n'
 
 /** Plant mode: eager. It is what the page opens on, so its components are in the main chunk. */
 export const plantMode = defineMode<ViewScale>({
   id: 'plant',
-  switchLabel: 'Plants',
+  switchLabel: m.chrome.plant.switchLabel,
   icon: '🌿',
-  title: 'Plant Growth Simulator',
-  subtitle: 'Multi-scale botanical simulation',
-  footer: 'L-systems · FSPM · Water uptake · Weather',
+  title: m.chrome.plant.title,
+  subtitle: m.chrome.plant.subtitle,
+  footer: m.chrome.plant.footer,
 
   tabs: PLANT_TABS,
   defaultScale: 'architecture',

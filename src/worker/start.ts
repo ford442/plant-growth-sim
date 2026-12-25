@@ -21,6 +21,7 @@ import { frameLength } from './frame'
 import { createSharedFrames } from './protocol'
 import { SimClient, type WorkerPort } from './simClient'
 import type { SoilChoice } from './soilBackend'
+import { m } from '../i18n'
 
 /** A worker that has not said a word by now is not going to. */
 export const READY_MS = 8000
@@ -59,7 +60,7 @@ export function startSimWorker(search: string = window.location.search, create: 
     setMirrored(false)
     if (wasRunning) {
       const back = saved !== null && goBackTo(saved)
-      toastError(`The simulation worker stopped (${message}). The garden goes on in the page${back ? ', from its last save' : ''}.`)
+      toastError(m.session.workerStopped(message, back))
     }
     onPage(soil, message)
     settle()

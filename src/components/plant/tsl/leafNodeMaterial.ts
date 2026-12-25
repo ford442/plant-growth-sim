@@ -43,6 +43,7 @@ import {
   vec3,
 } from 'three/tsl'
 import type { LeafAppearance } from '../leafAppearance'
+import { isStill } from '../../../rendering/motion'
 
 /** The colour the classic material swaps to when the plant is stressed; chlorophyll 0 lands here. */
 const SENESCENT = '#8a7a3a'
@@ -146,7 +147,7 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
       }
       uChlorophyll.value = appearance.chlorophyll
       uTranslucency.value = appearance.translucency
-      uFlutter.value = appearance.flutter
+      uFlutter.value = isStill() ? 0 : appearance.flutter
       uWetness.value = wetness
     },
     dispose() {

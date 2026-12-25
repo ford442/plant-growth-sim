@@ -1,3 +1,4 @@
+import { m as t } from '../i18n'
 import { MODE_LIST } from '../modes/registry'
 import { useModeStore } from '../stores/modeStore'
 
@@ -5,7 +6,7 @@ export function ModeSwitch() {
   const mode = useModeStore((s) => s.mode)
   const setMode = useModeStore((s) => s.setMode)
   return (
-    <div className="mode-switch" role="tablist" aria-label="Simulation mode">
+    <div className="mode-switch" role="tablist" aria-label={t.chrome.modeSwitch}>
       {MODE_LIST.map((m) => (
         <button
           key={m.id}
@@ -17,7 +18,9 @@ export function ModeSwitch() {
           onPointerEnter={m.preload}
           onFocus={m.preload}
         >
-          <span className="icon">{m.icon}</span>
+          <span className="icon" aria-hidden="true">
+            {m.icon}
+          </span>
           {m.switchLabel}
         </button>
       ))}

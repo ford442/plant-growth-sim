@@ -15,9 +15,12 @@ import {
   type RadialFile,
   type TissueCell,
 } from '../../simulation/TissueGrowth'
+import { motion } from '../../rendering/motion'
+import { useDisplayStore } from '../../stores/displayStore'
 import { COLOR, mixColor, TISSUE_INFO } from './palette'
 import { InstanceLayer } from './instances'
 import { FADE_UM, LENS_HEIGHT, LENS_LEFT, LENS_LEFT_UM, LENS_RIGHT, LENS_SCALE, ROW_H, rowY } from './geometry'
+import { m } from '../../i18n'
 
 /**
  * The cell lens: a magnified strip of the stem at 3 o'clock, one row per radial
@@ -215,6 +218,12 @@ function drawCell(
   }
 }
 
+/**
+ * How far through a mitosis phase to draw. With reduced motion every phase is one still picture
+ * (its midpoint), so chromosomes change place between phases and never slide.
+ */
+const still = (into: number, length: number): number => (motion.reduced ? 0.5 : into / length)
+
 /** The dividing cell: interphase growth, then the mitosis sequence. */
 function drawCambium(L: Layers, env: Env, c: CambialCell, y: number): void {
   const w = c.size * S
@@ -246,7 +255,7 @@ function drawCambium(L: Layers, env: Env, c: CambialCell, y: number): void {
   nucleus.copy(COLOR.nucleusG2)
   if (p < CYCLE.PROPHASE_END) {
     // prophase: nuclear envelope dissolves, chromosomes condense
-    const q = (p - CYCLE.M_START) / (CYCLE.PROPHASE_END - CYCLE.M_START)
+    const q = still(p - CYCLE.M_START, CYCLE.PROPHASE_END - CYCLE.M_START)
     const s = maxNuc * (1 - 0.65 * q)
     L.nuclei.add(0, y, Z_NUCLEUS, s, s, nucleus)
     L.bars.add(0, y, Z_BAR, barW, lh * (0.14 + 0.4 * q), COLOR.chromosome)
@@ -255,13 +264,13 @@ function drawCambium(L: Layers, env: Env, c: CambialCell, y: number): void {
     L.bars.add(0, y, Z_BAR, barW, lh * 0.66, COLOR.chromosome)
   } else if (p < CYCLE.ANAPHASE_END) {
     // anaphase: sister chromatids pulled to opposite poles (inner and outer face)
-    const q = (p - CYCLE.METAPHASE_END) / (CYCLE.ANAPHASE_END - CYCLE.METAPHASE_END)
+    const q = still(p - CYCLE.METAPHASE_END, CYCLE.ANAPHASE_END - CYCLE.METAPHASE_END)
     const off = lw * (0.08 + 0.27 * q)
     L.bars.add(-off, y, Z_BAR, barW, lh * 0.58, COLOR.chromosome)
     L.bars.add(off, y, Z_BAR, barW, lh * 0.58, COLOR.chromosome)
   } else {
     // telophase + cytokinesis: two nuclei re-form and a cell plate grows outward from the middle
-    const q = (p - CYCLE.ANAPHASE_END) / (1 - CYCLE.ANAPHASE_END)
+    const q = still(p - CYCLE.ANAPHASE_END, 1 - CYCLE.ANAPHASE_END)
     const off = lw * 0.28
     const s = maxNuc * (0.25 + 0.55 * q)
     nucleus.copy(COLOR.nucleusG1)
@@ -272,7 +281,7 @@ function drawCambium(L: Layers, env: Env, c: CambialCell, y: number): void {
       L.bars.add(-off, y, Z_BAR, barW * 0.8, lh * 0.4 * fade, COLOR.chromosome)
       L.bars.add(off, y, Z_BAR, barW * 0.8, lh * 0.4 * fade, COLOR.chromosome)
     }
-    L.bars.add(0, y, Z_BAR, Math.max(0.026, lw * 0.16), lh * cellPlateProgress(p), COLOR.cellPlate)
+    L.bars.add(0, y, Z_BAR, Math.max(0.026, lw * 0.16), lh * (motion.reduced ? 1 : cellPlateProgress(p)), COLOR.cellPlate)
   }
 }
 
@@ -303,6 +312,7 @@ function drawFile(L: Layers, env: Env, f: RadialFile, fileIndex: number): void {
 const RULER_KINDS = KIND_ORDER
 
 export function CellLens() {
+  const colourSafe = useDisplayStore((s) => s.colourSafe) // the ruler's labels read the palette in use
   const wallsRef = useRef<THREE.InstancedMesh>(null)
   const lumensRef = useRef<THREE.InstancedMesh>(null)
   const vesselsRef = useRef<THREE.InstancedMesh>(null)
@@ -476,7 +486,8 @@ export function CellLens() {
               <Html center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
                 <div
                   className="tissue-label"
-                  style={{ color: info.color }}
+                  // the safe palette separates tissues by lightness, so its darkest need lifting to be read as text
+                  style={{ color: colourSafe ? `color-mix(in srgb, ${info.color} 55%, white)` : info.color }}
                   ref={(el) => {
                     rulerText.current[i] = el
                   }}
@@ -492,12 +503,12 @@ export function CellLens() {
       {/* orientation */}
       <group position={[-LENS_LEFT + 0.06, top + 0.2, 0]}>
         <Html zIndexRange={[20, 0]} style={{ pointerEvents: 'none', transform: 'translate(0, -50%)' }}>
-          <div className="tissue-label tissue-label-dim">← toward pith (stem centre)</div>
+          <div className="tissue-label tissue-label-dim">{m.tissue.towardPith}</div>
         </Html>
       </group>
       <group position={[LENS_RIGHT - 0.06, top + 0.2, 0]}>
         <Html zIndexRange={[20, 0]} style={{ pointerEvents: 'none', transform: 'translate(-100%, -50%)' }}>
-          <div className="tissue-label tissue-label-dim">toward bark →</div>
+          <div className="tissue-label tissue-label-dim">{m.tissue.towardBark}</div>
         </Html>
       </group>
     </group>

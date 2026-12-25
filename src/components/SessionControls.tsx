@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { copyShareLink, downloadSnapshot, importSnapshotFile, resetSession, restoreBackup, savePng } from '../persistence/session'
 import { useSessionStore } from '../stores/sessionStore'
+import { m } from '../i18n'
 
 /**
  * Save / load / share / reset the whole session (every mode at once; `persistence/`).
@@ -29,39 +30,39 @@ export function SessionControls() {
   }
 
   const reset = () => {
-    if (window.confirm('Start a new session? The plants, the crystal and the parasite run will all start over, and the autosave is cleared.')) {
+    if (window.confirm(m.session.resetConfirm)) {
       resetSession()
     }
   }
 
   return (
-    <div className="session-controls" aria-label="Session">
+    <div className="session-controls" aria-label={m.session.label}>
       <div className="btn-row">
-        <button className="btn" onClick={() => void downloadSnapshot()} disabled={replaying} title="Download the whole session as a .plantlab.json file">
-          ⭳ Save
+        <button className="btn" onClick={() => void downloadSnapshot()} disabled={replaying} title={m.session.saveTitle}>
+          {m.session.save}
         </button>
-        <button className="btn" onClick={() => file.current?.click()} disabled={busy || replaying} title="Load a .plantlab.json file">
-          ⭱ Load
+        <button className="btn" onClick={() => file.current?.click()} disabled={busy || replaying} title={m.session.loadTitle}>
+          {m.session.load}
         </button>
-        <button className="btn" onClick={share} disabled={busy || replaying} title="Copy a link that re-grows this plant bed for whoever opens it">
-          🔗 Share
+        <button className="btn" onClick={share} disabled={busy || replaying} title={m.session.shareTitle}>
+          {m.session.share}
         </button>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={onFile} />
       </div>
       <div className="btn-row">
-        <button className="btn" onClick={() => void savePng()} title="Download a picture of the 3D view (without the labels over it)">
-          📷 Save PNG
+        <button className="btn" onClick={() => void savePng()} title={m.session.savePngTitle}>
+          {m.session.savePng}
         </button>
         {hasBackup && (
-          <button className="btn" onClick={() => restoreBackup()} title="Go back to the session you had before opening a shared link">
-            ↶ Previous session
+          <button className="btn" onClick={() => restoreBackup()} title={m.session.previousTitle}>
+            {m.session.previous}
           </button>
         )}
-        <button className="btn" onClick={reset} title="Forget the autosave and start every simulation over">
-          ⟲ Reset session
+        <button className="btn" onClick={reset} title={m.session.resetTitle}>
+          {m.session.reset}
         </button>
       </div>
-      <div className="muted small export-note">Autosaved in this browser. Add ?fresh to the address to start clean.</div>
+      <div className="muted small export-note">{m.session.autosaved}</div>
     </div>
   )
 }

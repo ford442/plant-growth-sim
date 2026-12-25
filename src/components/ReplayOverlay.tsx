@@ -1,5 +1,6 @@
 import { STEPS_PER_DAY } from '../simulation/plantSession'
 import { useSessionStore } from '../stores/sessionStore'
+import { m } from '../i18n'
 
 /** The progress bar while a share link's plant bed is re-simulated (`persistence/shareLink.ts`). */
 export function ReplayOverlay() {
@@ -9,12 +10,12 @@ export function ReplayOverlay() {
   return (
     <div className="replay-overlay" role="progressbar" aria-valuemin={0} aria-valuemax={replay.total} aria-valuenow={replay.done}>
       <div className="replay-card">
-        <div>Re-growing the shared plant bed from its seeds…</div>
+        <div>{m.session.regrowing}</div>
         <div className="replay-bar">
           <div className="replay-fill" style={{ width: `${(fraction * 100).toFixed(1)}%` }} />
         </div>
         <div className="muted small">
-          day {Math.floor(replay.done / STEPS_PER_DAY)} of {Math.floor(replay.total / STEPS_PER_DAY)}
+          {m.session.regrowDay(Math.floor(replay.done / STEPS_PER_DAY), Math.floor(replay.total / STEPS_PER_DAY))}
         </div>
       </div>
     </div>
