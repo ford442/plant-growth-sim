@@ -1,10 +1,10 @@
 /** The ecosystem through the store: its inputs, the save file and share links. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { useSimStore, type SimState } from '../stores/simStore'
+import { runOf, useSimStore, type SimState } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { NO_OFFSETS } from '../simulation/climate'
 import { buildShareParam, readShareParam } from './shareLink'
-import { capturePlant } from './sections/plant'
+import { capturePlant } from './plantData'
 import { applySnapshot, readSnapshot, serializeSnapshot, SnapshotError, toSnapshot } from './snapshot'
 
 const sim = () => useSimStore.getState()
@@ -71,7 +71,7 @@ describe('saving an ecosystem', () => {
   })
 
   it('writes a slice nobody has looked at as its seed', () => {
-    const slices = capturePlant().plot.map((p) => 'fresh' in p.soil)
+    const slices = capturePlant(runOf(sim())).plot.map((p) => 'fresh' in p.soil)
     expect(slices.filter(Boolean).length).toBeGreaterThanOrEqual(5)
   })
 

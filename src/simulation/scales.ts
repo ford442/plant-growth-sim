@@ -5,7 +5,7 @@
  * (`rendering/createRenderer.ts`), so the cellular view's tiny near plane and the
  * macro bed's far plane can share it without z-fighting.
  */
-export type ViewScale = 'macro' | 'architecture' | 'cellular' | 'roots'
+export type ViewScale = 'macro' | 'garden' | 'architecture' | 'cellular' | 'roots'
 export type GemViewScale = 'formation' | 'crystal' | 'lattice'
 export type ParasiteViewScale = 'environment' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
 
@@ -22,6 +22,8 @@ export interface ScaleCamera {
 export const SCALE_CAMERA: Record<ViewScale, ScaleCamera> = {
   // the whole bed, metres across
   macro: { position: [0, 7.5, 13], target: [0, 0.6, 0], fov: 45, near: 0.1, far: 200, minDistance: 3, maxDistance: 40 },
+  // the same bed on the block of soil it shares (12.8 m across, 2.4 m deep)
+  garden: { position: [7.5, 7.5, 17], target: [0, -0.2, 0], fov: 45, near: 0.1, far: 200, minDistance: 3, maxDistance: 40 },
   // one plant, branches and leaves: PlantCameraRig keeps this direction and fits the distance and target to the plant
   architecture: { position: [0, 2.4, 7.2], target: [0, 0.6, 0], fov: 45, near: 0.01, far: 200, minDistance: 0.05, maxDistance: 30 },
   // a stem cross-section: CellularView refits the distance to the viewport; near must be tiny

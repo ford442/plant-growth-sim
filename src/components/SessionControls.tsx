@@ -37,7 +37,7 @@ export function SessionControls() {
   return (
     <div className="session-controls" aria-label="Session">
       <div className="btn-row">
-        <button className="btn" onClick={() => downloadSnapshot()} disabled={replaying} title="Download the whole session as a .plantlab.json file">
+        <button className="btn" onClick={() => void downloadSnapshot()} disabled={replaying} title="Download the whole session as a .plantlab.json file">
           ⭳ Save
         </button>
         <button className="btn" onClick={() => file.current?.click()} disabled={busy || replaying} title="Load a .plantlab.json file">

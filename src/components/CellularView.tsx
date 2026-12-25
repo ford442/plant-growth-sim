@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { useTissue } from '../stores/simInterest'
 import { StemDisc } from './cellular/StemDisc'
 import { CellLens } from './cellular/CellLens'
 import { CENTER_SHIFT, LENS_X, SCENE_HEIGHT, SCENE_WIDTH } from './cellular/geometry'
@@ -70,6 +71,7 @@ function CellularCameraRig() {
  * small cells and narrow rings.
  */
 export function CellularView() {
+  useTissue()
   return (
     <group position={[CENTER_SHIFT, 0, 0]}>
       <CellularCameraRig />

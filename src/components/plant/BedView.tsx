@@ -88,6 +88,13 @@ function keep<T>(map: Map<string, T>, id: string, value: T | null): void {
   else map.delete(id)
 }
 
+interface BedViewProps {
+  /** Draw the disk the bed stands on. */
+  ground?: boolean
+  /** Plants nearer to the front than this (metres, +z) are left out: the garden view cuts them away with their soil. */
+  front?: number
+}
+
 /** Rain falls on the whole disk. */
 const bedRadius = () => 6
 
@@ -108,8 +115,10 @@ function growBounds(b: THREE.Box3, scale: number, at: { x: number; z: number }):
  * individual: it re-poses each plant's shared morph from that individual's own
  * progress, scales it to its own height, sways the lot from `weather.wind`, and has each
  * plant's layers redraw what the camera can see of it.
+ *
+ * Also the plants of the garden view, which brings its own ground.
  */
-export function BedView() {
+export function BedView({ ground = true, front = Infinity }: BedViewProps = {}) {
   const key = useSimStore(bedKey)
   const groups = useRef(new Map<string, THREE.Group>())
   const layers = useRef(new Map<string, PlantLayers>())
@@ -152,6 +161,9 @@ export function BedView() {
       const entry = entries[i]
       const g = groups.current.get(ind.id)
       if (!g || !entry || entry.ind.id !== ind.id) continue
+      const stands = ind.z <= front
+      if (g.parent) g.parent.visible = stands
+      if (!stands) continue
       const { plant } = entry
       plant.setMorph(morphFactor(ind.lsystemProgress, plant.stage), lightFor(ind.yaw, light))
       const scale = heroScale(ind.species, ind.height, plant.top) * bedMagnification(ind.height)
@@ -172,10 +184,12 @@ export function BedView() {
       {entries.map((e) => (
         <BedPlant key={e.ind.id} ind={e.ind} plant={e.plant} focused={e.focused} group={keepGroup} layers={keepLayers} litter={keepLitter} />
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-        <circleGeometry args={[6.5, 64]} />
-        <meshStandardMaterial color="#1a2a1a" roughness={0.95} />
-      </mesh>
+      {ground && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+          <circleGeometry args={[6.5, 64]} />
+          <meshStandardMaterial color="#1a2a1a" roughness={0.95} />
+        </mesh>
+      )}
       <RainLayer radius={bedRadius} />
     </group>
   )

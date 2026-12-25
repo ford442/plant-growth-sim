@@ -5,6 +5,7 @@
  */
 import { PlantViewer } from '../../components/PlantViewer'
 import { BedPanel } from '../../components/BedPanel'
+import { GardenPanel } from '../../components/garden/GardenPanel'
 import { RendererPanel } from '../../components/RendererPanel'
 import { SeasonHud } from '../../components/SeasonHud'
 import { SoilPanel } from '../../components/SoilPanel'
@@ -34,8 +35,8 @@ export function Scene({ scale }: ScaleProps<ViewScale>) {
     <>
       {/* first: it sets the light everything below reads. The cross-section is a specimen under a lamp. */}
       {scale !== 'cellular' && <SunRig />}
-      {/* the plant casts onto the ground disk, in the two views that draw one */}
-      <KeyLights castShadow={scale === 'architecture' || scale === 'macro'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} sun={sunNow} />
+      {/* the plants cast onto the ground, in the views that draw one */}
+      <KeyLights castShadow={scale === 'architecture' || scale === 'macro' || scale === 'garden'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} sun={sunNow} />
       <PlantViewer scale={scale} soilOverlay={soilOverlay} soilFlow={soilFlow} />
     </>
   )
@@ -49,6 +50,7 @@ export function Sidebar({ scale }: ScaleProps<ViewScale>) {
   return (
     <>
       <PlantControls />
+      {scale === 'garden' && <GardenPanel />}
       <BedPanel />
       <WeatherPanel />
       <RendererPanel />

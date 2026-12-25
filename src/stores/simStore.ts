@@ -3,7 +3,7 @@ import { advanceClock } from '../simulation/clock'
 import { createClimate, MANUAL_CLIMATE, restartClimate, type ClimateSettings, type ClimateState } from '../simulation/climate'
 import type { PhenologyState } from '../simulation/phenology'
 import type { Individual } from '../simulation/plot'
-import type { EcosystemState } from '../simulation/ecosystem/ecosystem'
+import type { EcosystemState, SoilEngine } from '../simulation/ecosystem/ecosystem'
 import {
   applyPlantEvent,
   createPlantSession,
@@ -168,6 +168,35 @@ export function snapshotOf(s: SimState): PlantSession {
   }
 }
 
+/** The store's plant session as one value, with its inputs and its part-step. */
+export const runOf = (s: SimState): PlantRun => ({ ...snapshotOf(s), journal: s.journal, clockAccumulator: s.clockAccumulator })
+
+/**
+ * Something that runs the plant session elsewhere: the sim worker, through `worker/simClient.ts`.
+ * While one is attached this store is its **mirror**: `tick` only passes real time on, inputs and
+ * loads are handed over, and the remote writes back what it hears (`useSimStore.setState`).
+ * Without one — no worker here, or it failed — the store steps the session itself.
+ */
+export interface PlantRemote {
+  tick: (dt: number, speed: number, playing: boolean) => void
+  /** An input that changes the session. False: not taken, apply it here. */
+  input: (ev: PlantEvent) => boolean
+  /** The store now holds this session: go on from it. */
+  load: (run: PlantRun) => void
+}
+
+let remote: PlantRemote | null = null
+export function setPlantRemote(r: PlantRemote | null): void {
+  remote = r
+}
+
+/** How the store itself steps an ecosystem's soil, if not with the pure js engine. */
+let localSoil: SoilEngine | undefined
+export function setLocalSoilEngine(engine: SoilEngine | undefined): void {
+  localSoil = engine
+}
+const localStep = (s: PlantSession, days: number) => stepSession(s, days, { engine: localSoil })
+
 /** A run from `origin`, with an empty journal: the first load and `reset`. */
 function freshRun(origin: PlantOrigin): PlantRun {
   return { ...createPlantSession(origin), journal: { origin, events: [] }, clockAccumulator: 0 }
@@ -183,7 +212,7 @@ export const useSimStore = create<SimState>((set, get) => {
     const s = get()
     const before = snapshotOf(s)
     const next = applyPlantEvent(before, ev)
-    if (next === before) return
+    if (next === before || remote?.input(ev)) return
     set({ ...next, journal: journalEvent(s.journal, ev, s.steps) })
   }
 
@@ -205,14 +234,18 @@ export const useSimStore = create<SimState>((set, get) => {
     },
     setEcosystem: (on) => input({ kind: 'ecosystem', on }),
     removePlant: (id) => input({ kind: 'remove', id }),
-    load: (run) => set(run),
+    load: (run) => {
+      set(run)
+      remote?.load(run)
+    },
     setSoilProfile: (soilProfile) => input({ kind: 'soil', soilProfile }),
 
     tick: (dt) => {
       const { isPlaying, speed } = useTimeStore.getState()
+      if (remote) return remote.tick(dt, speed, isPlaying)
       const before = get()
       // the whole bed on the one clock: every individual, once per fixed step (plus the step count and the day's history)
-      const r = advanceClock(snapshotOf(before), stepSession, before.clockAccumulator, { dt, speed, playing: isPlaying })
+      const r = advanceClock(snapshotOf(before), localStep, before.clockAccumulator, { dt, speed, playing: isPlaying })
       if (r.steps === 0) {
         // paused, or less than one step owed: only the part-step bookkeeping may have moved
         if (r.accumulator !== before.clockAccumulator) set({ clockAccumulator: r.accumulator })

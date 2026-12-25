@@ -10,6 +10,7 @@ import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { SOIL_WIDTH } from '../simulation/SoilField'
 import { focusSeed } from '../simulation/plot'
 import type { ViewScale } from '../simulation/scales'
+import { GardenView } from './garden/GardenView'
 import { BedView } from './plant/BedView'
 import { CellularView } from './CellularView'
 import { getMorphedPlant } from './plant/MorphedPlant'
@@ -158,6 +159,7 @@ export function PlantViewer({ scale, soilOverlay = 'moisture', soilFlow = true }
     <group name="plant-scene">
       <PlantCameraRig scale={scale} />
       {scale === 'macro' && <BedView />}
+      {scale === 'garden' && <GardenView />}
       {scale === 'architecture' && <ArchitectureView />}
       {scale === 'cellular' && <CellularView />}
       {scale === 'roots' && <RootsView overlay={soilOverlay} flow={soilFlow} />}

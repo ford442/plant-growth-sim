@@ -106,6 +106,9 @@ export type VolumeFields = Pick<SoilFields, 'water' | 'solute' | 'uptake'>
 /** Calcium held per unit of concentration, besides what is in solution. */
 const exchangeOf = (profile: SoilProfileId) => SOIL_PROFILES[profile].exchange * SOIL_PROFILES[profile].fieldCapacity
 
+/** The solute of a pore space at field capacity in fresh ground: what "normal" calcium looks like. */
+export const normalSolute = (profile: SoilProfileId) => SOIL_PROFILES[profile].calcium0 * (SOIL_PROFILES[profile].fieldCapacity + exchangeOf(profile))
+
 /** The volume a few days after rain, moister with depth, like a fresh slice. */
 export function createVolume(grid: SoilGrid, profile: SoilProfileId, seed: number): VolumeFields {
   const p = SOIL_PROFILES[profile]
