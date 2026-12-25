@@ -142,7 +142,7 @@ export interface PlantSnapshot {
   soilProfile: SoilProfileId
   weather: WeatherState
   /** The seasons this plant lives through; absent (or `manual`) = none (`climate.ts`). */
-  climate?: ClimateState
+  climate?: ClimateState | undefined
 
   time: number // simulation days
   age: number // days

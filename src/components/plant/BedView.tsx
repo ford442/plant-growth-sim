@@ -4,6 +4,7 @@ import type * as THREE from 'three'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
+import { motionTime } from '../../rendering/motion'
 import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
 import { morphFactor, stageOf } from '../../simulation/LSystemMorph'
 import type { Individual } from '../../simulation/plot'
@@ -140,7 +141,7 @@ export function BedView() {
   useFrame((state, dt) => {
     const { plot, weather, climate } = useSimStore.getState()
     const lod = PLANT_LOD[usePlantViewStore.getState().lodTier]
-    const t = state.clock.elapsedTime
+    const t = motionTime(state.clock.elapsedTime)
     const wind = Math.min(weather.wind, 8)
     readView(view, state.camera as THREE.PerspectiveCamera, state.size.height)
     view.sun.fromArray(plantSun.current.direction)

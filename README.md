@@ -212,12 +212,17 @@ plant-growth-sim/
 └── ...
 ```
 
-## Getting Started (once scaffolded)
+## Getting Started
 
 ```bash
 npm install
-npm run dev
+npm run dev     # Vite dev server
+npm run lint
+npm test        # pure simulation and app logic, in node
+npm run e2e     # the built app in headless Chromium (first: npx playwright install chromium)
 ```
+
+Address switches: `?renderer=webgpu`, `?quality=low|medium|high` (pins render quality, which otherwise follows the frame rate), `?lod=low|medium|high|ultra`, `?debug=1` (frame statistics), `?fresh` (a new session). A paused scene stops rendering until you touch it.
 
 ## Roadmap (high level)
 

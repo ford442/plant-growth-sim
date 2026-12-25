@@ -1,0 +1,34 @@
+import { defineConfig } from '@playwright/test'
+
+const PORT = 4173
+
+/** Browser smoke, network and screenshot tests against the production build (`npm run e2e`). */
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  // software GL is all CPU
+  ...(process.env['CI'] ? { workers: 2 } : {}),
+  forbidOnly: !!process.env['CI'],
+  retries: 0,
+  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
+  // baselines are taken and compared on Linux only, so no platform in the name
+  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1,
+    trace: process.env['CI'] ? 'retain-on-failure' : 'off',
+    // the same software rasteriser everywhere, with or without a GPU
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+  },
+  webServer: {
+    // always a fresh build: a test of a stale dist/ would pass for the wrong reason
+    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}`,
+    reuseExistingServer: false,
+    timeout: 180_000,
+    env: { BROWSER: 'none' },
+  },
+})

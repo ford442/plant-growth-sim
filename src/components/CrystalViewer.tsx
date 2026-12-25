@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { useGemStore } from '../stores/gemStore'
+import { motionDelta, motionTime } from '../rendering/motion'
 import { useTimeStore } from '../stores/timeStore'
 import { GEMSTONE_PRESETS, type GemstoneDef, type SubstrateKind } from '../simulation/GemstonePresets'
 import { GEODE_RADIUS, KIMBERLITE_CENTER, KIMBERLITE_RADIUS, PLATE_RADIUS, specimenPolyhedron } from '../simulation/CrystalGrowth'
@@ -77,7 +78,7 @@ function noise3(x: number, y: number, z: number): number {
 }
 
 function roughen(g: THREE.BufferGeometry, amp: number, keepTop?: number) {
-  const p = g.attributes.position as THREE.BufferAttribute
+  const p = g.attributes['position'] as THREE.BufferAttribute
   const v = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i)
@@ -100,7 +101,7 @@ function Substrate({ kind, color }: { kind: SubstrateKind; color: string }) {
       const inner = new THREE.SphereGeometry(GEODE_RADIUS + 0.02, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)
       const rim = new THREE.RingGeometry(GEODE_RADIUS, GEODE_RADIUS + 1.0, 96, 6)
       // agate banding as vertex colours
-      const pos = rim.attributes.position as THREE.BufferAttribute
+      const pos = rim.attributes['position'] as THREE.BufferAttribute
       const cols = new Float32Array(pos.count * 3)
       const c = new THREE.Color()
       for (let i = 0; i < pos.count; i++) {
@@ -123,7 +124,7 @@ function Substrate({ kind, color }: { kind: SubstrateKind; color: string }) {
 
   useEffect(() => () => Object.values(parts).forEach((g) => g.dispose()), [parts])
 
-  if ('outer' in parts) {
+  if (parts.outer) {
     return (
       <group>
         <mesh geometry={parts.outer} receiveShadow>
@@ -267,7 +268,7 @@ function FluidShimmer({ hot }: { hot: boolean }) {
   useFrame(({ clock, camera }) => {
     const mesh = ref.current
     if (!mesh) return
-    const t = clock.elapsedTime * 0.25
+    const t = motionTime(clock.elapsedTime) * 0.25
     for (let i = 0; i < SHIMMER_COUNT; i++) {
       const o = i * 4
       const ph = seeds[o + 3] * 6.283
@@ -347,7 +348,7 @@ function CrystalView({ def, options }: { def: GemstoneDef; options: GemViewOptio
     const s = Math.max(r * worldPerMm, 0.02)
     meshRef.current?.scale.setScalar(s)
     edgesRef.current?.scale.setScalar(s * 1.001)
-    if (turntable.current) turntable.current.rotation.y += dt * 0.18
+    if (turntable.current) turntable.current.rotation.y += motionDelta(dt) * 0.18
     if (habit.version !== seen.current && habit.poly) {
       seen.current = habit.version
       // outline edges for crispness
@@ -460,7 +461,7 @@ const CRYSTAL_Y = 1.25
 function GradientDome() {
   const geo = useMemo(() => {
     const g = new THREE.SphereGeometry(24, 48, 32)
-    const pos = g.attributes.position as THREE.BufferAttribute
+    const pos = g.attributes['position'] as THREE.BufferAttribute
     const cols = new Float32Array(pos.count * 3)
     const c = new THREE.Color()
     for (let i = 0; i < pos.count; i++) {

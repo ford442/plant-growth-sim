@@ -188,7 +188,7 @@ describe('growth under the same ideal weather', () => {
 
   it('bamboo climbs fastest', () => {
     const heights = Object.fromEntries(SPECIES.map((s) => [s, run(wetSeedling(s), ideal(s), 30 * 20).height - SPECIES_PHYSIOLOGY[s].height0]))
-    for (const s of SPECIES) if (s !== 'bamboo') expect(heights.bamboo, s).toBeGreaterThan(heights[s])
+    for (const s of SPECIES) if (s !== 'bamboo') expect(heights['bamboo'], s).toBeGreaterThan(heights[s])
   })
 })
 

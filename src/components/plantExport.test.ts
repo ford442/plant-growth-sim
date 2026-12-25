@@ -88,7 +88,7 @@ const branchCount = (root: THREE.Object3D) => branchMeshes(root).reduce((n, m) =
 
 /** Radius of a mesh's cylinder at its far end over that at its start, measured on its vertices. */
 function meshTaper(mesh: THREE.InstancedMesh): number {
-  const p = mesh.geometry.attributes.position
+  const p = mesh.geometry.attributes['position']
   const r = [0, 0]
   for (let i = 0; i < p.count; i++) {
     const end = p.getY(i) > 0.5 ? 1 : 0
@@ -167,10 +167,10 @@ describe('GLB export of the hero plant: round trip', () => {
 
         const { json } = glbJson(glb)
         // static: no animation tracks, no camera, no lights, one root
-        expect(json.animations).toBeUndefined()
-        expect(json.cameras).toBeUndefined()
-        expect(json.extensionsUsed).toContain('EXT_mesh_gpu_instancing')
-        expect((json.scenes as unknown[]).length).toBe(1)
+        expect(json['animations']).toBeUndefined()
+        expect(json['cameras']).toBeUndefined()
+        expect(json['extensionsUsed']).toContain('EXT_mesh_gpu_instancing')
+        expect((json['scenes'] as unknown[]).length).toBe(1)
 
         const gltf = await load(glb)
         const drawn = expectedDrawn(species, STAGE, t)
@@ -269,14 +269,14 @@ describe('GLB export of the hero plant: round trip', () => {
     plant.setMorph(0.2)
     const branches = (plant.branchMatrices.array as Float32Array).slice()
     const leaves = (plant.leafMatrices.array as Float32Array).slice()
-    const vertices = plant.branchGeometry.attributes.position.count
+    const vertices = plant.branchGeometry.attributes['position'].count
     const scene = buildPlantExportScene(plant, plantColors(SPECIES_LSYSTEMS.ivy, 1), 1)
     await exportSceneGLB(scene)
     disposeExportScene(scene)
     expect(plant.branchMatrices.array).toEqual(branches)
     expect(plant.leafMatrices.array).toEqual(leaves)
-    expect(plant.branchGeometry.attributes.position.count).toBe(vertices)
-    expect(plant.branchGeometry.attributes.position.array.length).toBeGreaterThan(0)
+    expect(plant.branchGeometry.attributes['position'].count).toBe(vertices)
+    expect(plant.branchGeometry.attributes['position'].array.length).toBeGreaterThan(0)
   })
 
   it('stays inside the architecture budget for every species at its final iteration', async () => {
@@ -395,8 +395,8 @@ describe('GLB time-lapse from the focused plant\'s history', () => {
     const history = roseHistory(12)
     const glb = await exportTimeLapseGLB(history)
     const { json } = glbJson(glb)
-    expect(json.extensionsRequired).toContain('EXT_mesh_gpu_instancing')
-    const anims = json.animations as { channels: { target: { path: string } }[]; samplers: { interpolation: string }[] }[]
+    expect(json['extensionsRequired']).toContain('EXT_mesh_gpu_instancing')
+    const anims = json['animations'] as { channels: { target: { path: string } }[]; samplers: { interpolation: string }[] }[]
     expect(anims).toHaveLength(1)
     expect(anims[0].channels.every((c) => c.target.path === 'scale')).toBe(true)
     expect(anims[0].samplers.every((s) => s.interpolation === 'STEP')).toBe(true)

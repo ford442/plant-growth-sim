@@ -1,18 +1,34 @@
-import { Suspense, useCallback, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Environment, Stats } from '@react-three/drei'
 import { ScaleTabs } from './components/ScaleTabs'
 import { ModeSwitch } from './components/ModeSwitch'
 import { SimClock } from './components/SimClock'
+import { DebugStats } from './components/DebugStats'
 import { ReplayOverlay } from './components/ReplayOverlay'
 import { Toasts } from './components/Toasts'
 import { RendererLifecycle, backendForMode, configureOutput, rendererFactory, useGraphicsCapability } from './rendering'
+import { CanvasProbe } from './rendering/CanvasProbe'
+import { QualityMonitor } from './rendering/QualityMonitor'
+import { QUALITY } from './rendering/quality'
+import { wake } from './rendering/renderDemand'
+import { useFrameloop } from './rendering/useFrameloop'
 import { envUrl } from './modes/environment'
 import { MODES } from './modes/registry'
 import type { SimMode } from './stores/modeStore'
 import { useModeStore } from './stores/modeStore'
+import { useQualityStore } from './stores/qualityStore'
 import { useRendererStore } from './stores/rendererStore'
 import './App.css'
+
+/** `?debug=1`: frame statistics over the viewport (and, in parasite mode, its tuning panel). */
+const DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
+
+/** Mounted as a Suspense fallback: what was waited for gets frames to appear in, even while paused. */
+function WakeOnResolve() {
+  useEffect(() => wake, [])
+  return null
+}
 
 /** Each mode remembers its own view scale while another mode is showing. */
 const initialScales = () =>
@@ -32,7 +48,14 @@ function App() {
   const def = MODES[mode]
   const [scales, setScales] = useState(initialScales)
   const scale = scales[mode]
-  const setScale = (next: string) => setScales((all) => ({ ...all, [mode]: next }))
+  const setScale = (next: string) => {
+    setScales((all) => ({ ...all, [mode]: next }))
+    wake()
+  }
+
+  // a paused, untouched scene stops rendering; quality steps down on a device that cannot keep up
+  const frameloop = useFrameloop()
+  const maxDpr = useQualityStore((s) => QUALITY[s.quality].maxDpr)
 
   const capability = useGraphicsCapability()
   // WebGL unless the user opted in *and* this mode is node/TSL-ready (see rendererPreference.ts)
@@ -71,14 +94,16 @@ function App() {
 
       <div className="main">
         {/* 3D Viewport */}
-        <div className="viewport">
+        {/* any hand on the viewport wakes a sleeping scene (views pick and hover in their frame callbacks) */}
+        <div className="viewport" onPointerMove={wake} onPointerDown={wake} onWheel={wake}>
           {capability && (
           <Canvas
             // the `gl` factory only runs when the Canvas is created, so a backend change remounts it
             key={`${canvasKey}:${backend}`}
             camera={{ position: [0, 4, 8], fov: 45 }}
             // MSAA plus a 2x framebuffer is costly for dense plant geometry.
-            dpr={[1, 1.5]}
+            dpr={[1, maxDpr]}
+            frameloop={frameloop}
             gl={rendererFactory({ backend, capability })}
             // creates the shadow map; only lights that set `castShadow` use it (plant mode's key light).
             // 'percentage' = PCFShadowMap: R3F's bare `shadows` asks for PCFSoft, removed in three r186
@@ -90,7 +115,7 @@ function App() {
             <color attach="background" args={[def.background]} />
             {def.fog && <fog attach="fog" args={[def.background, def.fog.near, def.fog.far]} />}
 
-            <Suspense fallback={null}>
+            <Suspense fallback={<WakeOnResolve />}>
               <def.Scene scale={scale} />
             </Suspense>
 
@@ -102,8 +127,11 @@ function App() {
               maxPolarAngle={camera.maxPolarAngle}
               enableDamping
               dampingFactor={0.08}
+              onChange={wake}
             />
             {env && <Environment files={envUrl(env.file)}>{Extras && <Extras />}</Environment>}
+            <CanvasProbe />
+            {frameloop === 'always' && <QualityMonitor />}
             {import.meta.env.DEV && <Stats />}
           </Canvas>
           )}
@@ -114,6 +142,7 @@ function App() {
           {/* session (mode-agnostic): a share link re-growing, save / load messages */}
           <ReplayOverlay />
           <Toasts />
+          {DEBUG && <DebugStats />}
         </div>
 
         {/* Side panels */}

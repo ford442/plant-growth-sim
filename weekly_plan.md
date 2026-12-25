@@ -3,7 +3,7 @@
 Living task board for this monorepo vision: **plants**, **gemstones**, and a surreal **Toxoplasma gondii life-cycle sim-game**.  
 Primary research dump for the parasite mode: [`docs/research/toxoplasma-gondii-parameters.md`](./docs/research/toxoplasma-gondii-parameters.md).
 
-**Today’s date context:** 2026-08-12  
+**Status as of:** 2026-12-25 (checked against the GitHub issues)  
 
 ---
 
@@ -25,18 +25,22 @@ Shared rules (from `AGENTS.md`):
 
 ---
 
-## Today’s focus
+## Open issues
 
-1. **Capture planning** — land `weekly_plan.md` + toxoplasma research doc + GH epic (this pass).  
-2. **Do not block plant Phase-0 polish** — parasite/gem are parallel tracks, not rewrites of the tick loop.  
-3. **Next research paste** — owner may add more bizarre facts / papers into `docs/research/`.
+| Issue | Area | What | State |
+|------|------|------|-------|
+| [#74](https://github.com/ford442/plant-growth-sim/issues/74) | Foundation | Browser smoke + visual regression, kernel splits, one three.js in tests, adaptive quality | In review |
+| [#71](https://github.com/ford442/plant-growth-sim/issues/71) | Ecosystem | Sim in a Web Worker, `SoilKernel` backends (JS / WASM / WebGPU), shared soil, canopy light, reproduction | Open (the `SoilKernel` interface is in with #74) |
+| [#75](https://github.com/ford442/plant-growth-sim/issues/75) | Gem | Lapidary: facet a cut inside the grown rough, ray-traced light return, clarity grading | Open |
+| [#76](https://github.com/ford442/plant-growth-sim/issues/76) | Parasite | Emergent host behaviour + objective campaign (plugs into `parasite/systems/`) | Open |
+| [#77](https://github.com/ford442/plant-growth-sim/issues/77) | App | Guided lessons, glossary, accessibility, typed i18n, offline PWA | Open |
 
 ---
 
 ## Track A — Plant (core product)
 
 ### Status
-Phase 0 scaffold: L-system grows with age; weather affects growth/water; 4 view modes; 6 species presets.
+Seasons, per-species phenology, a bed of six individuals, soil water under each, four views, sessions that save and share. 6 species presets.
 
 ### Backlog (high value from AGENTS.md)
 - [x] [#17](https://github.com/ford442/plant-growth-sim/issues/17) Replace lineSegments with tube / instanced cylinder branches — one instanced cylinder per L-system segment (`branchMatrix.ts`), thickness from the interpreter  
@@ -45,7 +49,7 @@ Phase 0 scaffold: L-system grows with age; weather affects growth/water; 4 view 
 - [x] [#69](https://github.com/ford442/plant-growth-sim/issues/69) Fit plants to the frame, pipe-model taper, TSL bark, cluster culling + LOD — drawn height = simulated height × species factor (`heroScale.ts`), eased architecture camera (`PlantCameraRig.tsx`), `pipeThickness`, `barkNodeMaterial.ts`, `PlantLayers.ts`. Not yet measured or viewed on a real GPU  
 - [x] [#70](https://github.com/ford442/plant-growth-sim/issues/70) Seasons — seeded climate + moving sun (`climate.ts`, `solar.ts`), phenology per species (`phenology.ts`), sky and time-lapse light (`rendering/sky.ts`), autumn colour leaf by leaf, leaf fall and litter, flowers, rain and the wetting front, season dial; manual weather keeps the old behaviour. Not yet measured or viewed on a real GPU  
 - [x] [#13](https://github.com/ford442/plant-growth-sim/issues/13) Real cellular cross-section + animated division — `TissueGrowth.ts` (cambium / xylem / phloem files, growth rings, drought slows division and enlargement) + cellular view with stem disc and cell lens  
-- [ ] [#10](https://github.com/ford442/plant-growth-sim/issues/10) Soil moisture field + water particles into roots — moisture field done with #12 Phase 4 (`SoilField.ts`, Roots view); water particles still open  
+- [x] [#10](https://github.com/ford442/plant-growth-sim/issues/10) Soil moisture field + water particles into roots — `SoilField.ts` and the Roots view; particles run soil → root → stem at the sim's uptake flux (`soil/waterFlow.ts`)  
 - [x] [#19](https://github.com/ford442/plant-growth-sim/issues/19) WebGPU / TSL upgrade path — documented in `docs/design/webgpu-tsl.md`; opt-in (`?renderer=webgpu`) WebGPU→WebGL2→WebGL fallback chain and a TSL leaf material (veins, chlorophyll, translucency, wetness, wind). Not yet verified on a native WebGPU device  
 - [x] [#16](https://github.com/ford442/plant-growth-sim/issues/16) Export plant as GLB — the focused plant's current pose (`plantExport.ts`): instanced cylinders + blades, `EXT_mesh_gpu_instancing`, no wind sway, no animation tracks, identical from every view; round-trip tested through `GLTFLoader`  
 
@@ -60,7 +64,7 @@ Phase 0 scaffold: L-system grows with age; weather affects growth/water; 4 view 
 ## Track B — Gemstone growth ([#1](https://github.com/ford442/plant-growth-sim/issues/1))
 
 ### Status
-**Gem mode in code (2026-11-19).** Phase 1 (#11) done; crystal-system habits from #15 and the lattice view + defects / layer growth from #12 Phase 3 done. Phase 4 (#12) done: soil mineral field under the plant, mineral–root interactions (water uptake, calcium nutrition, hardpans) and root-channel geodes / rhizoliths, demoable in the plant Roots view. Open: TSL optical materials (#15, waits on #19).
+**Gem mode in code (2026-11-19).** Phase 1 (#11) done; crystal-system habits from #15 and the lattice view + defects / layer growth from #12 Phase 3 done. Phase 4 (#12) done: soil mineral field under the plant, mineral–root interactions (water uptake, calcium nutrition, hardpans) and root-channel geodes / rhizoliths, demoable in the plant Roots view. TSL optical materials and per-gem optics (#15) done. Next: [#75](https://github.com/ford442/plant-growth-sim/issues/75).
 
 ### Plan summary (mirror of #1)
 - Phase 1: [#11](https://github.com/ford442/plant-growth-sim/issues/11) `CrystalGrowth.ts`, `GemstoneId` + `GEMSTONE_PRESETS`, env fields, prism/octahedra instances  
@@ -156,6 +160,7 @@ Reuse: tick loop patterns from `simStore`, multi-scale UI from plant views, pres
 - [x] Mode switcher in shell UI (`plant` | `gem` | `parasite`)  
 - [x] Shared time / pause / speed controls (`SimClock`)  
 - [ ] Docs Diátaxis later under `/docs` (tutorial / how-to / reference / explanation)  
+- [x] Browser checks in CI: every view on both renderers, network assertions, screenshots (`e2e/`, #74)  
 - [ ] Do not break Zustand plant tick loop when adding modes  
 
 ---
@@ -163,9 +168,7 @@ Reuse: tick loop patterns from `simStore`, multi-scale UI from plant views, pres
 ## Open questions
 
 1. Single repo multi-mode forever, or eventual package split (`@lab/plant`, `@lab/parasite`)?  
-2. First shippable parasite slice: **tissue-cyst garden** (zen) vs **tachyzoite action** (lytics)?  
-3. How hard to lean into host-behavior / amygdala mechanics for public demo?  
-4. Gem + plant co-evolution (#1 Phase 4) before or after parasite C1?  
+2. How hard to lean into host-behavior / amygdala mechanics for public demo (#76)?  
 
 ---
 
@@ -173,11 +176,12 @@ Reuse: tick loop patterns from `simStore`, multi-scale UI from plant views, pres
 
 - [ ] Felid gut deserves its own view scale (enterocytes + endopolygeny), currently reuses the tissue scene
 - [ ] Congenital / vertical transmission route (research §1, path 4)
-- [ ] TSL materials for the pellicle and cyst wall once the WebGPU path lands (#19)
+- [ ] TSL materials for the pellicle and cyst wall (the WebGPU path, #19, has landed; parasite is not node-ready yet)
 - [ ] Share the soil mineral field (#12 Phase 4, `SoilField.ts`) with the oocyst field — oocysts and geodes in one substrate
 
 ## Last updated
 
+- **2026-12-25** — Foundation #74: browser tests in CI, `stepWorld` / `SoilField` / `TissueGrowth` split into modules with identical output, adaptive quality, on-demand rendering when paused.
 - **2026-12-24** — Plant #70 landed: a year instead of a constant sun. New sessions start in a temperate climate on 1 April; old saves stay on manual weather until it is switched off.
 - **2026-11-22** — Parasite C4 first slice: the **Cyst garden** tab (`TissueSliceView`, `slice/*`, `SlicePanels`, `sliceViewStore`). Four instanced meshes + underlay (5 draw calls) at 200 cysts / ~20 k bradyzoites, LOD tiers with adaptive stepping, `?stress=200` / `?lod=` switches. GPU frame rate not yet measured on real hardware.
 - **2026-11-20** — Gem #12 Phase 4 landed: `src/simulation/SoilField.ts` (soil water + silica/calcite field, roots, cement, nodules) drives plant water status and calcium nutrition; the Roots tab is a real soil slice (`soil/SoilView`, `SoilPanel`) with geodes that open in gem mode.

@@ -37,8 +37,8 @@ export const DOWNGRADE_AFTER = 3
 /** Samples above `target + 5` fps before an upgrade — headroom is rarer, so it is cheaper to prove. */
 export const UPGRADE_AFTER = 2
 
-export interface AdaptiveLodInput {
-  tier: LodTier
+export interface AdaptiveLodInput<T extends string = LodTier> {
+  tier: T
   /** Mean frames per second over the last sampling window. */
   fps: number
   targetFps: number
@@ -48,32 +48,43 @@ export interface AdaptiveLodInput {
   highSeconds: number
 }
 
-export interface AdaptiveLodResult {
+export interface AdaptiveLodResult<T extends string = LodTier> {
   /** `null` when the tier should not move this window. */
-  nextTier: LodTier | null
+  nextTier: T | null
   lowSeconds: number
   highSeconds: number
 }
 
-const HOLD: AdaptiveLodResult = { nextTier: null, lowSeconds: 0, highSeconds: 0 }
+const HOLD = { nextTier: null, lowSeconds: 0, highSeconds: 0 }
 
-export function stepAdaptiveLod({ tier, fps, targetFps, lowSeconds, highSeconds }: AdaptiveLodInput): AdaptiveLodResult {
-  // A tier outside the band (the player picked `low`) is left alone.
-  const index = ADAPTIVE_LOD_BAND.indexOf(tier)
+/**
+ * The hysteresis itself, on any ladder of tiers (`band`, cheapest first). The LOD ladder and the
+ * quality tiers (`rendering/quality.ts`) both step through it.
+ */
+export function stepTierLadder<T extends string>(
+  band: readonly T[],
+  { tier, fps, targetFps, lowSeconds, highSeconds }: AdaptiveLodInput<T>,
+): AdaptiveLodResult<T> {
+  // A tier outside the band (the player picked `low` on the LOD ladder) is left alone.
+  const index = band.indexOf(tier)
   if (index < 0) return HOLD
 
   if (fps < targetFps - 10 && index > 0) {
     const slow = lowSeconds + 1
-    if (slow >= DOWNGRADE_AFTER) return { nextTier: ADAPTIVE_LOD_BAND[index - 1], lowSeconds: 0, highSeconds: 0 }
+    if (slow >= DOWNGRADE_AFTER) return { nextTier: band[index - 1] as T, lowSeconds: 0, highSeconds: 0 }
     return { nextTier: null, lowSeconds: slow, highSeconds: 0 }
   }
 
-  if (fps > targetFps + 5 && index < ADAPTIVE_LOD_BAND.length - 1) {
+  if (fps > targetFps + 5 && index < band.length - 1) {
     const fast = highSeconds + 1
-    if (fast >= UPGRADE_AFTER) return { nextTier: ADAPTIVE_LOD_BAND[index + 1], lowSeconds: 0, highSeconds: 0 }
+    if (fast >= UPGRADE_AFTER) return { nextTier: band[index + 1] as T, lowSeconds: 0, highSeconds: 0 }
     return { nextTier: null, lowSeconds: 0, highSeconds: fast }
   }
 
   // In the comfortable middle (or already at an end of the band): evidence decays.
   return { nextTier: null, lowSeconds: Math.max(0, lowSeconds - 1), highSeconds: Math.max(0, highSeconds - 1) }
+}
+
+export function stepAdaptiveLod(input: AdaptiveLodInput): AdaptiveLodResult {
+  return stepTierLadder(ADAPTIVE_LOD_BAND, input)
 }

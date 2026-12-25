@@ -50,6 +50,9 @@ export function tickSimulations(dtSeconds: number): void {
   modeTickers.get(useModeStore.getState().mode)?.(clampFrame(dtSeconds))
 }
 
+/** Smoothed wall time the simulations take per frame, ms (the `?debug=1` panel reads it). */
+export const tickStats = { ms: 0 }
+
 /** The bits of the browser the driver needs, injectable so it can be tested without one. */
 export interface ClockEnv {
   requestFrame: (cb: (nowMs: number) => void) => number
@@ -73,7 +76,9 @@ function frame(nowMs: number): void {
   // first frame back has a huge one — `tick` clamps it
   const dt = lastMs === null ? 0 : (nowMs - lastMs) / 1000
   lastMs = nowMs
+  const before = performance.now()
   tickSimulations(dt)
+  tickStats.ms += (performance.now() - before - tickStats.ms) * 0.1
 }
 
 /** Number of components currently holding the clock (for tests / diagnostics). */

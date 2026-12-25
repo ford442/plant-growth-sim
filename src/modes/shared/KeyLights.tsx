@@ -1,7 +1,9 @@
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useLayoutEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { KEY_LIGHT_DISTANCE, KEY_LIGHT_POSITION, KEY_LIGHT_SHADOW, STUDIO, fitShadowRect, type Rgb, type ShadowRect, type SkyLight } from '../../rendering'
+import { KEY_LIGHT_DISTANCE, KEY_LIGHT_POSITION, KEY_LIGHT_SHADOW, STUDIO, describeRenderer, fitShadowRect, type Rgb, type ShadowRect, type SkyLight } from '../../rendering'
+import { QUALITY } from '../../rendering/quality'
+import { useQualityStore } from '../../stores/qualityStore'
 
 interface Props {
   /** Only plant mode: the plant casts onto the ground disk. Gem has no ground to shadow. */
@@ -30,6 +32,18 @@ export function KeyLights({ castShadow, hemisphere, shadowBounds, sun }: Props) 
   const fill = useRef<THREE.HemisphereLight>(null)
   const lit = useRef<SkyLight>(STUDIO)
   const rect = useRef<ShadowRect>({ left: 0, right: 0, top: 0, bottom: 0 })
+
+  const shadowSize = useQualityStore((s) => QUALITY[s.quality].shadowMapSize)
+  const classic = describeRenderer(useThree((s) => s.gl)) === 'webgl'
+  // The classic renderer only allocates a shadow map when there is none, so a new size needs
+  // the old one gone. The node renderer's shadow node resizes its own.
+  useLayoutEffect(() => {
+    const shadow = light.current?.shadow
+    if (!classic || !shadow?.map || shadow.map.width === shadowSize) return
+    shadow.map.depthTexture?.dispose()
+    shadow.map.dispose()
+    shadow.map = null
+  }, [shadowSize, classic])
 
   useFrame(() => {
     const now = sun?.() ?? STUDIO
@@ -74,7 +88,7 @@ export function KeyLights({ castShadow, hemisphere, shadowBounds, sun }: Props) 
         position={KEY_LIGHT_POSITION}
         intensity={1.2}
         castShadow={castShadow}
-        shadow-mapSize={KEY_LIGHT_SHADOW.mapSize}
+        shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-KEY_LIGHT_SHADOW.extent}
         shadow-camera-right={KEY_LIGHT_SHADOW.extent}
         shadow-camera-top={KEY_LIGHT_SHADOW.extent}
