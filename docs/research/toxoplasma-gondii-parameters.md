@@ -59,7 +59,7 @@ Three primary infectious morphologies: **sporozoite** (in oocyst), **tachyzoite*
 | Ultrastructure | Electron-dense rhoptries; abundant micronemes + amylopectin (long-term glucose storage) |
 | Cyst diameter | **5 µm** (young, ~2 bradyzoites) → **~70 µm** (mature, **>1,000** bradyzoites) |
 | Cyst wall | **<0.5 µm**; heavily glycosylated modification of original PVM |
-| Tissue tropism | CNS (subtle predilection for **medial / basolateral amygdala**), **retina**, skeletal & cardiac muscle |
+| Tissue tropism | CNS (amygdala enriched ~2× over other regions — see §11A.3, which corrects the "medial / basolateral" reading), **retina**, skeletal & cardiac muscle |
 | Function | Slow replication, immune evasion, chronic latency; oral transmission reservoir |
 | Reactivation | Immunosuppression → wall rupture → bradyzoites → tachyzoites (recrudescent, often severe) |
 
@@ -236,6 +236,104 @@ Asexual = endodyogeny only in intermediate hosts.
 
 ---
 
+## 11A. Host behaviour manipulation — the cat-odour phenotype
+
+Lettered rather than numbered so §12's sub-sections, which the code cites by
+number, keep the references they already have.
+
+This is the one part of the *T. gondii* story where the **sim has to be careful
+about what it is claiming**. The rodent phenotype is well replicated; its
+mechanism is not settled; and the human literature is contested. Parasite mode
+implements the rodent phenotype only, and `src/simulation/parasite/behaviour/`
+cites each parameter back to a row of this table.
+
+### 11A.1 Confidence tags
+
+Every parameter below carries one, and the code repeats it at the constant:
+
+| Tag | Meaning |
+|---|---|
+| **[measured]** | A number reported in a primary paper, used as written. |
+| **[derived]** | Computed from measured numbers (a rate from a proportion, a density from a count). |
+| **[contested]** | Reported, but with a failed or absent replication, or a competing interpretation. |
+| **[TUNING]** | No literature value. A difficulty or legibility choice, marked `// TUNING` in the code. |
+
+### 11A.2 The phenotype
+
+| Parameter | Value | Tag | Source / note |
+|---|---|---|---|
+| Innate aversion, uninfected rodent | avoids cat-odour quadrant; strong and stereotyped | **[measured]** | Berdoy, Webster & Macdonald 2000, *Proc. R. Soc. B* 267:1591 (doi 10.1098/rspb.2000.1182). |
+| Infected rodent | aversion lost; in some animals replaced by **preference** for the cat-odour area | **[measured]** | Berdoy 2000, "fatal attraction": the aversion is not merely blunted, it can invert. |
+| Specificity | aversion to **cat** odour is lost while aversion to other predator odours (mink) and general anxiety measures are largely intact | **[measured]** | Vyas, Kim, Giacomini, Boothroyd & Sapolsky 2007, *PNAS* 104(15):6442–6447 (doi 10.1073/pnas.0608310104). |
+| Competing reading | the change is better described as a **general loss of caution** from chronic neuroinflammation than as a cat-specific edit | **[contested]** | Reviews of the rodent work (e.g. the Saeij lab's summary) read the specificity claim as weaker than Vyas 2007 presents it. The sim keeps aversion *per odour source* so both readings can be expressed by one multiplier. |
+| Persistence after clearance | aversion loss can **outlast** the parasite: mice infected with low-virulence strains stay unafraid of cat urine after extensive clearance | **[contested]** | Ingram et al. 2013 (arXiv:1304.0479 / *PLoS ONE*). This is the strongest argument against a pure dose response — see 11A.4. |
+
+### 11A.3 Where the cysts are
+
+The only hard numbers linking cyst load to the phenotype are Vyas 2007's
+stereological counts, and they are the sim's dose-response anchors:
+
+| Parameter | Value | Tag | Source / note |
+|---|---|---|---|
+| Mean cyst density, whole brain | **0.10 ± 0.01 cysts · mm⁻³** | **[measured]** | Vyas 2007, unbiased physical-disector counts. |
+| Amygdalar cyst density | **0.16 ± 0.05 cysts · mm⁻³** | **[measured]** | Vyas 2007 — about **2× non-amygdalar** tissue. |
+| Medial vs basolateral amygdala | **no significant difference** | **[measured]** | Vyas 2007. The sim therefore treats "amygdala" as one niche and does **not** claim a medial predilection — §2.2's "medial / basolateral" row overstates this, and this row is the correction. |
+| Cysts present in every region examined | yes, "to a varying extent" | **[measured]** | Vyas 2007. So the phenotype is not produced by an amygdala-only infection; the amygdala is enriched, not exclusive. |
+| Enrichment ratio used by the sim | **1.6×** (0.16 / 0.10) | **[derived]** | The weight `manipulation.ts` gives an amygdala cyst over a cyst elsewhere in CNS. |
+
+### 11A.4 What the sim may and may not infer
+
+A 1.6× enrichment at ~0.1 cysts/mm³ is **not** a dose–response curve. No paper
+reports "n amygdala cysts → m % aversion". Three facts constrain what can
+honestly be built:
+
+1. The phenotype appears at **chronic, low** cyst densities, not at high acute
+   load — so the sim's response must saturate early, not scale with burden.
+2. It **persists after clearance** [contested], so it is at least partly a
+   lasting change in the host, not a live function of current cyst count.
+3. The amygdala is enriched but not exclusive, so **CNS cysts anywhere** must
+   contribute, with the amygdala weighted.
+
+The sim's `fearResponse` is therefore a **saturating function of CNS cyst load,
+amygdala-weighted, with a one-way ratchet** — once aversion has been lost it does
+not return if cysts are cleared. Its shape (a Hill-type curve), its half-maximum
+(2 weighted CNS cysts) and its floor (aversion can reach −0.35, i.e. mild
+attraction) are all **[TUNING]**: they are chosen so a 30-day run can reach the
+phenotype and are marked `// TUNING` at the constant.
+
+### 11A.5 Predation, odour and the arena
+
+Nothing here is a measurement of *T. gondii*. These are the ecology numbers the
+field view needs to turn an aversion multiplier into a transmission event, and
+they are tagged accordingly.
+
+| Parameter | Value | Tag | Note |
+|---|---|---|---|
+| Arena | 40 × 40 m of rodent habitat | **[TUNING]** | Legibility: a field a person can read top-down. |
+| Odour grid | 64 × 64 cells (0.625 m) | **[TUNING]** | Matches the soil kernel's pattern; the acceptance budget names this size. |
+| Cat-odour deposition | marks at the cat's position, decays with a ~6 h half-life | **[derived]** | Felid scent marks stay detectable to rodents for hours, not minutes; the half-life is a round figure in that range. |
+| Odour diffusion | 5-point Laplacian, 0.12 per lesion hour | **[TUNING]** | A plume that spreads a few metres a day. |
+| Rodent foraging / wander speed | 0.3 m · s⁻¹ cruising | **[measured]** | Ordinary murine locomotion, order-of-magnitude. |
+| Capture probability in contact | 0.35 per encounter | **[TUNING]** | Domestic-cat hunting success on small mammals is commonly put near a third; this is that order, not a cited figure. |
+| Rodent lifespan in the arena | 400 ± 120 lesion days | **[TUNING]** | Long enough that predation, not senescence, usually ends a run. |
+
+### 11A.6 Human evidence — explicitly out of scope
+
+The human literature is **[contested]** and the mode makes no claim about it.
+Large correlational series (Flegr and colleagues) report associations with
+reaction time, risk-taking and sex ratio; a population-representative birth
+cohort of 837 people found little evidence for the behavioural outcomes it
+tested (Sugden et al. 2016, *PLoS ONE*), and reviews describe the human
+associations as small, inconsistent between designs and unable to separate
+cause from consequence. Only the secondary-sex-ratio effect is described as
+reasonably well supported, and even that is disputed.
+
+The Field view therefore shows **rodents and cats**, never people, and carries a
+content note saying in one line that the rodent phenotype is well replicated,
+its mechanism is not settled, and the human evidence is contested.
+
+---
+
 ## 12. Translational framework → sim / game engine
 
 ### 12.1 Finite state machine (core stages)
@@ -315,10 +413,10 @@ Keep simulation **pure** (no Three.js in stores), matching plant / gem conventio
 
 - [ ] Cite primary papers for each numeric parameter (EM, cryo-ET, traction mapping)  
 - [ ] Strain differences (Type I/II/III virulence; ROP16/18 alleles) as difficulty presets  
-- [ ] Quantify amygdala tropism evidence for gameplay fairness  
+- [x] Quantify amygdala tropism evidence for gameplay fairness (§11A.3: 0.16 vs 0.10 cysts/mm³, no medial/basolateral split)  
 - [ ] Time-scale mapping: 7 h doubling vs player session length  
 - [ ] Art direction: surreal multi-scale (tissue → PV → glideosome) vs clinical accuracy  
-- [ ] Content warning / educational framing for public demo  
+- [x] Content warning / educational framing for public demo (design lock §1; behaviour note §11A.6)  
 
 ---
 

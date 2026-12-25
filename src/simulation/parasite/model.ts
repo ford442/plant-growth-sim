@@ -7,6 +7,7 @@
  * micrometres in a tissue-local frame.
  */
 
+import type { BehaviourState } from './behaviour/state'
 import type { Rng, Vec3 } from './math'
 import type { AgentStage, Compartment } from './stages'
 import type { AbilityStates } from './abilities'
@@ -181,6 +182,13 @@ export interface ParasiteWorld {
   nextId: number
   /** Set for one step when the compartment changed, so the view can reframe. */
   justPassaged: boolean
+  /**
+   * The behavioural layer: rodents, cats and the cat-odour field they share
+   * (`behaviour/`). `null` whenever `config.behaviour` is off, which is the
+   * default — and the system that steps it returns before drawing anything, so a
+   * run with it off is bit-identical to one from before the layer existed.
+   */
+  behaviour: BehaviourState | null
 }
 
 /** Everything the player can dial. Lives in the store, passed into each step. */
@@ -198,6 +206,12 @@ export interface ParasiteConfig {
   moisture: number
   /** Player-forced egress of every vacuole. */
   forceEgress: boolean
+  /**
+   * Run the behavioural layer: a field of rodents and cats around the simulated
+   * host, in which the felid passage happens by being eaten rather than by a
+   * button (`behaviour/`, research §11A). Off by default.
+   */
+  behaviour: boolean
   /** Win/lose thresholds for the objective layer (`tuning.ts`). */
   tuning: GameTuning
 }
@@ -212,6 +226,7 @@ export const DEFAULT_CONFIG: ParasiteConfig = {
   temperature: 22,
   moisture: 0.6,
   forceEgress: false,
+  behaviour: false,
   tuning: { ...DEFAULT_TUNING },
 }
 

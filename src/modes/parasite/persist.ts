@@ -16,6 +16,7 @@ import { encode } from '../../persistence/codec'
 import {
   arr,
   bool,
+  f64,
   int,
   literal,
   nullable,
@@ -32,6 +33,10 @@ import {
   type Guard,
 } from '../../persistence/guard'
 import { registerSnapshotSection, type SnapshotSection } from '../../persistence/snapshot'
+import { ODOUR_CELLS } from '../../simulation/parasite/behaviour/arena'
+import type { FelidAgent } from '../../simulation/parasite/behaviour/felid'
+import type { RodentAgent } from '../../simulation/parasite/behaviour/rodent'
+import { BEHAVIOUR_STEP_HOURS, type BehaviourState } from '../../simulation/parasite/behaviour/state'
 import { useParasiteStore, type ParasiteState } from '../../stores/parasiteStore'
 import type { AbilityId, AbilityState } from '../../simulation/parasite/abilities'
 import type { BfdState } from '../../simulation/parasite/bfdSwitch'
@@ -42,7 +47,14 @@ import type { EffectorFlags, HostState, ImmuneFields, NicheId, StressLevers } fr
 import type { MjFailure, MjPhase, MjState } from '../../simulation/parasite/invasion'
 import type { Rng, Vec3 } from '../../simulation/parasite/math'
 import type { Modifiers, ParasiteSpeciesId } from '../../simulation/parasite/modifiers'
-import { evaluateObjective, type ObjectiveId, type ObjectiveProgress, type ObjectiveStatus } from '../../simulation/parasite/objectives'
+import { CAMPAIGN, type CampaignProgress } from '../../simulation/parasite/campaign'
+import {
+  evaluateObjective,
+  OBJECTIVE_IDS,
+  type ObjectiveId,
+  type ObjectiveProgress,
+  type ObjectiveStatus,
+} from '../../simulation/parasite/objectives'
 import type { AgentStage, Compartment } from '../../simulation/parasite/stages'
 import type { GameTuning } from '../../simulation/parasite/tuning'
 import {
@@ -63,6 +75,7 @@ import {
 } from '../../simulation/parasite/world'
 
 const count = int(0, Number.MAX_SAFE_INTEGER)
+const unit = range(0, 1)
 const id = count
 const NICHE = { skeletalMuscle: true, cardiacMuscle: true, retina: true, cnsCortex: true, cnsAmygdala: true } as const
 const nicheId = oneOf<NicheId>(NICHE)
@@ -216,6 +229,53 @@ const host = obj<HostState>({
 
 const abilityState = obj<AbilityState>({ activeHours: num, cooldownHours: num, uses: count })
 
+const vec2 = obj<{ x: number; z: number }>({ x: num, z: num })
+
+const rodent = obj<RodentAgent>({
+  id,
+  pos: vec2,
+  heading: num,
+  burrow: vec2,
+  hunger: unit,
+  // aversion runs 1 (intact) down past 0 into attraction; the floor is a tuning constant
+  fearGain: range(-4, 1),
+  infectedHours: nullable(num),
+  ageHours: num,
+  lifespanHours: num,
+  alive: bool,
+})
+
+const felid = obj<FelidAgent>({
+  id,
+  pos: vec2,
+  territory: vec2,
+  range: num,
+  circuit: num,
+  pursuingId: nullable(id),
+  kills: count,
+})
+
+/**
+ * The arena. The odour field is a `Float64Array` of exactly ODOUR_CELLS² cells —
+ * `codec.ts` writes it as base64 of its bytes, so it round-trips bit for bit.
+ * The caps are generous: the bench runs 200 rodents, the default arena 24.
+ */
+const behaviourState = obj<BehaviourState>({
+  settleHours: range(0, BEHAVIOUR_STEP_HOURS),
+  settles: count,
+  rodents: arr(rodent, 512),
+  cats: arr(felid, 64),
+  odour: f64(ODOUR_CELLS * ODOUR_CELLS),
+  focalId: int(-1, Number.MAX_SAFE_INTEGER),
+  firstPredationHour: nullable(num),
+  predations: count,
+  deaths: count,
+  reinfections: count,
+  focalDied: bool,
+  focalPredated: bool,
+  nextId: count,
+})
+
 /** Generous caps: the sim holds at most MAX_AGENTS / MAX_CYSTS / MAX_OOCYSTS, and a few hundred host cells. */
 export const world = obj<ParasiteWorld>({
   rng,
@@ -235,9 +295,8 @@ export const world = obj<ParasiteWorld>({
   log: arr(simEvent, 1024),
   nextId: count,
   justPassaged: bool,
+  behaviour: nullable(behaviourState),
 })
-
-const unit = range(0, 1)
 
 export const config = obj<ParasiteConfig>({
   species: oneOf<ParasiteSpeciesId>({ tgondii: true, ncaninum: true, hhammondi: true, bbesnoiti: true }),
@@ -249,10 +308,35 @@ export const config = obj<ParasiteConfig>({
   temperature: range(-60, 80),
   moisture: unit,
   forceEgress: bool,
-  tuning: obj<GameTuning>({ latentTarget: count, hostFloor: unit, holdDays: range(0, 10_000), matureDiameterUm: range(0, 10_000) }),
+  behaviour: bool,
+  tuning: obj<GameTuning>({
+    latentTarget: count,
+    hostFloor: unit,
+    holdDays: range(0, 10_000),
+    matureDiameterUm: range(0, 10_000),
+    attractionDays: range(0, 10_000),
+  }),
 })
 
-const objectiveId = oneOf<ObjectiveId>({ latentPassage: true, amygdalaGarden: true, completeCycle: true, oocystWinter: true, runaway: true })
+const objectiveId = oneOf<ObjectiveId>({
+  latentPassage: true,
+  amygdalaGarden: true,
+  fatalAttraction: true,
+  completeCycle: true,
+  fullCircle: true,
+  oocystWinter: true,
+  runaway: true,
+})
+
+/**
+ * Campaign progress. It rides in this section rather than a key of its own so a
+ * save, an export and a share link all carry the same position in the
+ * progression as the run they were taken from.
+ */
+const campaign = obj<CampaignProgress>({
+  stage: int(0, CAMPAIGN.length - 1),
+  cleared: arr(objectiveId, OBJECTIVE_IDS.length),
+})
 
 const progress = obj<ObjectiveProgress>({
   status: oneOf<ObjectiveStatus>({ active: true, won: true, lost: true }),
@@ -262,12 +346,31 @@ const progress = obj<ObjectiveProgress>({
   reason: optional(str(500)),
 })
 
-export type ParasiteData = Pick<ParasiteState, 'world' | 'config' | 'objective' | 'progress' | 'seed' | 'accumulator'>
+export type ParasiteData = Pick<
+  ParasiteState,
+  'world' | 'config' | 'objective' | 'progress' | 'seed' | 'accumulator' | 'campaign'
+>
 
-const parasiteData = obj<ParasiteData>({ world, config, objective: objectiveId, progress, seed: u32, accumulator: range(0, 1) })
+const parasiteData = obj<ParasiteData>({
+  world,
+  config,
+  objective: objectiveId,
+  progress,
+  seed: u32,
+  accumulator: range(0, 1),
+  campaign,
+})
 
 export function captureParasite(s: ParasiteState = useParasiteStore.getState()): ParasiteData {
-  return { world: s.world, config: s.config, objective: s.objective, progress: s.progress, seed: s.seed, accumulator: s.accumulator }
+  return {
+    world: s.world,
+    config: s.config,
+    objective: s.objective,
+    progress: s.progress,
+    seed: s.seed,
+    accumulator: s.accumulator,
+    campaign: s.campaign,
+  }
 }
 
 export function prepareParasite(raw: unknown): ParasiteData {

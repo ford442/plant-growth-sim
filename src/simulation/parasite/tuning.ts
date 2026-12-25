@@ -37,6 +37,13 @@ export interface GameTuning {
    * well-grown cyst, about 460 bradyzoites through `cystDiameter`.
    */
   matureDiameterUm: number
+  /**
+   * Sim days the behavioural objective has to get the carrier eaten. TUNING —
+   * long enough that cysts must mature first (the phenotype needs well-formed
+   * CNS cysts, §11A.4) and short enough that a cat has to be *steered* to rather
+   * than waited for.
+   */
+  attractionDays: number
 }
 
 export const DEFAULT_TUNING: GameTuning = {
@@ -44,6 +51,7 @@ export const DEFAULT_TUNING: GameTuning = {
   hostFloor: 0.2,
   holdDays: 30,
   matureDiameterUm: 50,
+  attractionDays: 60,
 }
 
 /** Bounds the debug panel offers, so a retune cannot produce an absurd run. */
@@ -52,4 +60,5 @@ export const TUNING_RANGE: Record<keyof GameTuning, { min: number; max: number; 
   hostFloor: { min: 0, max: 0.9, step: 0.01 },
   holdDays: { min: 2, max: 120, step: 1 },
   matureDiameterUm: { min: 5, max: 70, step: 1 },
+  attractionDays: { min: 5, max: 365, step: 1 },
 }

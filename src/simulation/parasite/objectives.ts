@@ -9,11 +9,13 @@
  * host"), per the C0 design decision in `docs/design/parasite-mode.md`.
  */
 
+import { ATTRACTION_FLOOR } from './behaviour/manipulation'
 import { clamp01 } from './math'
 import type { Modifiers } from './modifiers'
 import type { NicheId } from './hostImmunity'
 import type { Compartment } from './stages'
 import { DEFAULT_TUNING, type GameTuning } from './tuning'
+import { fearLabel, weightedCnsLoad, cystLoadOf } from './behaviour/manipulation'
 import {
   MATURE_CYST_BRADYZOITES,
   parasiteExtinct,
@@ -25,7 +27,9 @@ import {
 export type ObjectiveId =
   | 'latentPassage'
   | 'amygdalaGarden'
+  | 'fatalAttraction'
   | 'completeCycle'
+  | 'fullCircle'
   | 'oocystWinter'
   | 'runaway'
 
@@ -54,6 +58,12 @@ export interface ObjectiveDef {
   startCompartment: Compartment
   /** Modifiers this scenario forces on. */
   modifiers?: Partial<Modifiers>
+  /**
+   * The scenario needs the behavioural layer (`behaviour/`). The store turns it
+   * on when the objective is selected; without it there is no cat to be eaten by
+   * and the objective would be unwinnable.
+   */
+  behaviour?: boolean
   /** Pure evaluation against world state. */
   evaluate: (world: ParasiteWorld, cfg: ParasiteConfig) => ObjectiveProgress
 }
@@ -208,6 +218,74 @@ export const OBJECTIVES: Record<ObjectiveId, ObjectiveDef> = {
     },
   },
 
+  fatalAttraction: {
+    id: 'fatalAttraction',
+    name: 'Fatal attraction',
+    brief: 'Be carried to a cat by the animal you are living in.',
+    how:
+      'Bank cysts in the CNS — the amygdala counts for more — until the carrier stops avoiding cat odour, ' +
+      'then let the arena do the rest. You cannot move the rodent and you cannot call the cat. ' +
+      'Killing the carrier first, or letting it die of old age, loses.',
+    startCompartment: 'intermediateTissue',
+    behaviour: true,
+    evaluate: (world, cfg) => {
+      const tuning = cfg.tuning ?? DEFAULT_TUNING
+      const b = world.behaviour
+      const day = world.lesionHours / 24
+      const load = cystLoadOf(world.cysts)
+      const weighted = weightedCnsLoad(load)
+      const focal = b === null ? null : (b.rodents.find((r) => r.id === b.focalId) ?? null)
+      const aversion = focal?.fearGain ?? 1
+
+      // Reaching the cat is the win, so the bar is how far the *phenotype* has
+      // come: aversion lost is the thing the player actually controls.
+      const progress = clamp01(1 - (aversion + ATTRACTION_FLOOR) / (1 + ATTRACTION_FLOOR))
+      const metric =
+        b === null
+          ? 'the behavioural layer is off'
+          : `aversion ${aversion.toFixed(2)} — ${fearLabel(aversion)} · day ${Math.floor(day)} / ${tuning.attractionDays}`
+      const detail = [
+        `${load.amygdala} amygdala + ${load.otherCns} cortical cysts (weighted ${weighted.toFixed(1)})`,
+        b === null ? 'No arena: switch the behavioural layer on.' : `${b.predations} rodent${b.predations === 1 ? '' : 's'} taken in the arena`,
+        `Host health ${pct(world.host.health)}`,
+      ]
+      const result = (status: ObjectiveStatus, reason: string, p = progress): ObjectiveProgress => ({
+        status,
+        progress: status === 'won' ? 1 : p,
+        metric,
+        detail,
+        reason,
+      })
+
+      if (b === null) return result('active', '', 0)
+
+      // --- win: a cat ate the carrier and something went with it -------------
+      if (b.firstPredationHour !== null && world.compartment === 'felidGut') {
+        return result(
+          'won',
+          `Eaten on day ${(b.firstPredationHour / 24).toFixed(1)} — ${fearLabel(aversion)}, and the cysts are in a felid gut.`,
+        )
+      }
+
+      // --- loss -------------------------------------------------------------
+      if (world.host.health <= 0) return result('lost', 'The host died. A dead rodent is not eaten, it is avoided.')
+      if (world.host.health <= tuning.hostFloor) {
+        return result('lost', 'Host health collapsed below the floor — a sick rodent hides, it does not wander into a cat.')
+      }
+      if (b.focalDied) {
+        return result('lost', 'The carrier is gone and nothing was transmitted: the cysts reached no definitive host.')
+      }
+      if (parasiteExtinct(world)) {
+        return result('lost', 'The host cleared the infection, so there was never a burden to change its behaviour.')
+      }
+      if (day >= tuning.attractionDays) {
+        return result('lost', `Day ${tuning.attractionDays} and still in the rodent. Aversion ended at ${aversion.toFixed(2)}.`)
+      }
+
+      return { status: 'active', progress, metric, detail }
+    },
+  },
+
   completeCycle: {
     id: 'completeCycle',
     name: 'Close the loop',
@@ -233,6 +311,52 @@ export const OBJECTIVES: Record<ObjectiveId, ObjectiveDef> = {
         return { status: 'lost', progress, metric: 'Cycle broken', detail, reason: 'The host died before any cyst could reach a cat.' }
       }
       return { status: 'active', progress, metric: `${stages.filter(Boolean).length} / 4 legs`, detail }
+    },
+  },
+
+  fullCircle: {
+    id: 'fullCircle',
+    name: 'Full circle',
+    brief: 'Oocysts from a cat you reached, infecting a rodent that was never yours.',
+    how:
+      'Reach a felid, shed, let the oocysts sporulate in the soil, and keep them viable long enough for an ' +
+      'arena rodent to swallow them. The new carrier is the generation the whole apparatus is for.',
+    startCompartment: 'intermediateTissue',
+    behaviour: true,
+    evaluate: (world) => {
+      const b = world.behaviour
+      const shed = world.tally.oocystsShed > 0
+      const sporulated = world.tally.sporulatedOocysts > 0
+      const reinfected = (b?.reinfections ?? 0) > 0
+      const eaten = (b?.firstPredationHour ?? null) !== null
+      const legs = [eaten, shed, sporulated, shed && reinfected]
+      const progress = legs.filter(Boolean).length / legs.length
+      const detail = [
+        `Carried to a cat ${legs[0] ? '✓' : '·'}`,
+        `Oocysts shed ${legs[1] ? '✓' : '·'}`,
+        `Sporulated in soil ${legs[2] ? '✓' : '·'}`,
+        `New carrier infected ${legs[3] ? '✓' : '·'}`,
+      ]
+      const metric = b === null ? 'the behavioural layer is off' : `${legs.filter(Boolean).length} / 4 legs`
+      if (legs[3]) {
+        return {
+          status: 'won',
+          progress: 1,
+          metric: 'Cycle closed',
+          detail,
+          reason: 'A rodent that was never yours is now carrying your lineage. That is the whole point of the cat.',
+        }
+      }
+      if (world.host.health <= 0 && !shed) {
+        return { status: 'lost', progress, metric, detail, reason: 'The host died before anything reached a cat.' }
+      }
+      if (b !== null && b.focalDied && !shed) {
+        return { status: 'lost', progress, metric, detail, reason: 'The carrier is gone and no cat ever ate it.' }
+      }
+      if (shed && world.compartment === 'environment' && world.oocysts.length === 0) {
+        return { status: 'lost', progress, metric, detail, reason: 'The whole oocyst cohort weathered away before a rodent found it.' }
+      }
+      return { status: 'active', progress, metric, detail }
     },
   },
 
@@ -292,7 +416,9 @@ export const OBJECTIVES: Record<ObjectiveId, ObjectiveDef> = {
 export const OBJECTIVE_IDS: ObjectiveId[] = [
   'latentPassage',
   'amygdalaGarden',
+  'fatalAttraction',
   'completeCycle',
+  'fullCircle',
   'oocystWinter',
   'runaway',
 ]
@@ -313,10 +439,13 @@ export function objectiveBlocked(id: ObjectiveId, mods: Modifiers): string | nul
   if (mods.deltaBfd1 && (id === 'latentPassage' || id === 'amygdalaGarden')) {
     return 'ΔBFD1 removes the switch this objective depends on — no cyst can form.'
   }
-  if (mods.deltaBfd1 && id === 'completeCycle') {
+  if (mods.deltaBfd1 && (id === 'completeCycle' || id === 'fatalAttraction' || id === 'fullCircle')) {
     return 'ΔBFD1 cannot encyst, so nothing survives to reach a cat.'
   }
   return null
 }
+
+/** Does this objective need the behavioural layer running to be winnable? */
+export const objectiveNeedsBehaviour = (id: ObjectiveId): boolean => OBJECTIVES[id].behaviour === true
 
 export { MATURE_CYST_BRADYZOITES }
