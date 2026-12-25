@@ -43,8 +43,8 @@ export function WettingFrontLayer({ z }: { z: number }) {
       readWettingFront(useSimStore.getState().soil, front)
     }
     const k = easeFraction(dt, 0.25)
-    const position = geometry.attributes.position.array as Float32Array
-    const color = geometry.attributes.color.array as Float32Array
+    const position = geometry.attributes['position'].array as Float32Array
+    const color = geometry.attributes['color'].array as Float32Array
     for (let c = 0; c < SOIL_COLS; c++) {
       // a front that appears starts where it is; one that fades stays where it was
       if (shown.strength[c] < 0.02) shown.depth[c] = front.depth[c]
@@ -60,8 +60,8 @@ export function WettingFrontLayer({ z }: { z: number }) {
       position.set([x, Math.min(0, y + TRAIL), z, x, y + LINE, z, x, y, z], o * 3)
       for (let r = 0; r < 3; r++) color.set([COLOR.r, COLOR.g, COLOR.b, r === 0 ? 0 : r === 1 ? 0.75 * a : a], (o + r) * 4)
     }
-    geometry.attributes.position.needsUpdate = true
-    geometry.attributes.color.needsUpdate = true
+    geometry.attributes['position'].needsUpdate = true
+    geometry.attributes['color'].needsUpdate = true
   })
 
   return (

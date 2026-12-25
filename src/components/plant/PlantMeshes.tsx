@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import type * as THREE from 'three'
+import { qualityDetail } from '../../rendering/quality'
+import { useQualityStore } from '../../stores/qualityStore'
 import { createLeafMaterial } from './leafMaterial'
 import type { MorphedPlant } from './MorphedPlant'
 import { PlantLayers, type PlantDetail } from './PlantLayers'
@@ -11,14 +13,15 @@ interface Props {
   detail: PlantDetail
   colors: PlantColors
   /** The TSL leaf when the view has one loaded; otherwise the classic one (`leafMaterial.ts`) in `colors.leaf`. */
-  leafMaterial?: THREE.Material | null
+  leafMaterial?: THREE.Material | null | undefined
   /** Hands the layers to the view, whose one `useFrame` keeps them up to date (null on unmount). */
   onLayers: (layers: PlantLayers | null) => void
 }
 
-/** One plant's branches, leaves and flowers. Meshes only: no frame callback and no store subscription. */
+/** One plant's branches, leaves and flowers. Meshes only: no frame callback; the quality tier is its one subscription. */
 export function PlantMeshes({ plant, detail, colors, leafMaterial = null, onLayers }: Props) {
-  const layers = useMemo(() => new PlantLayers(plant, detail), [plant, detail])
+  const drawn = qualityDetail(detail, useQualityStore((s) => s.quality))
+  const layers = useMemo(() => new PlantLayers(plant, drawn), [plant, drawn])
   const bark = useBarkMaterial(colors, plant.twigRadius)
   // built once; later colours are set on it
   // eslint-disable-next-line react-hooks/exhaustive-deps

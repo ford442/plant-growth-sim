@@ -268,7 +268,7 @@ export function CellSandboxView() {
       ts.count = 0
     }
     if (s.phase === 'glide' && s.zoite.contact && ts.count < TRAIL_POINTS) {
-      const arr = trailGeometry.attributes.position.array as Float32Array
+      const arr = trailGeometry.attributes['position'].array as Float32Array
       const last = ts.count - 1
       const p = s.zoite.pos
       const far = last < 0 || Math.hypot(arr[last * 3] - p.x, arr[last * 3 + 2] - p.z) > 0.08
@@ -277,7 +277,7 @@ export function CellSandboxView() {
         arr[ts.count * 3 + 1] = 0.05
         arr[ts.count * 3 + 2] = p.z
         ts.count++
-        trailGeometry.attributes.position.needsUpdate = true
+        trailGeometry.attributes['position'].needsUpdate = true
       }
     }
     trailGeometry.setDrawRange(0, ts.count)

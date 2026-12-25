@@ -124,7 +124,7 @@ export interface GlideInputs {
   motor?: number
   rng: Rng
   /** Optional unit vector the parasite biases toward (chemotaxis-like). */
-  bias?: Vec3
+  bias?: Vec3 | undefined
   /** 0–1 strength of that bias. */
   biasStrength?: number
 }

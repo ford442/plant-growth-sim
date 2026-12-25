@@ -21,6 +21,7 @@
 import { SnapshotError, applySnapshot, importSnapshot, messageOf, readSnapshot, serializeSnapshot, sessionText } from './snapshot'
 import { buildShareParam, readShareParam, replayRecipe, shareUrl } from './shareLink'
 import { STEPS_PER_DAY } from '../simulation/plantSession'
+import { capturePng } from '../rendering/capture'
 import { useModeStore } from '../stores/modeStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useSimStore } from '../stores/simStore'
@@ -187,10 +188,22 @@ export async function openShareParam(param: string): Promise<void> {
     useSessionStore.getState().setReplay(null)
   }
 }
-
 // ---------------------------------------------------------------------------
 // User actions
 // ---------------------------------------------------------------------------
+
+const fileStamp = (now: Date) => now.toISOString().slice(0, 19).replace(/[:T]/g, '-')
+
+function downloadBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 /** Download the session as `.plantlab.json`. */
 export async function downloadSnapshot(now = new Date()): Promise<void> {
@@ -201,15 +214,19 @@ export async function downloadSnapshot(now = new Date()): Promise<void> {
     return
   }
   const text = sessionText({}, now)
-  const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, '-')
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `session-${stamp}.plantlab.json`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadBlob(
+    new Blob([text], { type: 'application/json' }),
+    `session-${fileStamp(now)}.plantlab.json`, // check this name, see below
+  )
+}
+
+/** Download a picture of the 3D view. */
+export async function savePng(now = new Date()): Promise<void> {
+  try {
+    downloadBlob(await capturePng(), `plantlab-${useModeStore.getState().mode}-${fileStamp(now)}.png`)
+  } catch (e) {
+    toastError(`The picture could not be saved: ${messageOf(e)}`)
+  }
 }
 
 /** Load a `.plantlab.json` the user picked. Every part is checked before anything changes. */

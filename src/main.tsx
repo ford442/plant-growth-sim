@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { installLabHook } from './labHook'
 import { bootSession } from './persistence/session'
 import { startSimWorker } from './worker/start'
 
@@ -9,6 +10,8 @@ import { startSimWorker } from './worker/start'
 bootSession()
 // then hand it to the sim worker, which runs it from there (or keep it here, where there is none)
 startSimWorker()
+// `?e2e=1`: start paused and expose window.__lab to the browser tests
+installLabHook(window.location.search)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

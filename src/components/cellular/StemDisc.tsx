@@ -61,7 +61,8 @@ export function StemDisc() {
     }
 
     const p = painted.current
-    if ((p.tissue !== tissue && state.clock.elapsedTime - p.at > REPAINT_EVERY) || p.at < 0) {
+    // (the elapsed time starts again from 0 whenever the frameloop changes, hence the distance)
+    if ((p.tissue !== tissue && Math.abs(state.clock.elapsedTime - p.at) > REPAINT_EVERY) || p.at < 0) {
       const ctx = canvas.getContext('2d')
       if (ctx) {
         const { activity } = cambialResponse({

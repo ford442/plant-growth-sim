@@ -22,7 +22,7 @@ interface LossCapableRenderer {
   domElement?: HTMLCanvasElement
   isWebGPURenderer?: boolean
   backend?: { isWebGPUBackend?: boolean }
-  onDeviceLost?: (info: DeviceLossInfo) => void
+  onDeviceLost?: ((info: DeviceLossInfo) => void) | undefined
 }
 
 function isNativeWebGPU(gl: LossCapableRenderer): boolean {

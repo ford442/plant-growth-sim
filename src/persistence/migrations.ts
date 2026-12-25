@@ -33,7 +33,7 @@ export const DEFAULT_POLICY: VersionPolicy = { current: SNAPSHOT_VERSION, migrat
 
 /** Bring `file` up to `policy.current`; throws {@link SnapshotError} for a future or unreadable version. */
 export function migrate(file: SnapshotJson, policy: VersionPolicy = DEFAULT_POLICY): SnapshotJson {
-  const version = file.version
+  const version = file['version']
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
     throw new SnapshotError('the file has no readable version number')
   }
@@ -47,7 +47,7 @@ export function migrate(file: SnapshotJson, policy: VersionPolicy = DEFAULT_POLI
     const step = policy.migrations[v]
     if (!step) throw new SnapshotError(`no upgrade from format v${v} to v${v + 1}`)
     out = step(out)
-    if (out.version !== v + 1) out = { ...out, version: v + 1 }
+    if (out['version'] !== v + 1) out = { ...out, version: v + 1 }
   }
   return out
 }

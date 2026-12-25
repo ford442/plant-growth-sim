@@ -144,15 +144,15 @@ export function readSnapshot(text: string, policy: VersionPolicy = DEFAULT_POLIC
   }
   if (typeof json !== 'object' || json === null || Array.isArray(json)) throw new SnapshotError('the file is not a save')
   const file = json as SnapshotJson
-  if (file.format !== SNAPSHOT_FORMAT) throw new SnapshotError('the file is not a Plant Lab save')
+  if (file['format'] !== SNAPSHOT_FORMAT) throw new SnapshotError('the file is not a Plant Lab save')
   const current = migrate(file, policy)
   return {
     format: SNAPSHOT_FORMAT,
-    version: current.version as number,
-    savedAt: typeof current.savedAt === 'string' ? current.savedAt.slice(0, 40) : '',
-    mode: simMode(current.mode, 'mode'),
-    time: timeGuard(current.time, 'time'),
-    sections: sectionsOf(current.sections),
+    version: current['version'] as number,
+    savedAt: typeof current['savedAt'] === 'string' ? current['savedAt'].slice(0, 40) : '',
+    mode: simMode(current['mode'], 'mode'),
+    time: timeGuard(current['time'], 'time'),
+    sections: sectionsOf(current['sections']),
   }
 }
 

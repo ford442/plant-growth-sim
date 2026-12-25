@@ -77,7 +77,7 @@ export function createBarkMaterial(colors: PlantColors): BarkMaterial {
   const twig = { value: new THREE.Color(colors.twig) }
   const material = new THREE.MeshStandardMaterial({ name: 'bark', color: colors.stem, normalMap: barkNormalMap(), ...STEM_PBR })
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTwig = twig
+    shader.uniforms['uTwig'] = twig
     let vs = patch(shader.vertexShader, '#include <common>', `#include <common>
       attribute float taper;
       attribute float girth;

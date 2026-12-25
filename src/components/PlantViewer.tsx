@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
 import { useAdaptiveLod } from '../rendering/lod/useAdaptiveLod'
+import { motionTime } from '../rendering/motion'
 import { usePlantViewStore } from '../stores/plantViewStore'
 import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
@@ -97,7 +98,7 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
     plantSceneBounds.min.copy(plant.bounds.min).multiplyScalar(scale)
     plantSceneBounds.max.copy(plant.bounds.max).multiplyScalar(scale)
 
-    const t = state.clock.elapsedTime
+    const t = motionTime(state.clock.elapsedTime)
     const sway = Math.sin(t * 1.2) * 0.015 * Math.min(wind, 8)
     group.current.rotation.z = sway
     group.current.rotation.x = Math.sin(t * 0.7) * 0.008 * wind

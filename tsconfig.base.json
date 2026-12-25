@@ -13,6 +13,11 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true
+    // `noUncheckedIndexedAccess` is deliberately off. It reports over 1300 errors here, nearly all of
+    // them typed-array reads and writes in the soil, tissue, morph and instancing loops, where the
+    // fix is a `!` (which checks nothing) or a test per access (which the kernels would pay for).
   }
 }
