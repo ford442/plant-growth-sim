@@ -148,6 +148,7 @@ Switch **🌿 Plants / 💎 Gems** in the header to grow crystals instead of pla
 
 - **Formation** — crystals nucleate on matrix rock / a geode / kimberlite (classical nucleation: high saturation → crowded druse)
 - **Crystal** — one specimen with refractive optics, Miller-index face labels and growth phantoms recorded whenever conditions change
+- **Cut** — a lapidary bench: fit one of six cuts inside the ghosted rough, turn it, change its angles, and watch yield, clarity, colour and light return change; lift the finished stone out, turn it under a lamp, export it as GLB. Fast growth clouds the stone, and changes of conditions leave colour bands in it
 - **Lattice** — real unit cells (diamond, α-quartz, corundum, beryl, topaz) growing layer by layer via spiral step-flow, 2D island nucleation or kinetic roughening, with frozen-in vacancies and dopants
 - Controls: temperature, pressure (log), saturation, dopant level, plus a clickable P–T stability diagram
 
@@ -202,7 +203,7 @@ sidebar.
 
 - **Never required.** With no WebGPU adapter the same renderer runs on its WebGL2
   backend; if even that fails to load, the app falls back to `WebGLRenderer`.
-- **Plant mode only** for now; gem and parasite modes always use WebGL.
+- **Plant and gem modes** honour it; parasite mode always uses WebGL.
 - Audit of the dependency versions, the fallback chain, what was and was not
   verified, and the steps to port another mode:
   [`docs/design/webgpu-tsl.md`](docs/design/webgpu-tsl.md).
