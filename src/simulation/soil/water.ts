@@ -21,14 +21,14 @@ const { cellIndex, CELL_H, CELL_W, SOIL_CELLS, SOIL_COLS, SOIL_ROWS } = grid
 const { conc } = solution
 const { scratch } = buffers
 
-const WILT = 0.16 // relative saturation below which roots cannot pull water
+export const WILT = 0.16 // relative saturation below which roots cannot pull water
 export const CELL_MM = CELL_H * 1000 // mm of soil per cell height
-const EVAP = 4 // mm/day potential surface evaporation
-const DEMAND = 7 // mm/day transpiration per m² of canopy for a full-size plant in full sun
-const K_ROOT = 4 // mm/day uptake per unit root density in moist soil
-const DIFF_WATER = 0.7 // 1/day capillary redistribution
-const DIFF_SOLUTE = 0.25 // 1/day solute diffusion
-const CA_UPTAKE = 0.25 // calcium taken per unit water uptake per unit concentration (the rest piles up at the root surface)
+export const EVAP = 4 // mm/day potential surface evaporation
+export const DEMAND = 7 // mm/day transpiration per m² of canopy for a full-size plant in full sun
+export const K_ROOT = 4 // mm/day uptake per unit root density in moist soil
+export const DIFF_WATER = 0.7 // 1/day capillary redistribution
+export const DIFF_SOLUTE = 0.25 // 1/day solute diffusion
+export const CA_UPTAKE = 0.25 // calcium taken per unit water uptake per unit concentration (the rest piles up at the root surface)
 const SI_UPTAKE = 0.35 // silica taken up with the transpiration stream (phytoliths)
 
 /** Open pore fraction of every cell, into `scratch.cap` (cement only changes in the chemistry). */

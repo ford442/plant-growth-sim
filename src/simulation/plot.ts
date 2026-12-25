@@ -169,13 +169,13 @@ export interface GardenSnapshot extends PlantSnapshot {
    * The shared soil, canopy, seeds and census (`ecosystem/`). Null or absent: six plants that
    * never meet, each on its own slice, as the bed was before there was an ecosystem.
    */
-  ecosystem?: EcosystemState | null
+  ecosystem?: EcosystemState | null | undefined
 }
 
 /** How {@link stepGarden} runs an ecosystem. The defaults are pure and complete. */
 export interface GardenOptions {
   /** Who steps the shared soil. */
-  engine?: SoilEngine
+  engine?: SoilEngine | undefined
   /**
    * Also step what only the pictures need: every plant's stem tissue and the focused plant's soil
    * slice. Nothing in the population depends on them, so a long headless run can leave them out.
