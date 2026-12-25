@@ -36,6 +36,13 @@ describe('gem state is its own store', () => {
     expect(gem().clockAccumulator).toBe(0)
   })
 
+  it('setGemstone takes conditions to start from instead (a soil geode brings its own)', () => {
+    const { defaults } = GEMSTONE_PRESETS.amethyst
+    gem().setGemstone('amethyst', { temperature: 150, saturation: 1.6 })
+    expect(gem().geology).toEqual({ ...defaults, temperature: 150, saturation: 1.6 })
+    expect(gem().crystal.zones[0]).toMatchObject({ temperature: 150, saturation: 1.6 })
+  })
+
   it('setGeology merges: untouched conditions stay', () => {
     const before = gem().geology
     gem().setGeology({ saturation: before.saturation + 0.5 })
