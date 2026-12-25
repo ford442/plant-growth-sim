@@ -186,6 +186,31 @@
   text-shadow: 0 0 8px var(--accent-a67);
 }
 
+/* ?debug=1 frame statistics */
+.debug-stats {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 8px 10px;
+  background: rgba(8, 12, 10, 0.82);
+  border: 1px solid #2a3a2c;
+  border-radius: 8px;
+  font: 0.7rem/1.5 ui-monospace, monospace;
+  color: #c8e8c8;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.debug-stats div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.debug-stats dt { color: #7a9a7a; }
+.debug-stats dd { margin: 0; }
+
 /* Sidebar */
 .sidebar {
   width: 300px;

@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { useGemStore } from '../stores/gemStore'
+import { motionDelta, motionTime } from '../rendering/motion'
 import { useTimeStore } from '../stores/timeStore'
 import { GEMSTONE_PRESETS, type GemstoneDef, type SubstrateKind } from '../simulation/GemstonePresets'
 import { GEODE_RADIUS, KIMBERLITE_CENTER, KIMBERLITE_RADIUS, PLATE_RADIUS, specimenPolyhedron } from '../simulation/CrystalGrowth'
@@ -267,7 +268,7 @@ function FluidShimmer({ hot }: { hot: boolean }) {
   useFrame(({ clock, camera }) => {
     const mesh = ref.current
     if (!mesh) return
-    const t = clock.elapsedTime * 0.25
+    const t = motionTime(clock.elapsedTime) * 0.25
     for (let i = 0; i < SHIMMER_COUNT; i++) {
       const o = i * 4
       const ph = seeds[o + 3] * 6.283
@@ -347,7 +348,7 @@ function CrystalView({ def, options }: { def: GemstoneDef; options: GemViewOptio
     const s = Math.max(r * worldPerMm, 0.02)
     meshRef.current?.scale.setScalar(s)
     edgesRef.current?.scale.setScalar(s * 1.001)
-    if (turntable.current) turntable.current.rotation.y += dt * 0.18
+    if (turntable.current) turntable.current.rotation.y += motionDelta(dt) * 0.18
     if (habit.version !== seen.current && habit.poly) {
       seen.current = habit.version
       // outline edges for crispness

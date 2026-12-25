@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { copyShareLink, downloadSnapshot, importSnapshotFile, resetSession, restoreBackup } from '../persistence/session'
+import { copyShareLink, downloadSnapshot, importSnapshotFile, resetSession, restoreBackup, savePng } from '../persistence/session'
 import { useSessionStore } from '../stores/sessionStore'
 
 /**
@@ -49,6 +49,9 @@ export function SessionControls() {
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={onFile} />
       </div>
       <div className="btn-row">
+        <button className="btn" onClick={() => void savePng()} title="Download a picture of the 3D view (without the labels over it)">
+          📷 Save PNG
+        </button>
         {hasBackup && (
           <button className="btn" onClick={() => restoreBackup()} title="Go back to the session you had before opening a shared link">
             ↶ Previous session
