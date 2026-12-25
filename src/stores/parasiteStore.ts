@@ -126,6 +126,19 @@ function freshRun(objective: ObjectiveId, config: ParasiteConfig, seed: number) 
 
 const initialConfig = configFor(DEFAULT_OBJECTIVE, DEFAULT_CONFIG)
 
+/**
+ * Record a judged result. A win is the only thing that moves the campaign, and
+ * it must move it however the win was reached — a simulation step is the usual
+ * way, but `setTuning` and `setConfig` judge the standing world immediately, and
+ * a win they produce used to be shown to the player and never credited.
+ */
+function judge(s: ParasiteState, progress: ObjectiveProgress) {
+  return {
+    progress,
+    campaign: progress.status === 'won' ? clearObjective(s.campaign, s.objective) : s.campaign,
+  }
+}
+
 export const useParasiteStore = create<ParasiteState>((set, get) => ({
   config: initialConfig,
   objective: DEFAULT_OBJECTIVE,
@@ -155,13 +168,7 @@ export const useParasiteStore = create<ParasiteState>((set, get) => ({
     }
     // pause on the win/lose beat so the result is readable
     if (latest.status !== 'active') useTimeStore.getState().pause()
-    set((s) => ({
-      world: result.world,
-      progress: latest,
-      accumulator: result.accumulator,
-      // a win is the only thing that moves the campaign, and it moves it once
-      campaign: latest.status === 'won' ? clearObjective(s.campaign, objective) : s.campaign,
-    }))
+    set((s) => ({ world: result.world, accumulator: result.accumulator, ...judge(s, latest) }))
   },
 
   reset: () => {
@@ -179,7 +186,7 @@ export const useParasiteStore = create<ParasiteState>((set, get) => ({
   setConfig: (partial) =>
     set((s) => {
       const config = { ...s.config, ...partial }
-      return { config, progress: evaluateObjective(s.objective, s.world, config) }
+      return { config, ...judge(s, evaluateObjective(s.objective, s.world, config)) }
     }),
 
   setStress: (partial) =>
@@ -245,7 +252,7 @@ export const useParasiteStore = create<ParasiteState>((set, get) => ({
       // if it decides it, the clock stops on the result, exactly as `tick` does
       const progress = evaluateObjective(s.objective, s.world, config)
       if (progress.status !== 'active') useTimeStore.getState().pause()
-      return { config, progress }
+      return { config, ...judge(s, progress) }
     }),
 
   fireAbility: (id) => {

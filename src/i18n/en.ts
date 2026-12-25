@@ -195,6 +195,8 @@ export const en = {
     resetConfirm: 'Start a new session? The plants, the crystal and the parasite run will all start over, and the autosave is cleared.',
     autosaved: 'Autosaved in this browser. Add ?fresh to the address to start clean.',
     autosaveFailed: (why: string) => `Autosave failed: ${why}`,
+    newerVersion:
+      'Your saved session was made by a newer version of the app, so this one started fresh without touching it. Open the newer version to carry on where you left off.',
     restoreFailed: (why: string) => `Your saved session could not be restored, so a new one was started: ${why}`,
     runRestoreFailed: (id: string, why: string) => `The saved ${id} run could not be restored: ${why}`,
     setAsideFailed: (why: string) => `Your session could not be set aside before the lesson: ${why}`,

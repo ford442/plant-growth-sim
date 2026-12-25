@@ -268,6 +268,7 @@ const behaviourState = obj<BehaviourState>({
   odour: f64(ODOUR_CELLS * ODOUR_CELLS),
   focalId: int(-1, Number.MAX_SAFE_INTEGER),
   firstPredationHour: nullable(num),
+  transmitted: bool,
   predations: count,
   deaths: count,
   reinfections: count,

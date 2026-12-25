@@ -12,7 +12,7 @@ import { deepFreeze, expectNotMutated } from '../../../testing/deepFreeze'
 import { FIXED_STEP_CLOCKS } from '../fixedStep'
 import { DEFAULT_MODIFIERS } from '../modifiers'
 import { evaluateObjective } from '../objectives'
-import { createWorld, DEFAULT_CONFIG, stepWorld, type ParasiteConfig, type ParasiteWorld } from '../world'
+import { createWorld, DEFAULT_CONFIG, seedEnvironment, stepWorld, type ParasiteConfig, type ParasiteWorld } from '../world'
 import { ODOUR_CELLS, odourTotal } from './arena'
 import { captureChance, CAPTURE_CHANCE, VIGILANCE_ESCAPE } from './felid'
 import {
@@ -152,6 +152,19 @@ describe('purity: the arena', () => {
   const scenarios: Array<[string, () => ParasiteWorld]> = [
     ['a fresh arena', () => createWorld(STRESSED, 42)],
     ['an arena a few days in', () => run(createWorld(STRESSED, 42), STRESSED, 96)],
+    [
+      // The compartment that caught a real bug. In soil the draft does not copy
+      // the cyst list — there is nothing in the environment that changes cysts —
+      // so anything the arena writes to a cyst there lands in the *input* world.
+      // The carrier's death must therefore do nothing at all outside the host
+      // the lineage is actually in.
+      'an arena whose lineage has moved to the soil, carrying old cysts',
+      () => {
+        const latent = run(createWorld(STRESSED, 42), STRESSED, 400)
+        expect(latent.cysts.some((c) => c.intact)).toBe(true)
+        return run(seedEnvironment(latent, 12), STRESSED, 24)
+      },
+    ],
   ]
 
   for (const [name, make] of scenarios) {
@@ -290,7 +303,7 @@ describe('the felid passage, with nobody pressing a button', () => {
     // A golden. If this moves, the arena plays differently: decide whether that
     // was intended, re-record, and say why in the commit.
     const { world } = untilEaten(42)
-    expect(Math.round(world.behaviour!.firstPredationHour!)).toMatchInlineSnapshot(`199`)
+    expect(Math.round(world.behaviour!.firstPredationHour!)).toMatchInlineSnapshot(`222`)
   })
 
   it('keeps the carrier alive while its cysts are too young to transmit', () => {
@@ -309,6 +322,45 @@ describe('the felid passage, with nobody pressing a button', () => {
     const progress = evaluateObjective('fatalAttraction', world, STRESSED)
     expect(progress.status).toBe('won')
     expect(progress.reason).toMatch(/felid gut/i)
+  })
+
+  it('leaves the world alone when the carrier is taken outside the host it lives in', () => {
+    // Being eaten only means something while the lineage is in that rodent. Once
+    // it has moved to a felid gut or to soil, a cat taking the arena rodent is
+    // ecology, not a transition: the cysts it left behind must not be touched.
+    const latent = run(createWorld(STRESSED, 42), STRESSED, 400)
+    const soil = seedEnvironment(latent, 12)
+    const intactBefore = soil.cysts.filter((c) => c.intact).length
+    const endedBefore = { died: soil.behaviour!.focalDied, transmitted: soil.behaviour!.transmitted }
+    expect(intactBefore).toBeGreaterThan(0)
+
+    // long enough that cats certainly take rodents in the arena
+    const later = run(soil, STRESSED, 240)
+    expect(later.behaviour!.predations).toBeGreaterThan(soil.behaviour!.predations)
+    // nothing a cat does in the arena now touches the cysts or the lineage's state
+    expect(later.cysts.filter((c) => c.intact).length).toBe(intactBefore)
+    expect(later.behaviour!.focalDied).toBe(endedBefore.died)
+    expect(later.behaviour!.transmitted).toBe(endedBefore.transmitted)
+    // and the world it was stepped from is untouched — in soil the draft shares
+    // these very cyst objects, so a write would land here
+    expect(soil.cysts.filter((c) => c.intact).length).toBe(intactBefore)
+  })
+
+  it('does not call a cat a definitive host for a species that has no felid cycle', () => {
+    // N. caninum's definitive host is a canid. A cat eating its carrier is a
+    // dead end, not a passage — the same rule `availablePassage` applies to the
+    // manual route.
+    const neospora = cfg({ species: 'ncaninum', stress: { alkaline: 0.8, starvation: 0.3, heatShock: 0 } })
+    let w = createWorld(neospora, 42)
+    const steps = Math.round((120 * 24) / FIXED_STEP_CLOCKS.lesion)
+    for (let i = 0; i < steps; i++) {
+      w = stepWorld(w, neospora, FIXED_STEP_CLOCKS)
+      if (w.behaviour!.firstPredationHour !== null) break
+    }
+    expect(w.behaviour!.firstPredationHour).not.toBeNull()
+    expect(w.compartment).toBe('intermediateTissue')
+    expect(w.behaviour!.transmitted).toBe(false)
+    expect(w.behaviour!.focalDied).toBe(true)
   })
 
   it('cannot be won at all with the layer off', () => {

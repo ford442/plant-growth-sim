@@ -21,7 +21,10 @@ interface Snap {
   off: boolean
   /** The carrier has been eaten or has died. */
   gone: boolean
+  /** A cat took the carrier. */
   eaten: boolean
+  /** ...and the cysts in it actually reached a felid gut. */
+  transmitted: boolean
   aversion: number
   label: string
   weighted: number
@@ -36,6 +39,7 @@ const EMPTY: Snap = {
   off: true,
   gone: false,
   eaten: false,
+  transmitted: false,
   aversion: 1,
   label: '',
   weighted: 0,
@@ -63,6 +67,7 @@ function read(): Snap {
     off: false,
     gone: focal === null || !focal.alive,
     eaten: b.firstPredationHour !== null,
+    transmitted: b.transmitted && world.compartment === 'felidGut',
     aversion: focal?.fearGain ?? 1,
     label: fearLabel(focal?.fearGain ?? 1),
     weighted: weightedCnsLoad(load),
@@ -145,14 +150,22 @@ export function FieldHud() {
       <div className="hud-item">
         <span className="label">{pm.field.nearestCat}</span>
         <span className={`value ${snap.catDistance !== null && snap.catDistance <= PURSUIT_RADIUS ? 'playing' : ''}`}>
-          {snap.eaten ? pm.field.done : proximity(snap.catDistance, snap.sheltering)}
+          {snap.gone ? pm.field.done : proximity(snap.catDistance, snap.sheltering)}
         </span>
       </div>
 
       <div className="hud-item">
         <span className="label">{pm.field.carrier}</span>
         <span className="value">
-          {snap.eaten ? pm.field.eaten : snap.gone ? pm.field.dead : pm.field.alive(snap.predations)}
+          {/* being eaten and transmitting are different endings: a carrier taken
+              before any cyst was infectious is a dead end, not a passage */}
+          {snap.transmitted
+            ? pm.field.transmitted
+            : snap.eaten
+              ? pm.field.eaten
+              : snap.gone
+                ? pm.field.dead
+                : pm.field.alive(snap.predations)}
         </span>
       </div>
     </div>

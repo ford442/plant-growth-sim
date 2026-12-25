@@ -1618,6 +1618,11 @@
 .campaign-panel .briefing h3 { margin: 0 0 0.35rem; }
 .campaign-panel .briefing .btn { margin-top: 0.45rem; }
 
+/* `.bar-track` / `.bar-fill` are sized with width and height, which an inline
+   element ignores: the HUD builds its meter out of spans. */
+.field-hud .bar-track,
+.field-hud .bar-fill { display: block; }
+
 /* ------------------------------------------------------------------------ */
 /* Learning layer and accessibility                                          */
 /* ------------------------------------------------------------------------ */

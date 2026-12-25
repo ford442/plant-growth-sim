@@ -19,6 +19,7 @@
  */
 
 import { nextFloat, type Rng } from '../math'
+import { PARASITE_SPECIES } from '../modifiers'
 import { nextTransition } from '../lifeCycleGraph'
 import { createBfdState } from '../bfdSwitch'
 import { diffuseOdour, type Vec2 } from '../behaviour/arena'
@@ -32,6 +33,7 @@ import {
   MAX_SETTLES_PER_STEP,
   type BehaviourState,
 } from '../behaviour/state'
+import type { ParasiteConfig } from '../model'
 import { logEvent, type Draft, type System } from './draft'
 
 export const behaviour: System = (d, cfg, clocks, rng) => {
@@ -64,7 +66,7 @@ export const behaviour: System = (d, cfg, clocks, rng) => {
     hours -= BEHAVIOUR_STEP_HOURS
     next.settles++
     settles++
-    settle(d, next, rng)
+    settle(d, cfg, next, rng)
   }
   // the excess is dropped rather than banked, exactly as `advanceClock` drops a
   // hitch: it cannot happen at the fixed step, and banking it would let one slow
@@ -74,14 +76,14 @@ export const behaviour: System = (d, cfg, clocks, rng) => {
 }
 
 /** One quarter-hour of the arena. */
-function settle(d: Draft, b: BehaviourState, rng: Rng): void {
+function settle(d: Draft, cfg: ParasiteConfig, b: BehaviourState, rng: Rng): void {
   const h = BEHAVIOUR_STEP_HOURS
   diffuseOdour(b.odour, h)
 
   // --- cats: patrol, mark, hunt ------------------------------------------
   for (const cat of b.cats) {
     const caught = stepFelid(cat, b.rodents, b.odour, h, b.settles, rng)
-    if (caught) takePrey(d, b, cat, caught)
+    if (caught) takePrey(d, cfg, b, cat, caught)
   }
 
   // --- rodents: steer by hunger, wander and the gradient -------------------
@@ -90,7 +92,7 @@ function settle(d: Draft, b: BehaviourState, rng: Rng): void {
     if (!r.alive) continue
     const load: CystLoad = r.id === b.focalId ? focalLoad : reducedLoad(r.infectedHours)
     stepRodent(r, b.odour, load, nearestCat(b.cats, r), h, b.settles)
-    if (!r.alive) died(d, b, r)
+    if (!r.alive) died(d, cfg, b, r)
   }
 
   // --- the environment's oocysts find new carriers -------------------------
@@ -131,7 +133,7 @@ function nearestCat(cats: readonly FelidAgent[], r: RodentAgent): Vec2 | null {
  * decides whether anything is actually transmitted, and `stepWorld` applies the
  * existing `enterFelidGut` to the committed world.
  */
-function takePrey(d: Draft, b: BehaviourState, cat: FelidAgent, prey: RodentAgent): void {
+function takePrey(d: Draft, cfg: ParasiteConfig, b: BehaviourState, cat: FelidAgent, prey: RodentAgent): void {
   prey.alive = false
   b.predations++
   if (prey.id !== b.focalId) {
@@ -143,46 +145,97 @@ function takePrey(d: Draft, b: BehaviourState, cat: FelidAgent, prey: RodentAgen
   if (b.firstPredationHour === null) b.firstPredationHour = d.lesionHours
 
   const oldest = d.cysts.reduce((m, c) => (c.intact ? Math.max(m, c.ageHours) : m), -1)
-  const transition = nextTransition({
-    stage: 'tissueCyst',
-    compartment: d.world.compartment,
-    hoursInStage: oldest,
-    bfd: createBfdState(),
-    immunity: d.immunity,
-    modifiers: d.mods,
-    predated: true,
-    cystIntact: oldest >= 0,
-    hostAlive: false,
-  })
-
-  if (transition?.id === 'predation') {
-    d.predation = true
-    logEvent(d, 'passage', `A cat caught the host — ${fearLabel(prey.fearGain)}, and the cysts went with it.`)
-  } else {
-    // eaten carrying nothing a predator can use: the lineage ends here
-    for (const c of d.cysts) c.intact = false
-    b.focalDied = true
-    logEvent(d, 'host', 'A cat caught the host before any cyst was infectious. Nothing was transmitted.')
-  }
+  carrierEnded(d, cfg, b, { predated: true, cystIntact: oldest >= 0, hoursInStage: oldest }, (id) =>
+    id === 'predation'
+      ? `A cat caught the host — ${fearLabel(prey.fearGain)}, and the cysts went with it.`
+      : 'A cat caught the host before any cyst was infectious. Nothing was transmitted.',
+  )
 }
 
 /** The focal rodent died of age: whatever it carried dies with it. */
-function died(d: Draft, b: BehaviourState, r: RodentAgent): void {
+function died(d: Draft, cfg: ParasiteConfig, b: BehaviourState, r: RodentAgent): void {
   b.deaths++
   if (r.id !== b.focalId) return
+  const oldest = d.cysts.reduce((m, c) => (c.intact ? Math.max(m, c.ageHours) : m), -1)
+  carrierEnded(
+    d,
+    cfg,
+    b,
+    { predated: false, cystIntact: oldest >= 0, hoursInStage: oldest },
+    () => 'The host died of old age, unpredated. Cysts in a dead host reach no cat.',
+  )
+}
+
+/**
+ * The carrier's life ended. The life-cycle graph decides what that means, and
+ * **only what it decides happens**.
+ *
+ * Three rules this has to keep, each of which it got wrong before:
+ *
+ *  1. *A missing transition is not a death.* Outside `intermediateTissue` both
+ *     cyst transitions are closed, so `nextTransition` answers null — and in the
+ *     environment compartment the draft shares its cyst objects with the input
+ *     world (`createDraft`), so writing to them there would break `stepWorld`'s
+ *     purity. Once the lineage has moved on to a felid gut or to soil, the
+ *     arena rodent is no longer carrying it, and its death changes nothing.
+ *  2. *A terminal death is a host death.* `focalDied` on its own is a flag only
+ *     this layer reads; every existing objective asks about `host.health` and
+ *     `parasiteExtinct`. Without this, a carrier that was eaten carrying nothing
+ *     kept being simulated as a living infection.
+ *  3. *Being eaten is not the same as transmitting.* `transmitted` is set only
+ *     when the `predation` transition actually fires, so the HUD and the
+ *     objectives can tell "a cat ate the carrier" from "the cysts reached a
+ *     definitive host".
+ */
+function carrierEnded(
+  d: Draft,
+  cfg: ParasiteConfig,
+  b: BehaviourState,
+  ctx: { predated: boolean; cystIntact: boolean; hoursInStage: number },
+  message: (id: 'predation' | 'rodentDeath') => string,
+): void {
   const transition = nextTransition({
     stage: 'tissueCyst',
     compartment: d.world.compartment,
-    hoursInStage: d.cysts.reduce((m, c) => (c.intact ? Math.max(m, c.ageHours) : m), -1),
+    hoursInStage: ctx.hoursInStage,
     bfd: createBfdState(),
     immunity: d.immunity,
     modifiers: d.mods,
-    predated: false,
-    cystIntact: d.cysts.some((c) => c.intact),
+    predated: ctx.predated,
+    cystIntact: ctx.cystIntact,
     hostAlive: false,
   })
-  if (transition?.id !== 'rodentDeath') return
+  if (transition === null) return // not in the host this lineage lives in: nothing to end
+
+  // A cat is only a definitive host for a parasite that has a felid cycle.
+  // `availablePassage` applies the same rule to the manual route; without it
+  // here, a cat eating an *N. caninum* carrier would open a sexual cycle that
+  // species does not have.
+  const felidIsDefinitive = PARASITE_SPECIES[cfg.species].felidCycle
+  if (transition.id === 'predation' && !felidIsDefinitive) {
+    for (const c of d.cysts) c.intact = false
+    b.focalDied = true
+    d.host = { ...d.host, health: 0, collapsed: true }
+    logEvent(
+      d,
+      'host',
+      `A cat ate the carrier, but ${PARASITE_SPECIES[cfg.species].short} has no feline sexual cycle — a dead end.`,
+    )
+    return
+  }
+
+  if (transition.id === 'predation') {
+    d.predation = true
+    b.transmitted = true
+    logEvent(d, 'passage', message('predation'))
+    return
+  }
+  if (transition.id !== 'rodentDeath') return
+
   for (const c of d.cysts) c.intact = false
   b.focalDied = true
-  logEvent(d, 'host', 'The host died of old age, unpredated. Cysts in a dead host reach no cat.')
+  // the carrier is dead, so the infection in it is over: say so where the rest
+  // of the sim can see it, not only in a flag of this layer's own
+  d.host = { ...d.host, health: 0, collapsed: true }
+  logEvent(d, 'host', message('rodentDeath'))
 }

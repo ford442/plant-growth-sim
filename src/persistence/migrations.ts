@@ -14,6 +14,14 @@
 import type { Json } from './codec'
 import { SnapshotError } from './guard'
 
+/**
+ * The v2 default for `config.tuning.attractionDays`. Spelled out here rather
+ * than imported from `simulation/parasite/tuning.ts` on purpose: a migration has
+ * to keep filling the value that version expected, even if the live default
+ * moves later.
+ */
+const DEFAULT_ATTRACTION_DAYS = 60
+
 export const SNAPSHOT_VERSION = 2
 
 export type SnapshotJson = { [key: string]: Json }
@@ -21,10 +29,15 @@ export type SnapshotJson = { [key: string]: Json }
 export type Migration = (file: SnapshotJson) => SnapshotJson
 
 /**
- * v1 → v2: the behavioural layer (issue #76) added `behaviour` to the parasite
- * world and to its config, and `campaign` to the parasite section. A v1 file has
- * none of the three, and the section's guards require all of them, so this fills
- * the defaults — the layer off, no arena, and a campaign at its first stage.
+ * v1 → v2: the behavioural layer (issue #76) added four required fields to the
+ * parasite section — `world.behaviour`, `config.behaviour`,
+ * `config.tuning.attractionDays` and `campaign`. A v1 file has none of them, and
+ * the section's guards require all four, so this fills their defaults: the layer
+ * off, no arena, the stock deadline, and a campaign at its first stage.
+ *
+ * `attractionDays` is the easy one to forget, because it is nested inside a
+ * tuning object that otherwise reads fine. `snapshot.test.ts` builds a real v1
+ * file by deleting all four and asserts each default comes back.
  *
  * Nothing else moved: a v1 plant or gem section is read unchanged.
  */
@@ -37,6 +50,21 @@ const parasiteBehaviour: Migration = (file) => {
   const part = parasite as { [key: string]: Json }
   const world = part['world']
   const config = part['config']
+  // the tuning object gains a field too, so it is rebuilt rather than carried
+  const tuning =
+    config && typeof config === 'object' && !Array.isArray(config)
+      ? (config as { [key: string]: Json })['tuning']
+      : undefined
+  const migratedConfig =
+    config && typeof config === 'object' && !Array.isArray(config)
+      ? {
+          ...(config as { [key: string]: Json }),
+          behaviour: false,
+          ...(tuning && typeof tuning === 'object' && !Array.isArray(tuning)
+            ? { tuning: { attractionDays: DEFAULT_ATTRACTION_DAYS, ...(tuning as { [key: string]: Json }) } }
+            : {}),
+        }
+      : undefined
   return {
     ...file,
     sections: {
@@ -46,9 +74,7 @@ const parasiteBehaviour: Migration = (file) => {
         ...(world && typeof world === 'object' && !Array.isArray(world)
           ? { world: { ...(world as { [key: string]: Json }), behaviour: null } }
           : {}),
-        ...(config && typeof config === 'object' && !Array.isArray(config)
-          ? { config: { ...(config as { [key: string]: Json }), behaviour: false } }
-          : {}),
+        ...(migratedConfig ? { config: migratedConfig } : {}),
         campaign: { stage: 0, cleared: [] },
       },
     },
@@ -75,6 +101,7 @@ export function migrate(file: SnapshotJson, policy: VersionPolicy = DEFAULT_POLI
   if (version > policy.current) {
     throw new SnapshotError(
       `this save was made by a newer version of the app (format v${version}); this one reads up to v${policy.current}. Reload to update, then try again.`,
+      { fromNewerVersion: true },
     )
   }
   let out = file
