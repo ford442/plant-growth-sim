@@ -72,7 +72,7 @@ export function rootSystem(id: SpeciesId | string): RootSystemDef {
 
 /** Cement fraction roots cannot penetrate. */
 export const HARDPAN = 0.5
-const ROOT_SPEED = 0.07 // m/day root front advance at growth rate 1
+export const ROOT_SPEED = 0.07 // m/day root front advance at growth rate 1
 export const SEEDLING_ROOT_DEPTH = 0.3 // m
 const MIN_SPREAD = 0.35 // m
 

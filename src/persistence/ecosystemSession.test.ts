@@ -79,11 +79,11 @@ describe('saving an ecosystem', () => {
     const text = serializeSnapshot(toSnapshot())
     const before = sim()
     const edits: ((plant: Record<string, never> & { ecosystem: Record<string, unknown>; plot: { eco?: unknown }[] }) => void)[] = [
-      (p) => (p.ecosystem.grid = { nx: 63, nz: 64, nk: 32 }),
-      (p) => (p.ecosystem.grid = { nx: 32, nz: 64, nk: 32 }), // the fields are for another grid
-      (p) => (p.ecosystem.fields = { water: { $f32: 'AAAA' }, solute: { $f32: '' } }),
-      (p) => (p.ecosystem.seedBank = [{ species: 'triffid' }]),
-      (p) => (p.ecosystem.tick = 1e9),
+      (p) => (p.ecosystem['grid'] = { nx: 63, nz: 64, nk: 32 }),
+      (p) => (p.ecosystem['grid'] = { nx: 32, nz: 64, nk: 32 }), // the fields are for another grid
+      (p) => (p.ecosystem['fields'] = { water: { $f32: 'AAAA' }, solute: { $f32: '' } }),
+      (p) => (p.ecosystem['seedBank'] = [{ species: 'triffid' }]),
+      (p) => (p.ecosystem['tick'] = 1e9),
       (p) => delete p.plot[2].eco,
     ]
     for (const edit of edits) {
