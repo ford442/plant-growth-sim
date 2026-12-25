@@ -4,6 +4,7 @@ import { useGemStore, type GemState } from '../stores/gemStore'
 import { useModeStore } from '../stores/modeStore'
 import { useTimeStore } from '../stores/timeStore'
 import { useParasiteStore } from '../stores/parasiteStore'
+import { DEFAULT_TUNING } from '../simulation/parasite/tuning'
 import {
   applySnapshot,
   clearPendingSections,
@@ -184,15 +185,19 @@ describe('versions and migrations', () => {
   })
 
   it('upgrades a real v1 file: the behavioural layer’s fields get their defaults', async () => {
-    // A v1 file is this build's file with the three fields issue #76 added taken
-    // back out — `world.behaviour`, `config.behaviour` and the campaign — which is
-    // exactly what a save written before that change looks like.
+    // A v1 file is this build's file with **every** field issue #76 added taken
+    // back out, which is what a save written before that change looks like:
+    // `world.behaviour`, `config.behaviour`, `config.tuning.attractionDays` and
+    // the campaign. Leaving any of them in would let the migration forget its
+    // default and still pass — `attractionDays` is nested inside a tuning object
+    // that otherwise reads fine, and is the easy one to miss.
     await import('../modes/parasite/persist') // register the section so there is one to capture
     const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
     const parasite = (file['sections'] as Record<string, Record<string, Record<string, unknown>>>)['parasite']
     expect(parasite).toBeDefined()
     delete parasite['world']['behaviour']
     delete parasite['config']['behaviour']
+    delete (parasite['config']['tuning'] as Record<string, unknown>)['attractionDays']
     delete parasite['campaign']
     file['version'] = 1
 
@@ -209,11 +214,17 @@ describe('versions and migrations', () => {
     expect(out['world']['behaviour']).toBeNull()
     expect(out['config']['behaviour']).toBe(false)
     expect(out['campaign']).toEqual({ stage: 0, cleared: [] })
+    // the nested default, and the four values the save already had are untouched
+    const tuning = out['config']['tuning'] as Record<string, unknown>
+    expect(tuning['attractionDays']).toBe(60)
+    expect(tuning['latentTarget']).toBe(DEFAULT_TUNING.latentTarget)
+    expect(tuning['holdDays']).toBe(DEFAULT_TUNING.holdDays)
 
     // and the upgraded file loads for real, through the ordinary reader
     expect(() => applySnapshot(readSnapshot(JSON.stringify(file)))).not.toThrow()
     expect(useParasiteStore.getState().world.behaviour).toBeNull()
     expect(useParasiteStore.getState().config.behaviour).toBe(false)
+    expect(useParasiteStore.getState().config.tuning.attractionDays).toBe(60)
   })
 
   it('refuses a version with no upgrade path', () => {

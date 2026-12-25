@@ -42,6 +42,7 @@ export function FieldView() {
   const rodents = useRef<THREE.InstancedMesh>(null)
   const cats = useRef<THREE.InstancedMesh>(null)
   const burrows = useRef<THREE.InstancedMesh>(null)
+  const heat = useRef<THREE.Mesh>(null)
   const flash = useRef<THREE.Mesh>(null)
   const vectors = useRef<THREE.LineSegments>(null)
 
@@ -65,13 +66,21 @@ export function FieldView() {
       color: new THREE.Color(),
       focalTint: new THREE.Color(FIELD_PALETTE.focal),
       up: new THREE.Vector3(0, 1, 0),
-      /** `behaviour.settles` at the last texture upload, so a quiet frame uploads nothing. */
+      /**
+       * The odour array and settle count of the last upload. The array's
+       * *identity* matters as well as the count: a reroll or a loaded save
+       * replaces the arena with one whose settle count can be the same or lower,
+       * and this view stays mounted across both.
+       */
+      uploadedOdour: null as Float64Array | null,
       uploadedSettles: -1,
+      /** The arena this view's latched state belongs to. */
+      arena: null as object | null,
+      /** `firstPredationHour` last seen, so the flash fires on the change, not the value. */
+      seenPredationHour: null as number | null,
       /** Elapsed time when the carrier was taken, or -1; and where it happened. */
       flashAt: -1,
       flashPos: new THREE.Vector3(),
-      /** The predation count we have already reacted to. */
-      seenPredations: -1,
       /** Reported stats, so the store is written only when a figure changes. */
       reported: '',
       vectorPositions: new Float32Array(RODENT_CAPACITY * 6),
@@ -81,6 +90,13 @@ export function FieldView() {
 
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(ARENA_SIZE, 0.01, ARENA_SIZE)), [])
   useEffect(() => () => edges.dispose(), [edges])
+
+  const burrowGeometry = useMemo(() => {
+    const g = new THREE.CircleGeometry(0.5, 10)
+    g.rotateX(-Math.PI / 2)
+    return g
+  }, [])
+  useEffect(() => () => burrowGeometry.dispose(), [burrowGeometry])
 
   const vectorGeometry = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -103,13 +119,34 @@ export function FieldView() {
       catMesh.count = 0
       burrowMesh.count = 0
       if (vectors.current) vectors.current.visible = false
+      // the arena is gone, so nothing of it may stay on screen: the heat layer
+      // and a ring still expanding would otherwise hang there for good, since
+      // this branch returns before their own upkeep runs
+      if (heat.current) heat.current.visible = false
+      if (flash.current) flash.current.visible = false
+      scratch.arena = null
+      scratch.uploadedOdour = null
+      scratch.uploadedSettles = -1
+      scratch.seenPredationHour = null
+      scratch.flashAt = -1
       return
     }
 
+    // A different arena: drop everything latched about the last one.
+    if (scratch.arena !== b) {
+      scratch.arena = b
+      scratch.uploadedOdour = null
+      scratch.uploadedSettles = -1
+      scratch.seenPredationHour = b.firstPredationHour
+      scratch.flashAt = -1
+    }
+
     // --- the odour field, uploaded only when it has changed ------------------
-    if (showOdour && b.settles !== scratch.uploadedSettles) {
+    if (heat.current) heat.current.visible = showOdour
+    if (showOdour && (b.odour !== scratch.uploadedOdour || b.settles !== scratch.uploadedSettles)) {
       writeOdourTexture(b.odour, odour.data)
       odour.texture.needsUpdate = true
+      scratch.uploadedOdour = b.odour
       scratch.uploadedSettles = b.settles
     }
 
@@ -190,10 +227,14 @@ export function FieldView() {
     // --- the predation flash --------------------------------------------------
     // `focalPredated` is set for one simulation step, which a frame can miss, so
     // the flash is latched off the predation count instead.
-    if (scratch.seenPredations < 0) scratch.seenPredations = b.predations
-    else if (b.predations > scratch.seenPredations) {
-      scratch.seenPredations = b.predations
-      if (b.focalPredated || b.firstPredationHour !== null) scratch.flashAt = now
+    // The flash marks the *carrier* being taken, so it latches on
+    // `firstPredationHour` changing. Watching the predation count would fire it
+    // again for every rodent a cat took afterwards, at the carrier's last
+    // position; watching `focalPredated`, which is set for one simulation step,
+    // would miss it whenever a frame fell between steps.
+    if (b.firstPredationHour !== scratch.seenPredationHour) {
+      scratch.seenPredationHour = b.firstPredationHour
+      if (b.firstPredationHour !== null) scratch.flashAt = now
     }
     if (flash.current) {
       // R3F restarts `state.clock` when the frameloop changes, so a negative age
@@ -242,21 +283,22 @@ export function FieldView() {
         <meshStandardMaterial color={FIELD_PALETTE.ground} roughness={0.95} metalness={0} />
       </mesh>
 
-      {/* the cat-odour field, blended over it */}
-      {showOdour && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-          <planeGeometry args={[ARENA_SIZE, ARENA_SIZE]} />
-          <meshBasicMaterial map={odour.texture} transparent depthWrite={false} opacity={0.85} />
-        </mesh>
-      )}
+      {/* the cat-odour field, blended over it. Always mounted, shown by the
+          frame loop, so turning it off or losing the arena cannot leave a stale
+          sheet behind. */}
+      <mesh ref={heat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} visible={false}>
+        <planeGeometry args={[ARENA_SIZE, ARENA_SIZE]} />
+        <meshBasicMaterial map={odour.texture} transparent depthWrite={false} opacity={0.85} />
+      </mesh>
 
       {/* the arena's edge, so the bounds are legible */}
       <lineSegments position={[0, 0.05, 0]} geometry={edges}>
         <lineBasicMaterial color={FIELD_PALETTE.edge} transparent opacity={0.8} />
       </lineSegments>
 
-      <instancedMesh ref={burrows} args={[undefined, undefined, RODENT_CAPACITY]} frustumCulled={false} visible={false}>
-        <circleGeometry args={[0.5, 10]} />
+      {/* a circle is built in the XY plane, so it has to be laid down onto the
+          ground; the instance matrices carry no rotation of their own */}
+      <instancedMesh ref={burrows} args={[burrowGeometry, undefined, RODENT_CAPACITY]} frustumCulled={false} visible={false}>
         <meshBasicMaterial color={FIELD_PALETTE.burrow} transparent opacity={0.9} />
       </instancedMesh>
 

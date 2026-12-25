@@ -24,8 +24,13 @@ export function CampaignPanel() {
   const objective = useParasiteStore((s) => s.objective)
   const start = useParasiteStore((s) => s.startCampaignStage)
 
+  const behaviourOn = useParasiteStore((s) => s.config.behaviour)
   const stage = campaignStage(campaign)
   const def = OBJECTIVES[stage.objective]
+  // "Running" means the stage's whole set-up is in place, not just that its
+  // objective is selected: a player who switched the arena off mid-stage needs
+  // to be able to put it back, and Reset keeps the current config.
+  const running = objective === stage.objective && (def.behaviour !== true || behaviourOn)
   const won = unlocked(campaign)
   const done = campaignComplete(campaign)
 
@@ -64,14 +69,14 @@ export function CampaignPanel() {
           className="btn primary"
           type="button"
           onClick={start}
-          disabled={objective === stage.objective}
+          disabled={running}
           title={
-            objective === stage.objective
+            running
               ? 'This stage is already running — use Reset in the simulation panel to start it again.'
-              : 'Start this stage with its modifiers and strain.'
+              : 'Start this stage with its modifiers, strain and the layers it needs.'
           }
         >
-          {objective === stage.objective ? 'Running' : 'Start this stage'}
+          {running ? 'Running' : 'Start this stage'}
         </button>
       </article>
 

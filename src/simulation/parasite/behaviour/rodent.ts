@@ -227,8 +227,18 @@ export function stepRodent(
   // a rodent breaking away from a cat it has seen moves at its own sprint, not
   // its foraging amble
   const urgency = 1 + threatWeight
-  const step = RODENT_METRES_PER_HOUR * RODENT_DUTY * urgency * hours
-  r.pos = vec2(inArena(r.pos.x + Math.cos(r.heading) * step), inArena(r.pos.z + Math.sin(r.heading) * step))
+  // A fed rodent that is already home stays home. Without this it wanders out
+  // of its own shelter radius on the very first settle — hunger 0.0125, 3.2 m
+  // travelled — and becomes quarry while it has no reason to be out at all.
+  const home = Math.hypot(r.pos.x - r.burrow.x, r.pos.z - r.burrow.z)
+  const resting = threat === null && r.hunger < FORAGE_THRESHOLD && home <= BURROW_SAFE
+  if (!resting) {
+    // heading for the burrow, never past it: overshooting would carry a
+    // sheltering animal straight back out the other side
+    const wanted = RODENT_METRES_PER_HOUR * RODENT_DUTY * urgency * hours
+    const step = target === r.burrow ? Math.min(wanted, home) : wanted
+    r.pos = vec2(inArena(r.pos.x + Math.cos(r.heading) * step), inArena(r.pos.z + Math.sin(r.heading) * step))
+  }
 
   if (r.ageHours >= r.lifespanHours) r.alive = false
 }

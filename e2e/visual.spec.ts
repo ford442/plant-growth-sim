@@ -45,6 +45,12 @@ test('parasite / field looks as it did, with the arena running', async ({ page }
   await openLab(page)
   await selectView(page, mode, 'field')
   await page.locator('.field-panel').getByRole('checkbox', { name: 'Behavioural layer' }).check()
+  // Enabling the layer restarts the run *and resumes the clock*, so pause again
+  // before measuring: this suite's contract is that `run` supplies every step.
+  // A frame or two can slip through first, but the arena settles only every
+  // 0.25 lesion-hours — far more than those frames buy — so the state `run`
+  // starts from is still the arena's first settle.
+  await page.getByRole('button', { name: '⏸ Pause' }).click()
   await page.evaluate((seconds) => window.__lab!.run(seconds), RUN)
   await waitForIdle(page)
   expect(await capture(page)).toMatchSnapshot('parasite-field.png', { maxDiffPixelRatio: 0.03, threshold: 0.25 })

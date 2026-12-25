@@ -109,6 +109,17 @@ export function restoreSaved(store: Storage | null = storage()): boolean {
     applySnapshot(readSnapshot(text))
     return true
   } catch (e) {
+    // A save from a *newer* build is not damaged: this build simply cannot read
+    // it yet. Leave it exactly where it is, so opening the newer build again
+    // resumes it — moving it aside would throw away the plant and gem work in it
+    // too, and nothing here could put it back.
+    if (e instanceof SnapshotError && e.fromNewerVersion) {
+      toastError(
+        `Your saved session was made by a newer version of the app, so this one started fresh without touching it. ` +
+          `Open the newer version to carry on where you left off.`,
+      )
+      return false
+    }
     // keep the unreadable save for a bug report, and start fresh
     store.setItem(BROKEN_KEY, text)
     store.removeItem(STORAGE_KEY)

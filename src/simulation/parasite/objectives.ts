@@ -260,10 +260,13 @@ export const OBJECTIVES: Record<ObjectiveId, ObjectiveDef> = {
       if (b === null) return result('active', '', 0)
 
       // --- win: a cat ate the carrier and something went with it -------------
-      if (b.firstPredationHour !== null && world.compartment === 'felidGut') {
+      // `transmitted` is set only when the `predation` transition actually
+      // fired, so a manual passage followed by a later arena capture cannot
+      // satisfy this, and nor can a capture that carried nothing infectious.
+      if (b.transmitted && world.compartment === 'felidGut') {
         return result(
           'won',
-          `Eaten on day ${(b.firstPredationHour / 24).toFixed(1)} — ${fearLabel(aversion)}, and the cysts are in a felid gut.`,
+          `Eaten on day ${((b.firstPredationHour ?? 0) / 24).toFixed(1)} — ${fearLabel(aversion)}, and the cysts are in a felid gut.`,
         )
       }
 
@@ -328,8 +331,9 @@ export const OBJECTIVES: Record<ObjectiveId, ObjectiveDef> = {
       const shed = world.tally.oocystsShed > 0
       const sporulated = world.tally.sporulatedOocysts > 0
       const reinfected = (b?.reinfections ?? 0) > 0
-      const eaten = (b?.firstPredationHour ?? null) !== null
-      const legs = [eaten, shed, sporulated, shed && reinfected]
+      // the first leg is the arena's own: carried to a cat, not walked there
+      const carried = b?.transmitted === true
+      const legs = [carried, shed, sporulated, carried && shed && reinfected]
       const progress = legs.filter(Boolean).length / legs.length
       const detail = [
         `Carried to a cat ${legs[0] ? '✓' : '·'}`,

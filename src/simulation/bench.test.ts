@@ -148,7 +148,16 @@ describe('cost of the parasite arena (issue #76)', () => {
   })
 
   it('costs nothing on the fixed steps that owe no settle', () => {
+    const settle = { action: FIXED_STEP_CLOCKS.action, lesion: BEHAVIOUR_STEP_HOURS }
     const { world, config } = crowded()
+
+    // Measured here rather than read from the case above, so this test means the
+    // same thing when it is run on its own with `-t`.
+    let settling = world
+    const settleCost = msPerCall(() => {
+      settling = stepWorld(settling, config, settle)
+    })
+
     let w = world
     report['arena fixed step (no settle due)'] = msPerCall(() => {
       w = stepWorld(w, config, FIXED_STEP_CLOCKS)
@@ -157,9 +166,7 @@ describe('cost of the parasite arena (issue #76)', () => {
     })
     // the quiet path copies one small object and returns; it must stay far
     // cheaper than a settle, or the arena is doing work 16 steps out of 17
-    expect(report['arena fixed step (no settle due)']).toBeLessThan(
-      Math.max(0.2, report['arena settle (200 rodents, 4 cats)'] / 4),
-    )
+    expect(report['arena fixed step (no settle due)']).toBeLessThan(Math.max(0.2, settleCost / 4))
   })
 
   it('costs nothing at all with the layer off', () => {

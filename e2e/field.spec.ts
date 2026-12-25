@@ -55,7 +55,12 @@ test('the carrier is carried to a cat with no passage button pressed', async ({ 
 
   // Push the stress that opens BFD1, so there is a chronic burden to change the
   // carrier's behaviour. Everything after this is the simulation's own doing.
-  const alkaline = page.locator('.panel input[type=range]').first()
+  // Target the lever by name: the first range input on the page is the shared
+  // speed slider in SimControls, and `__lab.run` overrides speed anyway, so
+  // moving that one would be a no-op dressed up as a stress push.
+  // (The lever's label is not wired to its input, so it is scoped by its row.)
+  const alkaline = page.locator('.control', { hasText: 'Alkaline shift' }).locator('input[type=range]')
+  await expect(alkaline).toHaveCount(1)
   await alkaline.fill('0.8')
   await alkaline.dispatchEvent('input')
 
