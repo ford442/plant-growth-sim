@@ -14,18 +14,18 @@ import {
 import { focusSeed } from '../simulation/plot'
 import type { SpeciesId } from '../simulation/species'
 import { useSimStore } from '../stores/simStore'
+import { installFileReader } from '../testing/fileReader'
 import { useTimeStore } from '../stores/timeStore'
 import { getMorphedPlant } from './plant/MorphedPlant'
 import { displayHeight, heroScale } from './plant/heroScale'
 import { DRY_LEAF, DRY_STEM, plantColors, woodiness } from './plant/plantColors'
+import { disposeExportScene, exportSceneGLB } from './glb'
 import {
   MIN_INSTANCE_EXTENT,
   buildHeroExportScene,
   buildPlantExportScene,
   compactInstances,
-  disposeExportScene,
   exportPlantGLB,
-  exportSceneGLB,
   exportTimeLapseGLB,
   frameName,
   timeLapseRecords,
@@ -34,28 +34,7 @@ import {
 } from './plantExport'
 import { appendHistory, type HistoryRecord } from '../simulation/plantSession'
 
-// The exporter reads its Blob through a FileReader, which node does not have.
-beforeAll(() => {
-  class NodeFileReader {
-    result: ArrayBuffer | string | null = null
-    onloadend: (() => void) | null = null
-    readAsArrayBuffer(b: Blob) {
-      void b.arrayBuffer().then((r) => {
-        this.result = r
-        this.onloadend?.()
-      })
-    }
-    readAsDataURL(b: Blob) {
-      void b.arrayBuffer().then((r) => {
-        let binary = ''
-        for (const byte of new Uint8Array(r)) binary += String.fromCharCode(byte)
-        this.result = 'data:application/octet-stream;base64,' + btoa(binary)
-        this.onloadend?.()
-      })
-    }
-  }
-  ;(globalThis as unknown as { FileReader: unknown }).FileReader = NodeFileReader
-})
+beforeAll(installFileReader)
 
 const SPECIES = Object.keys(SPECIES_LSYSTEMS) as SpeciesId[]
 const SEED = 11

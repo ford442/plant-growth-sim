@@ -90,7 +90,9 @@ function resolveLocal(from: string, specifier: string): string | null {
 }
 
 /** The files `file` loads as soon as it is loaded: static imports and re-exports, not `import()` and not types. */
-function staticImports(file: string): string[] {
+const staticImports = (file: string): string[] => specifiers(file).flatMap((s) => resolveLocal(file, s) ?? [])
+
+function specifiers(file: string): string[] {
   const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.ES2022, true)
   const out: string[] = []
   for (const st of source.statements) {
@@ -106,10 +108,7 @@ function staticImports(file: string): string[] {
     } else if (ts.isExportDeclaration(st) && st.moduleSpecifier && !st.isTypeOnly) {
       specifier = st.moduleSpecifier
     }
-    if (specifier && ts.isStringLiteral(specifier)) {
-      const target = resolveLocal(file, specifier.text)
-      if (target) out.push(target)
-    }
+    if (specifier && ts.isStringLiteral(specifier)) out.push(specifier.text)
   }
   return out
 }
@@ -155,6 +154,19 @@ describe('the first load (static imports from main.tsx)', () => {
     ]) {
       expect(firstLoad, f).not.toContain(f)
     }
+  })
+
+  it('does not reach the lapidary: its simulation, its store, its view, or three-mesh-bvh', () => {
+    expect(has('src/simulation/lapidary/')).toBe(false)
+    expect(has('src/components/gem/cut/')).toBe(false)
+    expect(firstLoad).not.toContain('src/stores/lapidaryStore.ts')
+    const tracing = (file: string) => specifiers(file).filter((s) => /three-mesh-bvh|MeshRefractionMaterial/.test(s))
+    for (const file of first) expect(tracing(file), rel(file)).toEqual([])
+    // but gem mode does, and brings both with it
+    const gem = [...reachable(at('src/modes/gem/GemMode.tsx'))]
+    expect(gem.map(rel)).toContain('src/components/gem/cut/CutView.tsx')
+    expect(gem.map(rel)).toContain('src/simulation/lapidary/fit.ts')
+    expect(gem.flatMap(tracing)).toContain('three-mesh-bvh')
   })
 
   it('does not reach parasite mode: its views, its stores or its simulation', () => {

@@ -335,7 +335,7 @@ export const CUT_DESIGNS: Record<CutId, CutDesign> = {
     lengthRatio: 1.2,
     defaults: { ...IDEAL, crownAngle: 40, girdle: 0.06 },
     controls: DOMED,
-    halfSpaces: dome(1.2, 2, HEMISPHERE, 24),
+    halfSpaces: dome(1.2, 2, HEMISPHERE, 48),
   },
   sugarloaf: {
     id: 'sugarloaf',
@@ -345,7 +345,7 @@ export const CUT_DESIGNS: Record<CutId, CutDesign> = {
     lengthRatio: 1,
     defaults: { ...IDEAL, crownAngle: 48, girdle: 0.08 },
     controls: DOMED,
-    halfSpaces: dome(1, 4, SUGARLOAF, 24),
+    halfSpaces: dome(1, 4, SUGARLOAF, 48),
   },
 }
 

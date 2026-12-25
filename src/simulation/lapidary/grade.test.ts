@@ -10,16 +10,17 @@ import { CLARITY_GRADES, gradeCut, gradeColour, gradeStone, orientationWorth, st
 import { absorbance, zoneProfile } from './zoning'
 
 type Phase = Partial<GeologyState> & { days: number }
+const conditions = ({ temperature, pressure, saturation, impurity }: Phase) =>
+  Object.fromEntries(Object.entries({ temperature, pressure, saturation, impurity }).filter(([, v]) => v !== undefined)) as Partial<GeologyState>
 
 /** Grow a stone through phases of conditions (over its own defaults). */
 function grow(id: GemstoneId, phases: Phase[]): { crystal: CrystalState; env: GeologyState } {
   const base = GEMSTONE_PRESETS[id].defaults
-  const { days: _first, ...start } = phases[0]
-  let env = { ...base, ...start }
+  let env = { ...base, ...conditions(phases[0]) }
   let crystal = createCrystalState(id, env)
-  for (const { days, ...over } of phases) {
-    env = { ...base, ...over }
-    for (let t = 0; t < days; t += 0.25) crystal = stepCrystal(crystal, id, env, 0.25)
+  for (const phase of phases) {
+    env = { ...base, ...conditions(phase) }
+    for (let t = 0; t < phase.days; t += 0.25) crystal = stepCrystal(crystal, id, env, 0.25)
   }
   return { crystal, env }
 }

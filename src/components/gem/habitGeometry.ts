@@ -15,8 +15,8 @@ export type HabitPaint = { mode: 'family' } | { mode: 'pleo'; alongC: string; ac
  * the same the vertex buffers are rewritten in place instead of reallocated.
  *
  * Attributes: `position`, `normal`, `color` (face-indexing colours, or the
- * pleochroic tint for the classic material — see `paint`) and `pleo`
- * (|n·c| per vertex, read by the TSL gem material).
+ * pleochroic tint for the classic material — see `paint`) and `pleo` (|n·c| per
+ * vertex, which that tint is painted from).
  */
 export class HabitGeometry {
   geometry = new THREE.BufferGeometry()
