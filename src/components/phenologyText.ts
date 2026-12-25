@@ -1,15 +1,9 @@
 import type { PhenologyEvent } from '../simulation/phenologyForecast'
 import type { PhenologyState, PhenoStage } from '../simulation/phenology'
+import { m } from '../i18n'
 
 /** Names of the stages, as the panels say them. */
-export const STAGE_LABEL: Record<PhenoStage, string> = {
-  dormant: 'Dormant',
-  budbreak: 'Buds opening',
-  vegetative: 'In leaf',
-  flowering: 'In flower',
-  senescing: 'Leaves turning',
-  dead: 'Dead',
-}
+export const STAGE_LABEL: Record<PhenoStage, string> = m.season.stage
 
 export const STAGE_ICON: Record<PhenoStage, string> = {
   dormant: '💤',
@@ -22,27 +16,29 @@ export const STAGE_ICON: Record<PhenoStage, string> = {
 
 /** What the plant will do, for "… in 12 days". */
 function eventText(e: PhenologyEvent): string {
+  const t = m.season.event
   switch (e.stage) {
     case 'budbreak':
-      return 'buds open'
+      return t.budsOpen
     case 'vegetative':
-      return e.from === 'flowering' ? 'petals fall' : 'in full leaf'
+      return e.from === 'flowering' ? t.petalsFall : t.fullLeaf
     case 'flowering':
-      return 'flowers'
+      return t.flowers
     case 'senescing':
-      return e.from === 'flowering' ? 'starts to wither' : 'leaves turn'
+      return e.from === 'flowering' ? t.withers : t.leavesTurn
     case 'dormant':
-      return 'bare for the winter'
+      return t.bare
     case 'dead':
-      return 'dies'
+      return t.dies
   }
 }
 
 /** "leaves turn in about 3 weeks". */
 export function forecastText(e: PhenologyEvent | null, p: PhenologyState): string {
-  if (p.stage === 'dead') return 'finished: an annual. Replant it to grow another.'
-  if (!e) return p.stage === 'dormant' ? 'waiting for a colder winter' : 'stays as it is all year'
+  const t = m.season
+  if (p.stage === 'dead') return t.finished
+  if (!e) return p.stage === 'dormant' ? t.waiting : t.unchanging
   const d = Math.max(1, Math.round(e.inDays))
-  const when = d < 14 ? `${d} day${d === 1 ? '' : 's'}` : d < 60 ? `${Math.round(d / 7)} weeks` : `${Math.round(d / 30.4)} months`
-  return `${eventText(e)} in about ${when}`
+  const when = d < 14 ? t.days(d) : d < 60 ? t.weeks(Math.round(d / 7)) : t.months(Math.round(d / 30.4))
+  return t.inAbout(eventText(e), when)
 }

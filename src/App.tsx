@@ -1,8 +1,13 @@
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Environment, Stats } from '@react-three/drei'
 import { ScaleTabs } from './components/ScaleTabs'
 import { ModeSwitch } from './components/ModeSwitch'
+import { useReducedMotion } from './a11y/useReducedMotion'
+import { CanvasLabel } from './components/a11y/CanvasLabel'
+import { Shortcuts } from './components/a11y/Shortcuts'
+import { References } from './components/learn/References'
+import { m } from './i18n'
 import { SimClock } from './components/SimClock'
 import { DebugStats } from './components/DebugStats'
 import { ReplayOverlay } from './components/ReplayOverlay'
@@ -15,7 +20,7 @@ import { wake } from './rendering/renderDemand'
 import { useFrameloop } from './rendering/useFrameloop'
 import { envUrl } from './modes/environment'
 import { MODES } from './modes/registry'
-import type { SimMode } from './stores/modeStore'
+import { useLessonStore } from './stores/lessonStore'
 import { useModeStore } from './stores/modeStore'
 import { useQualityStore } from './stores/qualityStore'
 import { useRendererStore } from './stores/rendererStore'
@@ -24,15 +29,14 @@ import './App.css'
 /** `?debug=1`: frame statistics over the viewport (and, in parasite mode, its tuning panel). */
 const DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
 
+/** The lesson overlay is only fetched once a lesson starts. */
+const LessonRunner = lazy(() => import('./components/learn/LessonRunner').then((module) => ({ default: module.LessonRunner })))
+
 /** Mounted as a Suspense fallback: what was waited for gets frames to appear in, even while paused. */
 function WakeOnResolve() {
   useEffect(() => wake, [])
   return null
 }
-
-/** Each mode remembers its own view scale while another mode is showing. */
-const initialScales = () =>
-  Object.fromEntries(Object.values(MODES).map((m) => [m.id, m.defaultScale])) as Record<SimMode, string>
 
 /**
  * The shell: header, one 3D canvas, the viewport overlay, the sidebar and the footer. It knows no
@@ -46,12 +50,11 @@ const initialScales = () =>
 function App() {
   const mode = useModeStore((s) => s.mode)
   const def = MODES[mode]
-  const [scales, setScales] = useState(initialScales)
-  const scale = scales[mode]
-  const setScale = (next: string) => {
-    setScales((all) => ({ ...all, [mode]: next }))
-    wake()
-  }
+  const reducedMotion = useReducedMotion()
+  const inLesson = useLessonStore((s) => s.lesson !== null)
+  const scale = useModeStore((s) => s.scales[mode]) ?? def.defaultScale
+  const setModeScale = useModeStore((s) => s.setScale)
+  const setScale = useCallback((next: string) => setModeScale(mode, next), [mode, setModeScale])
 
   // a paused, untouched scene stops rendering; quality steps down on a device that cannot keep up
   const frameloop = useFrameloop()
@@ -73,6 +76,12 @@ function App() {
 
   return (
     <div className={`app mode-${mode}`}>
+      <a className="skip-link" href="#controls">
+        {m.shell.skipToControls}
+      </a>
+      <a className="skip-link" href="#lessons">
+        {m.shell.skipToLessons}
+      </a>
       {/* Top bar */}
       <header className="header">
         <div className="logo">
@@ -92,7 +101,7 @@ function App() {
       {/* one clock for every mode, outside the Canvas so a remount never forks or stops it */}
       <SimClock />
 
-      <div className="main">
+      <main className="main">
         {/* 3D Viewport */}
         {/* any hand on the viewport wakes a sleeping scene (views pick and hover in their frame callbacks) */}
         <div className="viewport" onPointerMove={wake} onPointerDown={wake} onWheel={wake}>
@@ -125,11 +134,12 @@ function App() {
               minDistance={camera.minDistance}
               maxDistance={camera.maxDistance}
               maxPolarAngle={camera.maxPolarAngle}
-              enableDamping
+              enableDamping={!reducedMotion}
               dampingFactor={0.08}
               onChange={wake}
             />
             {env && <Environment files={envUrl(env.file)}>{Extras && <Extras />}</Environment>}
+            <CanvasLabel label={def.tabs.find((t) => t.id === scale)?.description ?? def.title} />
             <CanvasProbe />
             {frameloop === 'always' && <QualityMonitor />}
             {import.meta.env.DEV && <Stats />}
@@ -140,22 +150,33 @@ function App() {
             <def.ViewportOverlay scale={scale} />
           </Suspense>
           {/* session (mode-agnostic): a share link re-growing, save / load messages */}
+          {inLesson && (
+            <Suspense fallback={null}>
+              <LessonRunner />
+            </Suspense>
+          )}
           <ReplayOverlay />
           <Toasts />
           {DEBUG && <DebugStats />}
         </div>
 
         {/* Side panels */}
-        <aside className="sidebar">
-          <Suspense fallback={<div className="panel muted small">Loading {def.title}…</div>}>
+        <aside className="sidebar" id="controls" tabIndex={-1} aria-label={m.shell.controls}>
+          {/* the panels' headings are h3: this keeps the outline in order under the page's h1 */}
+          <h2 className="sr-only">{m.shell.controls}</h2>
+          <Suspense fallback={<div className="panel muted small">{m.chrome.loading(def.title)}</div>}>
             <def.Sidebar scale={scale} />
           </Suspense>
         </aside>
-      </div>
+      </main>
 
       <footer className="footer">
         <span>ford442 / plant-growth-sim</span>
         <span>{def.footer}</span>
+        <span className="footer-tools">
+          <Shortcuts tabs={def.tabs} onScale={setScale} />
+          <References />
+        </span>
       </footer>
     </div>
   )

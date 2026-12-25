@@ -16,15 +16,16 @@ import { describeCyst } from './slice/cystInfo'
 import { SLICE_PALETTES } from './slice/palette'
 import { SLICE_LOD } from './slice/sliceLod'
 import { stressCysts } from './slice/syntheticCysts'
+import { pm } from '../../i18n/parasite'
 
-const TIER_LABEL: Record<LodTier, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' }
+const TIER_LABEL: Record<LodTier, string> = pm.slice.tier
 
 /** The scale bar: a rule whose width really spans `um` micrometres at the focal plane. */
 function SliceScaleBar() {
   const bar = useSliceViewStore((s) => s.scaleBar)
   if (!bar) return null
   return (
-    <div className="slice-scalebar" aria-label={`Scale bar, ${bar.label}`}>
+    <div className="slice-scalebar" aria-label={pm.slice.scaleBar(bar.label)}>
       <div className="slice-scalebar-rule" style={{ width: bar.px }} />
       <span>{bar.label}</span>
     </div>
@@ -115,13 +116,10 @@ export function SlicePanel() {
 
   return (
     <div className="panel slice-panel">
-      <h3>Cyst garden</h3>
-      <p className="gem-blurb">
-        A section of tissue, drawn to scale. Each cyst keeps its own plot as it grows; hover one for its stage,
-        age and bradyzoite count.
-      </p>
+      <h3>{pm.slice.heading}</h3>
+      <p className="gem-blurb">{pm.slice.blurb}</p>
 
-      <div className="status-label">Tissue (cosmetic)</div>
+      <div className="status-label">{pm.slice.tissue}</div>
       <div className="niche-row">
         {NICHES.map((id) => (
           <button
@@ -137,73 +135,70 @@ export function SlicePanel() {
         ))}
       </div>
 
-      <div className="status-label">Level of detail</div>
+      <div className="status-label">{pm.slice.detail}</div>
       <div className="slice-tier-row">
         {LOD_TIERS.map((t) => (
           <button
             key={t}
             className={`niche-btn ${tier === t ? 'active' : ''}`}
             onClick={() => setLodTier(t)}
-            title={`Up to ${SLICE_LOD[t].bradyzoiteBudget.toLocaleString()} bradyzoites drawn`}
+            title={pm.slice.tierTitle(SLICE_LOD[t].bradyzoiteBudget.toLocaleString())}
           >
             {TIER_LABEL[t]}
           </button>
         ))}
       </div>
-      <label className="toggle" title="Step the tier down when the frame rate stays low, and back up with headroom">
+      <label className="toggle" title={pm.slice.adaptTitle}>
         <input type="checkbox" checked={auto} onChange={(e) => setLodAuto(e.target.checked)} />
-        Adapt to frame rate
+        {pm.slice.adapt}
       </label>
 
       <div className="kv-grid">
-        <span>Cysts shown</span>
+        <span>{pm.slice.cystsShown}</span>
         <b>{stats.cysts}</b>
-        <span>Bradyzoites drawn</span>
+        <span>{pm.slice.drawn}</span>
         <b>
-          {stats.drawn.toLocaleString()} <span className="muted">of {stats.total.toLocaleString()}</span>
+          {stats.drawn.toLocaleString()} <span className="muted">{pm.slice.of(stats.total.toLocaleString())}</span>
         </b>
-        <span>Tier budget</span>
+        <span>{pm.slice.budget}</span>
         <b>{budget.toLocaleString()}</b>
       </div>
       {capped && (
-        <div className="gem-note">
-          The {TIER_LABEL[tier].toLowerCase()} tier draws a share of each cyst’s bradyzoites (and none in cysts under
-          12 µm). The simulation’s counts are unchanged.
-        </div>
+        <div className="gem-note">{pm.slice.capped(TIER_LABEL[tier].toLowerCase())}</div>
       )}
       {stress > 0 && (
         <div className="gem-note tone-warn">
-          Stress test: {stress} synthetic cysts (<code>?stress={stress}</code>), not from the simulation.
+          {pm.slice.stressBefore(stress)}<code>?stress={stress}</code>{pm.slice.stressAfter}
         </div>
       )}
 
-      <div className="status-label">Drawn at true size</div>
+      <div className="status-label">{pm.slice.trueSize}</div>
       <div className="habit-list">
         <div className="habit-row">
           <span className="swatch" style={{ background: SLICE_PALETTES[niche].cell }} />
-          <span className="habit-name">Host cell</span>
+          <span className="habit-name">{pm.slice.hostCell}</span>
           <span className="habit-pct">{2 * CELL_RADIUS} µm</span>
         </div>
         <div className="habit-row">
           <span className="swatch" style={{ background: STAGE_DEFS.tissueCyst.color }} />
-          <span className="habit-name">Young cyst</span>
+          <span className="habit-name">{pm.slice.youngCyst}</span>
           <span className="habit-pct">{CYST_MIN_DIAMETER} µm</span>
         </div>
         <div className="habit-row">
           <span className="swatch" style={{ background: STAGE_DEFS.tissueCyst.color }} />
-          <span className="habit-name">Mature cyst (≥ {MATURE_CYST_BRADYZOITES})</span>
+          <span className="habit-name">{pm.slice.matureCyst(MATURE_CYST_BRADYZOITES)}</span>
           <span className="habit-pct">→ {CYST_MAX_DIAMETER} µm</span>
         </div>
         <div className="habit-row">
           <span className="swatch" style={{ background: STAGE_DEFS.bradyzoite.color }} />
-          <span className="habit-name">Bradyzoite</span>
+          <span className="habit-name">{pm.slice.bradyzoite}</span>
           <span className="habit-pct">
             {STAGE_DEFS.bradyzoite.length} × {STAGE_DEFS.bradyzoite.width} µm
           </span>
         </div>
         <div className="habit-row">
           <span className="swatch" style={{ background: '#e9d8ff' }} />
-          <span className="habit-name">Cyst wall</span>
+          <span className="habit-name">{pm.slice.wall}</span>
           <span className="habit-pct">&lt; {CYST_WALL_MAX} µm</span>
         </div>
       </div>

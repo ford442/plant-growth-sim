@@ -2,21 +2,14 @@
 import { rampColor } from '../../simulation/color'
 import type { GardenOverlay } from '../../simulation/ecosystem/overlay'
 import type { SoilGrid } from '../../simulation/ecosystem/soilKernel'
-import { OVERLAYS, type OverlayDef } from '../soil/palette'
+import { OVERLAYS, SAFE_STOPS, type OverlayDef, type SoilOverlay } from '../soil/palette'
+import { m } from '../../i18n'
 
 /** The garden view's overlays, in the colours of the Roots view's. */
 export const GARDEN_OVERLAYS: Record<GardenOverlay, OverlayDef> = {
-  water: { ...OVERLAYS.moisture, hint: 'Pore water as a share of the open pore space, in the soil every plant shares.' },
-  uptake: {
-    ...OVERLAYS.uptake,
-    hint: 'Where roots are drawing water now. Where two root systems overlap, both draw on the same cells.',
-  },
-  minerals: {
-    ...OVERLAYS.calcite,
-    label: 'Calcium',
-    ticks: ['none', 'fresh soil', '2 ×'],
-    hint: 'Calcium the roots can get at. Weathering makes it slowly; roots and leaching take it away.',
-  },
+  water: { ...OVERLAYS.moisture, hint: m.garden.waterOverlayHint },
+  uptake: { ...OVERLAYS.uptake, hint: m.garden.uptakeOverlayHint },
+  minerals: { ...OVERLAYS.calcite, label: m.overlays.calcium.label, ticks: m.overlays.calcium.ticks, hint: m.garden.calciumOverlayHint },
 }
 export const GARDEN_OVERLAY_IDS = Object.keys(GARDEN_OVERLAYS) as GardenOverlay[]
 
@@ -41,18 +34,25 @@ export function exposedCells({ nx, nz, nk }: SoilGrid, keep: number): Uint32Arra
   return out.slice(0, n)
 }
 
-const ramps = new Map<GardenOverlay, Uint8Array>()
+/** The soil-slice overlay whose colour-safe ramp each garden overlay borrows. */
+const SAFE_AS: Record<GardenOverlay, SoilOverlay> = { water: 'moisture', uptake: 'uptake', minerals: 'calcite' }
+
+export const gardenStops = (overlay: GardenOverlay, safe: boolean): [number, string][] =>
+  safe ? SAFE_STOPS[SAFE_AS[overlay]] : GARDEN_OVERLAYS[overlay].stops
+
+const ramps = new Map<string, Uint8Array>()
 
 /** The overlay's ramp as 256 sRGB triples: a cell's byte indexes it. */
-export function overlayRamp(overlay: GardenOverlay): Uint8Array {
-  let ramp = ramps.get(overlay)
+export function overlayRamp(overlay: GardenOverlay, safe = false): Uint8Array {
+  const key = `${overlay}${safe ? ':safe' : ''}`
+  let ramp = ramps.get(key)
   if (!ramp) {
     ramp = new Uint8Array(256 * 3)
     for (let i = 0; i < 256; i++) {
-      const hex = parseInt(rampColor(GARDEN_OVERLAYS[overlay].stops, i / 255).slice(1), 16)
+      const hex = parseInt(rampColor(gardenStops(overlay, safe), i / 255).slice(1), 16)
       ramp.set([hex >> 16, (hex >> 8) & 255, hex & 255], i * 3)
     }
-    ramps.set(overlay, ramp)
+    ramps.set(key, ramp)
   }
   return ramp
 }

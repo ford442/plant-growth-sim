@@ -51,6 +51,14 @@ export class Follower {
     this.value = this.last = start
   }
 
+  /** Go to `target` at once and forget the rate; returns how far `value` moved. */
+  jump(target: number): number {
+    const move = target - this.value
+    this.value = this.last = target
+    this.rate = 0
+    return move
+  }
+
   /** Follow `target` for `dt` seconds; returns how far `value` moved. */
   step(target: number, dt: number, maxRate: number): number {
     if (dt <= 0) return 0
@@ -78,6 +86,14 @@ export class Framing {
   constructor(distance: number, x: number, y: number, z: number) {
     this.logDistance = new Follower(Math.log(distance)) // in proportion, so as smooth from 0.3 m as from 6 m
     this.at = [new Follower(x), new Follower(y), new Follower(z)]
+  }
+
+  /** {@link step} without the easing, for a visitor who asked for less motion. */
+  snap(distance: number, x: number, y: number, z: number): void {
+    this.zoom = Math.exp(this.logDistance.jump(Math.log(distance)))
+    this.pan[0] = this.at[0].jump(x)
+    this.pan[1] = this.at[1].jump(y)
+    this.pan[2] = this.at[2].jump(z)
   }
 
   step(distance: number, x: number, y: number, z: number, dt: number): void {

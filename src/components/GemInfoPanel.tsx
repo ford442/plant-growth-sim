@@ -3,15 +3,13 @@ import { useGemStore } from '../stores/gemStore'
 import { GEMSTONE_PRESETS } from '../simulation/GemstonePresets'
 import { growthMode, GROWTH_MODE_LABEL, specimenMetrics } from '../simulation/CrystalGrowth'
 import { ELEMENT_STYLE, STRUCTURES, unitCell, type Element } from '../simulation/CrystalLattice'
+import { GEM_GLOSSARY } from '../content/glossary.gem'
+import { Term } from './learn/Term'
 import type { GemViewOptions } from './CrystalViewer'
 import type { GemViewScale } from '../simulation/scales'
+import { gm } from '../i18n/gem'
 
-const SYSTEM_LABEL = {
-  cubic: 'Cubic',
-  hexagonal: 'Hexagonal',
-  trigonal: 'Trigonal',
-  orthorhombic: 'Orthorhombic',
-} as const
+const SYSTEM_LABEL = gm.info.system
 
 function formatLayers(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)} G`
@@ -40,26 +38,41 @@ export function GemInfoPanel({
         {def.name} <span className="muted">{def.formula}</span>
       </h3>
       <p className="gem-blurb">{def.habitNote}</p>
+      <p className="term-line">
+        <Term term={GEM_GLOSSARY.wulff} /> · <Term term={GEM_GLOSSARY.inclusions} />
+        {def.look.pleochroism && (
+          <>
+            {' '}
+            · <Term term={GEM_GLOSSARY.pleochroism} />
+          </>
+        )}
+        {def.look.fluorescence && (
+          <>
+            {' '}
+            · <Term term={GEM_GLOSSARY.fluorescence} />
+          </>
+        )}
+      </p>
 
       <div className="kv-grid">
-        <span>System</span>
+        <span>{gm.info.crystalSystem}</span>
         <b>{SYSTEM_LABEL[def.system]}</b>
-        <span>Point / space group</span>
+        <span>{gm.info.groups}</span>
         <b>
           {def.pointGroup} · {def.spaceGroup}
         </b>
-        <span>Refractive index</span>
+        <span>{gm.info.ior}</span>
         <b>{def.optics.ior.toFixed(3)}</b>
-        <span>Dispersion</span>
+        <span>{gm.info.dispersion}</span>
         <b>{def.optics.dispersion.toFixed(3)}</b>
-        <span>Density · Mohs</span>
+        <span>{gm.info.densityHardness}</span>
         <b>
           {def.optics.density.toFixed(2)} g/cm³ · {def.optics.hardness}
         </b>
       </div>
 
       <div className="habit-list">
-        <div className="status-label">Habit — exposed face area</div>
+        <div className="status-label">{gm.info.habit}</div>
         {def.faces.map((f, i) => (
           <div key={f.symbol + f.form} className="habit-row">
             <span className="swatch" style={{ background: f.color }} />
@@ -83,7 +96,7 @@ export function GemInfoPanel({
                 checked={options.faceIndexing}
                 onChange={(e) => onOptions({ ...options, faceIndexing: e.target.checked })}
               />
-              Face indexing
+              {gm.info.faceIndexing}
             </label>
           )}
           {scale !== 'formation' && (
@@ -93,7 +106,7 @@ export function GemInfoPanel({
                 checked={options.phantoms}
                 onChange={(e) => onOptions({ ...options, phantoms: e.target.checked })}
               />
-              Growth phantoms
+              {gm.info.phantoms}
             </label>
           )}
         </div>
@@ -132,13 +145,13 @@ function LatticeLegend() {
         </span>
         <span className="legend-item">
           <span className="dot ghost" />
-          vacancy
+          {gm.info.vacancy}
         </span>
       </div>
       <div className="kv-grid">
-        <span>Surface mechanism</span>
+        <span>{gm.info.mechanism}</span>
         <b>{GROWTH_MODE_LABEL[mode]}</b>
-        <span>Layers deposited</span>
+        <span>{gm.info.layers}</span>
         <b>{formatLayers(layers)}</b>
       </div>
       <p className="muted small">

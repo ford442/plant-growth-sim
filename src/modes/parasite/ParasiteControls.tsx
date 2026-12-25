@@ -1,8 +1,11 @@
+import { WhyChip } from '../../components/learn/WhyChip'
+import { explainParasiteNow } from '../../explain/parasiteNow'
 import { SimControls } from '../../components/SimControls'
 import { useLyticStore } from '../../stores/lyticStore'
 import { useParasiteStore } from '../../stores/parasiteStore'
 import { useTimeStore } from '../../stores/timeStore'
 import { ACTION_SECONDS_PER_SECOND, LESION_HOURS_PER_SECOND, REFERENCE_SPEED } from '../../simulation/parasite/stages'
+import { pm } from '../../i18n/parasite'
 
 /**
  * Parasite mode's simulation panel. While the lytic sandbox is showing, Reset / Reseed act on it,
@@ -18,12 +21,13 @@ export function ParasiteControls() {
     <SimControls
       onReset={sandbox ? replayLytic : resetParasite}
       actions={
-        <button className="btn" onClick={sandbox ? rerollLytic : rerollParasite} title="Restart with a different random seed">
-          🎲 Reseed
+        <button className="btn" onClick={sandbox ? rerollLytic : rerollParasite} title={pm.controls.reseedTitle}>
+          {pm.controls.reseed}
         </button>
       }
     >
       {sandbox ? <LyticStats /> : <ParasiteStats />}
+      <WhyChip explain={explainParasiteNow} />
     </SimControls>
   )
 }
@@ -37,17 +41,17 @@ function LyticStats() {
   return (
     <div className="stats-grid">
       <div className="stat">
-        <span className="stat-label">Lesion clock</span>
+        <span className="stat-label">{pm.controls.lesionClock}</span>
         <span className="stat-value">{lesionHours.toFixed(1)} h</span>
       </div>
       <div className="stat">
-        <span className="stat-label">Action clock</span>
+        <span className="stat-label">{pm.controls.actionClock}</span>
         <span className="stat-value">{actionSeconds} s</span>
       </div>
       <div className="stat">
-        <span className="stat-label">Gearing</span>
+        <span className="stat-label">{pm.controls.gearing}</span>
         <span className="stat-value">
-          {(LESION_HOURS_PER_SECOND * k).toFixed(1)} h/s · {(ACTION_SECONDS_PER_SECOND * k).toFixed(0)}× motion
+          {pm.controls.gearingValue((LESION_HOURS_PER_SECOND * k).toFixed(1), (ACTION_SECONDS_PER_SECOND * k).toFixed(0))}
         </span>
       </div>
     </div>
@@ -74,39 +78,39 @@ function ParasiteStats() {
     <>
       <div className="stats-grid">
         <div className="stat">
-          <span className="stat-label">Lesion clock</span>
+          <span className="stat-label">{pm.controls.lesionClock}</span>
           <span className="stat-value">
             {lesionHours < 48 ? `${lesionHours} h` : `${(lesionHours / 24).toFixed(1)} d`}
           </span>
         </div>
         <div className="stat">
-          <span className="stat-label">Action clock</span>
+          <span className="stat-label">{pm.controls.actionClock}</span>
           <span className="stat-value">{actionSeconds} s</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Free zoites</span>
+          <span className="stat-label">{pm.controls.freeZoites}</span>
           <span className="stat-value">{free}</span>
         </div>
         <div className="stat">
-          <span className="stat-label">In vacuoles</span>
+          <span className="stat-label">{pm.controls.inVacuoles}</span>
           <span className="stat-value">{inside}</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Bradyzoites</span>
+          <span className="stat-label">{pm.controls.bradyzoites}</span>
           <span className="stat-value">{brady}</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Lytic cycles</span>
+          <span className="stat-label">{pm.controls.lyticCycles}</span>
           <span className="stat-value">{cycles}</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Cells lysed</span>
+          <span className="stat-label">{pm.controls.cellsLysed}</span>
           <span className="stat-value">{lysed}</span>
         </div>
         <div className="stat">
-          <span className="stat-label">Gearing</span>
+          <span className="stat-label">{pm.controls.gearing}</span>
           <span className="stat-value">
-            {(LESION_HOURS_PER_SECOND * k).toFixed(1)} h/s · {(ACTION_SECONDS_PER_SECOND * k).toFixed(0)}× motion
+            {pm.controls.gearingValue((LESION_HOURS_PER_SECOND * k).toFixed(1), (ACTION_SECONDS_PER_SECOND * k).toFixed(0))}
           </span>
         </div>
       </div>

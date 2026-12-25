@@ -25,9 +25,11 @@ import {
   type SoilState,
 } from '../../simulation/SoilField'
 import { MINERAL_HEX, overlayColor, saturationParam, uptakeParam, type SoilOverlay } from './palette'
+import { useDisplayStore } from '../../stores/displayStore'
 import { RootPose, rootSkeleton } from './rootSkeleton'
 import { WaterFlowLayer } from './WaterFlowLayer'
 import { WettingFrontLayer } from './WettingFrontLayer'
+import { m as text } from '../../i18n'
 
 /**
  * The Roots view's soil: a vertical slice under the plant, one tile per soil
@@ -92,9 +94,10 @@ function SoilTiles({ overlay }: { overlay: SoilOverlay }) {
     clock.current = 0
     const s = useSimStore.getState().soil
     const act = activity()
+    const safe = useDisplayStore.getState().colourSafe
     for (let i = 0; i < SOIL_CELLS; i++) {
       const cement = s.cementSilica[i] + s.cementCalcite[i]
-      color.set(overlayColor(overlay, cellValue(s, overlay, i, act), cement))
+      color.set(overlayColor(overlay, cellValue(s, overlay, i, act), cement, safe))
       m.setColorAt(i, color)
     }
     if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -213,12 +216,12 @@ function SoilLabels() {
     <group>
       {ticks.map((d) => (
         <Html key={d} position={[-SOIL_WIDTH / 2 - 0.08, -d, FRONT]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none', transform: 'translate(-100%, -50%)' }}>
-          <span className="soil-tick">{d} m</span>
+          <span className="soil-tick">{text.soilScene.depth(d)}</span>
         </Html>
       ))}
       {blockedAt !== null && (
         <Html position={[SOIL_WIDTH / 2 + 0.08, -blockedAt, FRONT]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none', transform: 'translate(0, -50%)' }}>
-          <span className="soil-callout hardpan">← hardpan stops the main root</span>
+          <span className="soil-callout hardpan">{text.soilScene.hardpan}</span>
         </Html>
       )}
       {geode && (

@@ -6,6 +6,7 @@ import { cambialResponse, ringProfile, stemMetrics, type TissueState } from '../
 import { DISC_X, LENS_LEFT, LENS_HEIGHT, LENS_X, discRadius, zoomBox } from './geometry'
 import { paintDisc } from './paintDisc'
 import { HEX } from './palette'
+import { useDisplayStore } from '../../stores/displayStore'
 
 const TEXTURE_SIZE = 640
 /** The disc is repainted at most this often (s) — rings only change at cell timescales. */
@@ -34,7 +35,7 @@ export function StemDisc() {
   }, [canvas])
   useEffect(() => () => texture.dispose(), [texture])
 
-  const painted = useRef<{ tissue: TissueState | null; at: number }>({ tissue: null, at: -1 })
+  const painted = useRef<{ tissue: TissueState | null; safe: boolean; at: number }>({ tissue: null, safe: false, at: -1 })
 
   useFrame((state) => {
     const { tissue, weather, waterStatus } = useSimStore.getState()
@@ -61,6 +62,8 @@ export function StemDisc() {
     }
 
     const p = painted.current
+    const safe = useDisplayStore.getState().colourSafe
+    if (safe !== p.safe) p.at = -1 // repaint in the other palette at once
     // (the elapsed time starts again from 0 whenever the frameloop changes, hence the distance)
     if ((p.tissue !== tissue && Math.abs(state.clock.elapsedTime - p.at) > REPAINT_EVERY) || p.at < 0) {
       const ctx = canvas.getContext('2d')
@@ -74,6 +77,7 @@ export function StemDisc() {
         texture.needsUpdate = true
       }
       p.tissue = tissue
+      p.safe = safe
       p.at = state.clock.elapsedTime
     }
   })

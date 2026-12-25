@@ -3,6 +3,7 @@ import { calendarDate } from '../simulation/climate'
 import { readoutWeather } from '../stores/dayWeather'
 import { useTissue } from '../stores/simInterest'
 import { useSimStore } from '../stores/simStore'
+import { GLOSSARY } from '../content/glossary'
 import {
   FILE_COUNT,
   SEASON_DAYS,
@@ -16,7 +17,10 @@ import {
   type TissueStatus,
   type TissueStatusId,
 } from '../simulation/TissueGrowth'
+import { Term } from './learn/Term'
+import { useDisplayStore } from '../stores/displayStore'
 import { HEX, TISSUE_INFO } from './cellular/palette'
+import { m } from '../i18n'
 
 interface Snapshot {
   metrics: StemMetrics
@@ -57,12 +61,7 @@ function useTissueSnapshot(): Snapshot {
   return snap
 }
 
-const STATUS_LABEL: Record<TissueStatusId, string> = {
-  active: 'Dividing freely',
-  slowed: 'Slowed',
-  arrested: 'Arrested',
-  dormant: 'Dormant',
-}
+const STATUS_LABEL: Record<TissueStatusId, string> = m.tissue.status
 
 const STATUS_COLOR: Record<TissueStatusId, string> = {
   active: '#4ade80',
@@ -115,10 +114,10 @@ function Meter({ label, value, hint }: { label: string; value: number; hint: str
 }
 
 const CYCLE_SEGMENTS: { key: 'G1' | 'S' | 'G2' | 'M'; color: string; hint: string }[] = [
-  { key: 'G1', color: HEX.nucleusG1, hint: 'Growth: the cell grows and the nucleus is small' },
-  { key: 'S', color: HEX.nucleusS, hint: 'DNA is copied' },
-  { key: 'G2', color: HEX.nucleusG2, hint: 'Checkpoint: the cell checks it has enough turgor and energy to divide' },
-  { key: 'M', color: HEX.chromosome, hint: 'Mitosis: chromosomes line up, separate, and a new wall forms' },
+  { key: 'G1', color: HEX.nucleusG1, hint: m.tissue.cycleHint.G1 },
+  { key: 'S', color: HEX.nucleusS, hint: m.tissue.cycleHint.S },
+  { key: 'G2', color: HEX.nucleusG2, hint: m.tissue.cycleHint.G2 },
+  { key: 'M', color: HEX.chromosome, hint: m.tissue.cycleHint.M },
 ]
 
 /**
@@ -126,6 +125,7 @@ const CYCLE_SEGMENTS: { key: 'G1' | 'S' | 'G2' | 'M'; color: string; hint: strin
  * why, and how fast. The sidebar `TissuePanel` carries the reference material.
  */
 export function TissueHud() {
+  useDisplayStore((s) => s.colourSafe) // the swatches read the palette in use
   const { metrics, status } = useTissueSnapshot()
   const r = status.response
   const counts = {
@@ -140,28 +140,28 @@ export function TissueHud() {
       <div className="tissue-status" style={{ borderColor: STATUS_COLOR[status.id] }}>
         <span className="tissue-dot" style={{ background: STATUS_COLOR[status.id] }} />
         <div>
-          <b style={{ color: STATUS_COLOR[status.id] }}>Cambium: {STATUS_LABEL[status.id].toLowerCase()}</b>
+          <b style={{ color: STATUS_COLOR[status.id] }}>{m.tissue.cambium(STATUS_LABEL[status.id].toLowerCase())}</b>
           <p>{explain(status)}</p>
         </div>
       </div>
 
       <div className="tissue-hud-col">
         <Meter
-          label="Cell division"
+          label={m.tissue.division}
           value={status.id === 'dormant' ? 0 : r.activity}
-          hint="Cambial cell-cycle speed: warmth × sugar supply × turgor"
+          hint={m.tissue.divisionHint}
         />
         <Meter
-          label="Cell enlargement"
+          label={m.tissue.enlargement}
           value={r.expansion}
-          hint="Turgor-driven swelling of new cells. The first thing to go in drought."
+          hint={m.tissue.enlargementHint}
         />
       </div>
 
       <div className="tissue-hud-col">
         <div className="tissue-meter-head">
-          <span>Cambial cells by cycle stage</span>
-          <b>{FILE_COUNT} files</b>
+          <span>{m.tissue.cycleHeading}</span>
+          <b>{m.tissue.files(FILE_COUNT)}</b>
         </div>
         <div className="tissue-cycle-bar">
           {CYCLE_SEGMENTS.map((s) =>
@@ -176,13 +176,14 @@ export function TissueHud() {
             ) : null,
           )}
         </div>
-        <div className="tissue-cycle-key">G1 grow · S copy DNA · G2 checkpoint · M divide</div>
+        <div className="tissue-cycle-key">{m.tissue.cycleKey}</div>
       </div>
     </div>
   )
 }
 
 export function TissuePanel() {
+  useDisplayStore((s) => s.colourSafe) // the swatches read the palette in use
   const species = useSimStore((s) => s.species)
   const { metrics, season, dayInSeason, date, divisions } = useTissueSnapshot()
   const sp = tissueSpecies(species)
@@ -190,21 +191,21 @@ export function TissuePanel() {
   return (
     <div className="panel tissue-panel">
       <h3>
-        Stem tissue <span className="muted">cross-section</span>
+        {m.tissue.heading} <span className="muted">{m.tissue.crossSection}</span>
       </h3>
 
       <div className="tissue-kv">
-        <span>Season</span>
+        <span>{m.tissue.season}</span>
         <b>
-          Ring {season + 1} · {date ?? `day ${Math.floor(dayInSeason)}/${SEASON_DAYS}`}
+          {m.tissue.ring(season + 1, date ?? m.tissue.dayOfSeason(Math.floor(dayInSeason), SEASON_DAYS))}
         </b>
-        <span>Stem diameter</span>
+        <span>{m.tissue.diameter}</span>
         <b>{((metrics.stemRadius * 2) / 1000).toFixed(2)} mm</b>
-        <span>Completed rings</span>
+        <span>{m.tissue.rings}</span>
         <b>{metrics.ringsComplete}</b>
-        <span>Last ring width</span>
+        <span>{m.tissue.lastRing}</span>
         <b>{metrics.ringsComplete > 0 ? `${metrics.lastRingWidth.toFixed(0)} µm` : '—'}</b>
-        <span>Cell divisions</span>
+        <span>{m.tissue.divisions}</span>
         <b>{divisions.toLocaleString()}</b>
       </div>
 
@@ -213,7 +214,8 @@ export function TissuePanel() {
           <div key={k} className="tissue-legend-row">
             <span className="swatch" style={{ background: TISSUE_INFO[k].color }} />
             <span>
-              <b>{TISSUE_INFO[k].label}</b> — {TISSUE_INFO[k].role}
+              <b>{k === 'xylem' || k === 'cambium' || k === 'phloem' ? <Term term={GLOSSARY[k]}>{TISSUE_INFO[k].label}</Term> : TISSUE_INFO[k].label}</b> —{' '}
+              {TISSUE_INFO[k].role}
             </span>
           </div>
         ))}
@@ -232,7 +234,10 @@ export function TissuePanel() {
         <div className="tissue-legend-row">
           <span className="swatch" style={{ background: HEX.boundary }} />
           <span>
-            <b>Growth ring</b> — pale line where one {date ? 'year' : 'season'}&apos;s wood ends and the next begins
+            <b>
+              <Term term={GLOSSARY.growthRing} />
+            </b>{' '}
+            — pale line where one {date ? 'year' : 'season'}&apos;s wood ends and the next begins
           </span>
         </div>
       </div>

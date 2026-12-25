@@ -6,6 +6,7 @@ import {
   type GemstoneDef,
   type GeologyState,
 } from '../simulation/GemstonePresets'
+import { gm } from '../i18n/gem'
 
 const W = 268
 const H = 150
@@ -31,13 +32,13 @@ function boundaries(def: GemstoneDef): Boundary[] {
   const ts = Array.from({ length: 40 }, (_, i) => T_MIN + ((T_MAX - T_MIN) * i) / 39)
   const out: Boundary[] = []
   if (def.lattice === 'alpha-quartz') {
-    out.push({ label: 'α | β', points: ps.map((p) => [alphaBetaQuartzT(p), p] as [number, number]).filter(([t]) => t < T_MAX) })
+    out.push({ label: gm.phase.alphaBeta, points: ps.map((p) => [alphaBetaQuartzT(p), p] as [number, number]).filter(([t]) => t < T_MAX) })
   }
   if (def.id === 'amethyst') {
-    out.push({ label: 'bleach', dashed: true, points: [[350, 10 ** LP_MIN], [350, 10 ** LP_MAX]] })
+    out.push({ label: gm.phase.bleach, dashed: true, points: [[350, 10 ** LP_MIN], [350, 10 ** LP_MAX]] })
   }
   if (def.id === 'diamond') {
-    out.push({ label: 'graphite | diamond', points: ts.map((t) => [t, graphiteDiamondP(t)] as [number, number]) })
+    out.push({ label: gm.phase.graphiteDiamond, points: ts.map((t) => [t, graphiteDiamondP(t)] as [number, number]) })
   }
   return out
 }
@@ -100,7 +101,7 @@ export function PhaseDiagram({
       className="phase-diagram"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Pressure–temperature stability field for ${def.mineral}`}
+      aria-label={gm.phase.label(def.mineral)}
       onPointerDown={(e) => {
         dragging.current = true
         ;(e.target as Element).setPointerCapture?.(e.pointerId)
@@ -151,10 +152,10 @@ export function PhaseDiagram({
       <circle cx={px} cy={py} r={5} className="pd-point" />
       <circle cx={px} cy={py} r={9} className="pd-point-halo" />
       <text x={PAD.l + PW / 2} y={H - 0.5} className="pd-axis" textAnchor="middle">
-        T (°C)
+        {gm.phase.temperatureAxis}
       </text>
       <text x={7} y={PAD.t + PH / 2} className="pd-axis" textAnchor="middle" transform={`rotate(-90 7 ${PAD.t + PH / 2})`}>
-        P (kbar)
+        {gm.phase.pressureAxis}
       </text>
     </svg>
   )

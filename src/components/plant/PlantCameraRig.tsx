@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { SCALE_CAMERA, type ViewScale } from '../../simulation/scales'
 import { FIT_MARGIN, Framing, fitDistance } from './cameraFit'
+import { motion } from '../../rendering/motion'
 import { plantSceneBounds } from './sceneBounds'
 
 /** Direction the architecture view is framed from (its `SCALE_CAMERA` entry), and its height above the horizon. */
@@ -54,7 +55,8 @@ export function PlantCameraRig({ scale }: { scale: ViewScale }) {
       camera.position.copy(v.center).addScaledVector(FROM, distance)
       return
     }
-    f.step(distance, x, y, z, dt)
+    if (motion.reduced) f.snap(distance, x, y, z)
+    else f.step(distance, x, y, z, dt)
     v.offset.copy(camera.position).sub(controls.target).multiplyScalar(f.zoom)
     controls.target.x += f.pan[0]
     controls.target.y += f.pan[1]

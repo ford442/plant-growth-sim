@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTimeStore } from '../stores/timeStore'
 import { SessionControls } from './SessionControls'
+import { m } from '../i18n'
 
 interface Props {
   /** The mode's Reset: replant the seedling, replay the crystal, restart the run. */
@@ -28,14 +29,14 @@ export function SimControls({ onReset, actions, notes, children }: Props) {
 
   return (
     <div className="panel sim-controls">
-      <h3>Simulation</h3>
+      <h3>{m.sim.heading}</h3>
 
       <div className="btn-row">
         <button className="btn primary" onClick={isPlaying ? pause : play} disabled={contextLost}>
-          {isPlaying ? '⏸ Pause' : '▶ Play'}
+          {isPlaying ? m.sim.pause : m.sim.play}
         </button>
         <button className="btn" onClick={onReset}>
-          ↺ Reset
+          {m.sim.reset}
         </button>
         {actions}
       </div>
@@ -43,11 +44,12 @@ export function SimControls({ onReset, actions, notes, children }: Props) {
 
       <div className="control">
         <label>
-          Speed
-          <span className="val">{speed.toFixed(1)} d/s</span>
+          {m.sim.speed}
+          <span className="val">{m.sim.daysPerSecond(speed.toFixed(1))}</span>
         </label>
         <input
           type="range"
+          aria-label={m.sim.speed}
           min={0.05}
           max={3}
           step={0.05}

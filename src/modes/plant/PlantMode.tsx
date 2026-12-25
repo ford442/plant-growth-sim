@@ -4,6 +4,8 @@
  * have the same four exports behind a dynamic import.
  */
 import { PlantViewer } from '../../components/PlantViewer'
+import { LessonsPanel } from '../../components/learn/LessonsPanel'
+import { StatusAnnouncer } from '../../components/learn/StatusAnnouncer'
 import { BedPanel } from '../../components/BedPanel'
 import { GardenPanel } from '../../components/garden/GardenPanel'
 import { RendererPanel } from '../../components/RendererPanel'
@@ -22,7 +24,10 @@ import { SunRig } from '../../components/plant/SunRig'
 import { useViewedRecord } from '../../components/plant/viewedHistory'
 import { KeyLights } from '../shared/KeyLights'
 import type { ScaleProps } from '../types'
+import { announcePlant } from '../../explain/plantNow'
+import { PLANT_LESSON_LIST } from './lessonList'
 import { PlantControls } from './PlantControls'
+import { m } from '../../i18n'
 
 export { SpeciesSelector as Selector } from '../../components/SpeciesSelector'
 
@@ -50,6 +55,7 @@ export function Sidebar({ scale }: ScaleProps<ViewScale>) {
   return (
     <>
       <PlantControls />
+      <LessonsPanel lessons={PLANT_LESSON_LIST} />
       {scale === 'garden' && <GardenPanel />}
       <BedPanel />
       <WeatherPanel />
@@ -63,6 +69,7 @@ export function Sidebar({ scale }: ScaleProps<ViewScale>) {
 export function ViewportOverlay({ scale }: ScaleProps<ViewScale>) {
   return (
     <>
+      <StatusAnnouncer read={announcePlant} />
       {scale === 'cellular' && <TissueHud />}
       <PlantHud scale={scale} />
       {/* the cross-section reaches up to where the dial would hang */}
@@ -79,20 +86,20 @@ function PlantHud({ scale }: ScaleProps<ViewScale>) {
   return (
     <div className="hud">
       <div className="hud-item">
-        <span className="label">Species</span>
-        <span className="value">{species}</span>
+        <span className="label">{m.hud.species}</span>
+        <span className="value">{m.explain.plant.name[species]}</span>
       </div>
       <div className="hud-item">
-        <span className="label">View</span>
-        <span className="value">{scale}</span>
+        <span className="label">{m.hud.view}</span>
+        <span className="value">{m.views.plant[scale].label.toLowerCase()}</span>
       </div>
       <div className="hud-item">
-        <span className="label">Soil</span>
+        <span className="label">{m.hud.soil}</span>
         <span className="value">{SOIL_PROFILES[soilProfile].name}</span>
       </div>
       <div className="hud-item">
-        <span className="label">Sim</span>
-        <span className={`value ${isPlaying ? 'playing' : ''}`}>{isPlaying ? 'RUNNING' : 'PAUSED'}</span>
+        <span className="label">{m.hud.sim}</span>
+        <span className={`value ${isPlaying ? 'playing' : ''}`}>{isPlaying ? m.hud.running : m.hud.paused}</span>
       </div>
     </div>
   )
@@ -102,5 +109,5 @@ function PlantHud({ scale }: ScaleProps<ViewScale>) {
 function HistoryBadge() {
   const viewed = useViewedRecord()
   if (!viewed) return null
-  return <div className="history-badge">Day {viewed.day} from the timeline · the simulation keeps running</div>
+  return <div className="history-badge">{m.timeline.badge(viewed.day)}</div>
 }

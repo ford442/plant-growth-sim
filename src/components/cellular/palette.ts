@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import type { LayoutKind } from '../../simulation/TissueGrowth'
+import { useDisplayStore } from '../../stores/displayStore'
+import { m } from '../../i18n'
 
 /**
  * Colour language of the cellular view. The same hues carry meaning in the 3D
@@ -7,7 +9,7 @@ import type { LayoutKind } from '../../simulation/TissueGrowth'
  * warm browns are wood (xylem), blue is water in a vessel, teal is the dividing
  * cambium, yellow-green is phloem, and the outer greens are cortex / skin.
  */
-export const HEX = {
+const STANDARD = {
   background: '#070d09',
 
   pith: '#efe6c8',
@@ -47,6 +49,34 @@ export const HEX = {
   boundary: '#f6edd0',
   bark: '#3b2a1b',
 } as const
+
+type Colour = keyof typeof STANDARD
+
+/**
+ * Colour-safe tissue colours: the seven in the legend stay ΔE ≥ 25 apart under protan, deutan and
+ * tritan vision (`a11y/palettes.test.ts`), and their walls and lumens follow.
+ */
+export const SAFE_HEX: Partial<Record<Colour, string>> = {
+  pith: '#fbfbe8',
+  pithWall: '#c9c9a8',
+  primaryXylem: '#4a390e',
+  fibreWall: '#ae6914',
+  vesselWall: '#e0a33c',
+  earlywood: '#f2d08a',
+  latewood: '#6e3f08',
+  cambiumWall: '#1b7fa3',
+  cambiumLumen: '#4ed9f8',
+  phloemWall: '#a88a0c',
+  sieveLumen: '#fbeeb0',
+  companionLumen: '#f0c615',
+  cortexWall: '#5f8a50',
+  cortexLumen: '#8cba79',
+  epidermisWall: '#0d3130',
+  epidermisLumen: '#165453',
+}
+
+/** The colours in use. Changed in place by the colour-safe switch, so read them when drawing. */
+export const HEX: Record<Colour, string> = { ...STANDARD }
 
 const c = (hex: string) => new THREE.Color(hex)
 
@@ -92,14 +122,36 @@ export interface TissueInfo {
 }
 
 export const TISSUE_INFO: Record<LayoutKind, TissueInfo> = {
-  pith: { label: 'Pith', color: HEX.pith, role: 'Stores food at the stem centre' },
-  primaryXylem: { label: 'Primary xylem', color: HEX.primaryXylem, role: 'First water pipes, from the shoot tip' },
-  xylem: { label: 'Xylem (wood)', color: HEX.fibreWall, role: 'Carries water up; vessels are open pipes, fibres give strength' },
-  cambium: { label: 'Cambium', color: HEX.cambiumLumen, role: 'The only layer that divides: wood inwards, bark outwards' },
-  phloem: { label: 'Phloem', color: HEX.companionLumen, role: 'Carries sugar down from the leaves' },
-  cortex: { label: 'Cortex', color: HEX.cortexLumen, role: 'Soft storage tissue under the skin' },
-  epidermis: { label: 'Epidermis', color: HEX.epidermisLumen, role: 'Waxy protective skin' },
+  pith: { label: m.tissue.kind.pith.label, get color() {
+    return HEX.pith
+  }, role: m.tissue.kind.pith.role },
+  primaryXylem: { label: m.tissue.kind.primaryXylem.label, get color() {
+    return HEX.primaryXylem
+  }, role: m.tissue.kind.primaryXylem.role },
+  xylem: { label: m.tissue.kind.xylem.label, get color() {
+    return HEX.fibreWall
+  }, role: m.tissue.kind.xylem.role },
+  cambium: { label: m.tissue.kind.cambium.label, get color() {
+    return HEX.cambiumLumen
+  }, role: m.tissue.kind.cambium.role },
+  phloem: { label: m.tissue.kind.phloem.label, get color() {
+    return HEX.companionLumen
+  }, role: m.tissue.kind.phloem.role },
+  cortex: { label: m.tissue.kind.cortex.label, get color() {
+    return HEX.cortexLumen
+  }, role: m.tissue.kind.cortex.role },
+  epidermis: { label: m.tissue.kind.epidermis.label, get color() {
+    return HEX.epidermisLumen
+  }, role: m.tissue.kind.epidermis.role },
 }
+
+function applyPalette(safe: boolean): void {
+  Object.assign(HEX, STANDARD, safe ? SAFE_HEX : {})
+  for (const key of Object.keys(COLOR) as (keyof typeof COLOR)[]) COLOR[key].set(HEX[key])
+}
+
+applyPalette(useDisplayStore.getState().colourSafe)
+useDisplayStore.subscribe((s) => applyPalette(s.colourSafe))
 
 /** Colour mixing without allocation: out = a + (b - a) * t. */
 export function mixColor(out: THREE.Color, a: THREE.Color, b: THREE.Color, t: number): THREE.Color {

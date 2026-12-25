@@ -17,6 +17,9 @@ import {
   type LyticPhase,
   type LyticState,
 } from '../../simulation/parasite/lytic/sandbox'
+import { PARASITE_GLOSSARY } from '../../content/glossary.parasite'
+import { Term } from '../learn/Term'
+import { pm } from '../../i18n/parasite'
 
 function useLyticSnapshot(): LyticState {
   const [snap, setSnap] = useState(() => useLyticStore.getState().lytic)
@@ -31,28 +34,28 @@ function useLyticSnapshot(): LyticState {
 function phaseDetail(s: LyticState): string {
   switch (s.phase) {
     case 'glide':
-      if (!s.zoite.contact) return 'Sedimenting onto the dish — no traction in free fluid'
-      if (!s.zoite.conoid) return 'On the dish but immotile — the conoid has detached (RNG2 loss)'
-      return `Gliding ${s.zoite.speed.toFixed(1)} µm/s · ${s.zoite.distance.toFixed(1)} µm travelled`
+      if (!s.zoite.contact) return pm.lytic.sedimenting
+      if (!s.zoite.conoid) return pm.lytic.immotile
+      return pm.lytic.gliding(s.zoite.speed.toFixed(1), s.zoite.distance.toFixed(1))
     case 'attach':
     case 'invade':
       return s.mj ? `${MJ_PHASE_DEFS[s.mj.phase].name} — ${MJ_PHASE_DEFS[s.mj.phase].note}` : ''
     case 'vacuole':
-      return 'PV sealed — dense granules remodelling the vacuole'
+      return pm.lytic.sealed
     case 'replicate':
       return s.pv
-        ? `Round ${s.pv.round + 1} of ${SANDBOX_ROUNDS} · ${s.pv.parasites} → ${s.pv.parasites * 2} · ${Math.round(s.pv.division * 100)}%`
+        ? pm.lytic.replicating(s.pv.round + 1, SANDBOX_ROUNDS, s.pv.parasites, Math.round(s.pv.division * 100))
         : ''
     case 'egress':
-      return s.pv ? `${EGRESS_PHASE_LABEL[s.pv.egress.phase]} · pH ${s.pv.egress.ph.toFixed(2)} · ${Math.floor(s.pv.egress.pores)} pores` : ''
+      return s.pv ? pm.lytic.egress(EGRESS_PHASE_LABEL[s.pv.egress.phase], s.pv.egress.ph.toFixed(2), Math.floor(s.pv.egress.pores)) : ''
     case 'lysed':
-      return `${s.released.length} daughters released`
+      return pm.lytic.released(s.released.length)
     case 'trapped':
-      return `pH ${s.pv?.egress.ph.toFixed(2)} · Ca²⁺ primed · 0 pores — the host never lyses`
+      return pm.lytic.trapped(s.pv?.egress.ph.toFixed(2))
     case 'stalled':
-      return 'Conoid detached from the apical polar ring — no motility'
+      return pm.lytic.stalled
     case 'aborted':
-      return s.mj?.failure ? MJ_FAILURE_LABEL[s.mj.failure] : 'Junction failed'
+      return s.mj?.failure ? MJ_FAILURE_LABEL[s.mj.failure] : pm.lytic.junctionFailed
   }
 }
 
@@ -89,7 +92,7 @@ export function LyticTimeline() {
       <div className="lytic-detail">
         <span>{phaseDetail(s)}</span>
         <span className="muted">
-          {s.actionSeconds.toFixed(0)} action s · {s.lesionHours.toFixed(1)} lesion h
+          {pm.lytic.clocks(s.actionSeconds.toFixed(0), s.lesionHours.toFixed(1))}
         </span>
       </div>
     </div>
@@ -108,35 +111,36 @@ export function LyticPanel() {
   return (
     <div className="panel parasite-info">
       <h3>
-        Lytic sandbox <span className="muted">seed {seed}</span>
+        {pm.lytic.heading} <span className="muted">{pm.lytic.seed(seed)}</span>
       </h3>
-      <p className="gem-blurb">
-        One tachyzoite, one host cell, one full lytic cycle with no input: glide, attach, invade through the moving
-        junction, replicate by endodyogeny to a {SANDBOX_CAPACITY}-parasite rosette, then egress.
+      <p className="gem-blurb">{pm.lytic.blurb(SANDBOX_CAPACITY)}</p>
+      <p className="term-line">
+        <Term term={PARASITE_GLOSSARY.glideosome} /> · <Term term={PARASITE_GLOSSARY.movingJunction} /> ·{' '}
+        <Term term={PARASITE_GLOSSARY.endodyogeny} /> · <Term term={PARASITE_GLOSSARY.plp1} />
       </p>
 
       <div className="btn-row">
-        <button className="btn" onClick={replay} title="Replay this seed — the run is identical">
-          ↺ Replay
+        <button className="btn" onClick={replay} title={pm.lytic.replayTitle}>
+          {pm.lytic.replay}
         </button>
-        <button className="btn" onClick={reroll} title="New seed: new start point and path">
-          🎲 New seed
+        <button className="btn" onClick={reroll} title={pm.lytic.newSeedTitle}>
+          {pm.lytic.newSeed}
         </button>
       </div>
 
-      <div className="status-label">Now: {LYTIC_PHASE_DEFS[s.phase].name}</div>
+      <div className="status-label">{pm.lytic.now(LYTIC_PHASE_DEFS[s.phase].name)}</div>
       <p className="gem-note">{LYTIC_PHASE_DEFS[s.phase].note}</p>
 
       <div className="kv-grid">
-        <span>Glide path</span>
+        <span>{pm.lytic.glidePath}</span>
         <b>{s.zoite.distance.toFixed(1)} µm</b>
-        <span>Adhesion</span>
+        <span>{pm.lytic.adhesion}</span>
         <b>{Math.round(s.zoite.adhesion * 100)}%</b>
-        <span>Conoid</span>
-        <b>{s.zoite.conoid ? 'Tethered (RNG2)' : 'Detached'}</b>
+        <span>{pm.lytic.conoid}</span>
+        <b>{s.zoite.conoid ? pm.lytic.tethered : pm.lytic.detached}</b>
         {s.mj && (
           <>
-            <span>AMA1 / RON2</span>
+            <span>{pm.lytic.junctionProteins}</span>
             <b>
               {Math.round(s.mj.ama1 * 100)}% / {Math.round(s.mj.ron2 * 100)}%
             </b>
@@ -144,30 +148,30 @@ export function LyticPanel() {
         )}
         {s.pv && (
           <>
-            <span>Parasites</span>
+            <span>{pm.lytic.parasites}</span>
             <b>
-              {s.pv.parasites} <span className="muted">round {s.pv.round}</span>
+              {s.pv.parasites} <span className="muted">{pm.lytic.round(s.pv.round)}</span>
             </b>
-            <span>Vacuolar pH</span>
+            <span>{pm.lytic.vacuolarPh}</span>
             <b>{s.pv.egress.ph.toFixed(2)}</b>
-            <span>TgPLP1 pores</span>
+            <span>{pm.lytic.pores}</span>
             <b>{Math.floor(s.pv.egress.pores)}</b>
           </>
         )}
       </div>
 
-      <div className="status-label">Challenge flags</div>
+      <div className="status-label">{pm.lytic.flags}</div>
       <div className="toggle-column">
-        <label className="toggle" title="TgPLP1 (MACPF perforin) — egress blocked; the vacuole is trapped">
+        <label data-lesson="plp1" className="toggle" title={pm.lytic.plp1Title}>
           <input type="checkbox" checked={flags.deltaPlp1} onChange={(e) => setFlag('deltaPlp1', e.target.checked)} />
-          ΔPLP1 <span className="muted">egress blocked</span>
+          {pm.lytic.plp1} <span className="muted">{pm.lytic.plp1Effect}</span>
         </label>
-        <label className="toggle" title="RNG2 tethers the conoid to the apical polar ring; without it the parasite is immotile">
+        <label className="toggle" title={pm.lytic.rng2Title}>
           <input type="checkbox" checked={flags.rng2Loss} onChange={(e) => setFlag('rng2Loss', e.target.checked)} />
-          RNG2 loss <span className="muted">immotile</span>
+          {pm.lytic.rng2} <span className="muted">{pm.lytic.rng2Effect}</span>
         </label>
       </div>
-      <p className="gem-note">Changing a flag restarts the run on the same seed, so the two are directly comparable.</p>
+      <p className="gem-note">{pm.lytic.flagNote}</p>
     </div>
   )
 }

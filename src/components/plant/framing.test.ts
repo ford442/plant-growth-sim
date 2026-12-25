@@ -190,3 +190,16 @@ describe('the architecture camera', () => {
     expect(easeFraction(-1)).toBe(0)
   })
 })
+
+
+describe('Framing.snap', () => {
+  it('goes straight to the target and leaves no easing behind', () => {
+    const f = new Framing(4, 0, 1, 0)
+    f.snap(8, 1, 2, 3)
+    expect(f.zoom).toBeCloseTo(2)
+    expect(f.pan).toEqual([1, 1, 3])
+    f.step(8, 1, 2, 3, 1 / 60)
+    expect(f.zoom).toBeCloseTo(1)
+    for (const d of f.pan) expect(d).toBeCloseTo(0)
+  })
+})

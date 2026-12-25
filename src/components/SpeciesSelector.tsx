@@ -1,12 +1,13 @@
 import { useSimStore, type SpeciesId } from '../stores/simStore'
+import { m } from '../i18n'
 
 const SPECIES: { id: SpeciesId; label: string; emoji: string }[] = [
-  { id: 'sunflower', label: 'Sunflower', emoji: '🌻' },
-  { id: 'oak', label: 'Oak', emoji: '🌳' },
-  { id: 'rose', label: 'Rose', emoji: '🌹' },
-  { id: 'fern', label: 'Fern', emoji: '🪴' },
-  { id: 'bamboo', label: 'Bamboo', emoji: '🎍' },
-  { id: 'ivy', label: 'Ivy', emoji: '🌿' },
+  { id: 'sunflower', label: m.species.sunflower, emoji: '🌻' },
+  { id: 'oak', label: m.species.oak, emoji: '🌳' },
+  { id: 'rose', label: m.species.rose, emoji: '🌹' },
+  { id: 'fern', label: m.species.fern, emoji: '🪴' },
+  { id: 'bamboo', label: m.species.bamboo, emoji: '🎍' },
+  { id: 'ivy', label: m.species.ivy, emoji: '🌿' },
 ]
 
 export function SpeciesSelector() {

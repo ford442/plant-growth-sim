@@ -7,6 +7,7 @@ import type { SoilGrid } from '../../simulation/ecosystem/soilKernel'
 import { gardenField, useGardenField } from '../../stores/simInterest'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
+import { useDisplayStore } from '../../stores/displayStore'
 import { exposedCells, maxExposed, overlayRamp } from './soilVoxels'
 
 /** Seconds between two looks at the soil (which moves eight times a simulated day). */
@@ -25,7 +26,7 @@ export function SoilBlock({ grid, keep }: { grid: SoilGrid; keep: number }) {
   const width = cellWidth(grid)
   const height = layerHeight(grid)
   /** The reading that is on screen, and the time since the last look. */
-  const drawn = useRef<{ field: GardenField | null; since: number }>({ field: null, since: REFRESH })
+  const drawn = useRef<{ field: GardenField | null; safe: boolean; since: number }>({ field: null, safe: false, since: REFRESH })
 
   useLayoutEffect(() => {
     const m = mesh.current
@@ -42,7 +43,7 @@ export function SoilBlock({ grid, keep }: { grid: SoilGrid; keep: number }) {
     m.count = cells.length
     m.instanceMatrix.needsUpdate = true
     m.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(0.05), 3)
-    drawn.current = { field: null, since: REFRESH }
+    drawn.current = { field: null, safe: false, since: REFRESH }
   }, [cells, grid, width, height, capacity])
 
   useFrame((_, dt) => {
@@ -53,9 +54,11 @@ export function SoilBlock({ grid, keep }: { grid: SoilGrid; keep: number }) {
     d.since = 0
     const { ecosystem, soilProfile } = useSimStore.getState()
     const field = ecosystem && gardenField(ecosystem, soilProfile, overlay)
-    if (!field || field === d.field || field.grid.nx !== grid.nx || field.grid.nz !== grid.nz || field.grid.nk !== grid.nk) return
+    const safe = useDisplayStore.getState().colourSafe
+    if (!field || (field === d.field && safe === d.safe) || field.grid.nx !== grid.nx || field.grid.nz !== grid.nz || field.grid.nk !== grid.nk) return
     d.field = field
-    const linear = linearRamp(overlayRamp(overlay))
+    d.safe = safe
+    const linear = linearRamp(overlayRamp(overlay, safe))
     const out = m.instanceColor.array as Float32Array
     for (let i = 0; i < cells.length; i++) {
       const c = field.cells[cells[i]] * 3

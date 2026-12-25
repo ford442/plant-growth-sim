@@ -7,6 +7,7 @@ import type { SpeciesId } from '../simulation/species'
 import { today } from '../stores/dayWeather'
 import { useSimStore } from '../stores/simStore'
 import { STAGE_ICON, STAGE_LABEL, forecastText } from './phenologyText'
+import { m } from '../i18n'
 
 const SAMPLE_MS = 250
 
@@ -68,7 +69,7 @@ export function SeasonHud({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <div className="season-hud compact">
-        <b>{r.date}</b> {r.season}, year {r.year} · {STAGE_ICON[r.phenology.stage]} {STAGE_LABEL[r.phenology.stage]}
+        <b>{r.date}</b> {r.season}, {m.season.year(r.year)} · {STAGE_ICON[r.phenology.stage]} {STAGE_LABEL[r.phenology.stage]}
       </div>
     )
   }
@@ -77,11 +78,12 @@ export function SeasonHud({ compact = false }: { compact?: boolean }) {
       <SeasonDial preset={r.preset} day={r.day} date={r.date} />
       <div className="season-text">
         <b>
-          {r.season} <span className="muted">year {r.year}</span>
+          {r.season} <span className="muted">{m.season.year(r.year)}</span>
         </b>
-        <span>☀ {r.photoperiod.toFixed(1)} h of daylight</span>
+        <span>{m.season.daylight(r.photoperiod.toFixed(1))}</span>
         <span>
-          {r.tMin.toFixed(0)} to {r.tMax.toFixed(0)} °C{r.rain >= 0.5 ? ` · ${r.rain.toFixed(0)} mm rain` : ''}
+          {m.weather.range(r.tMin.toFixed(0), r.tMax.toFixed(0))}
+          {r.rain >= 0.5 ? m.season.rainToday(r.rain.toFixed(0)) : ''}
         </span>
         <span className="season-next">
           {STAGE_ICON[r.phenology.stage]} {STAGE_LABEL[r.phenology.stage]}
@@ -109,14 +111,14 @@ function SeasonDial({ preset, day, date }: { preset: ClimatePresetId; day: numbe
     return at(d, 22 + (12 * (dayLength(d, latitude) - 6)) / 12).map((v) => v.toFixed(1)).join(',')
   })
   return (
-    <svg className="season-dial" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${date}, position in the year`}>
+    <svg className="season-dial" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={m.season.dial(date)}>
       <polygon points={daylight.join(' ')} fill="#f5d76e" opacity={0.16} />
-      {MONTH_STARTS.map((start, m) => {
-        const end = m === 11 ? DAYS_PER_YEAR : MONTH_STARTS[m + 1]
+      {MONTH_STARTS.map((start, month) => {
+        const end = month === 11 ? DAYS_PER_YEAR : MONTH_STARTS[month + 1]
         const [x0, y0] = at(start + 1.5, 39)
         const [x1, y1] = at(end - 1.5, 39)
         const past = day >= start
-        return <path key={m} d={`M${x0} ${y0}A39 39 0 0 1 ${x1} ${y1}`} stroke={MONTH_COLOR[m]} strokeWidth={6} fill="none" opacity={past ? 1 : 0.45} />
+        return <path key={month} d={`M${x0} ${y0}A39 39 0 0 1 ${x1} ${y1}`} stroke={MONTH_COLOR[month]} strokeWidth={6} fill="none" opacity={past ? 1 : 0.45} />
       })}
       <circle cx={x} cy={y} r={5.5} fill="#f4fbe8" stroke="#0a140c" strokeWidth={2} />
       <text x={C} y={C + 1} textAnchor="middle" className="season-dial-day">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSimStore } from '../stores/simStore'
 import { STAGE_ICON, STAGE_LABEL } from './phenologyText'
 import type { Individual } from '../simulation/plot'
+import { m } from '../i18n'
 
 const SAMPLE_MS = 250
 
@@ -21,23 +22,23 @@ export function BedPanel() {
 
   return (
     <div className="panel bed-panel">
-      <h3>Bed</h3>
+      <h3>{m.bed.heading}</h3>
       <ul className="bed-list">
         {plot.map((p) => (
           <li key={p.id}>
             <button className={`bed-row ${p.id === focusId ? 'active' : ''}`} onClick={() => setFocus(p.id)}>
               <span className="bed-name" title={manual ? undefined : STAGE_LABEL[p.phenology.stage]}>
                 {!manual && `${STAGE_ICON[p.phenology.stage]} `}
-                {p.species}
+                {m.explain.plant.name[p.species]}
               </span>
-              <span className="bed-stat">{p.age.toFixed(0)} d</span>
+              <span className="bed-stat">{m.plantPanel.days(p.age.toFixed(0))}</span>
               <span className="bed-stat">{p.height.toFixed(2)} m</span>
               <span className="bed-stat">💧 {(p.waterStatus * 100).toFixed(0)}%</span>
             </button>
           </li>
         ))}
       </ul>
-      <p className="bed-hint">Click a plant in Macro or pick one here; the other views follow it.</p>
+      <p className="bed-hint">{m.bed.hint}</p>
     </div>
   )
 }
