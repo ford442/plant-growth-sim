@@ -51,3 +51,30 @@ describe('fitShadowRect', () => {
     expect(seen.size).toBeLessThanOrEqual(3)
   })
 })
+
+describe('a light that moves', () => {
+  const [min, max] = [v(-1, 0, -1), v(1, 2, 1)]
+
+  it('is the fixed key light by default', () => {
+    expect(fitShadowRect(min, max, rect(), KEY_LIGHT_POSITION)).toEqual(fitShadowRect(min, max, rect()))
+  })
+
+  it('holds the box from any side, low or high', () => {
+    for (const light of [[0.97, 0.25, 0], [-0.6, 0.5, 0.62], [0, 0.96, 0.28]] as [number, number, number][]) {
+      const r = fitShadowRect(min, max, rect(), light)
+      const c = new THREE.OrthographicCamera(r.left, r.right, r.top, r.bottom, -50, 50)
+      c.position.set(...light)
+      c.lookAt(0, 0, 0)
+      c.updateMatrixWorld()
+      for (const x of [min.x, max.x]) {
+        for (const y of [min.y, max.y]) {
+          for (const z of [min.z, max.z]) {
+            const p = v(x, y, z).project(c)
+            expect(Math.abs(p.x)).toBeLessThanOrEqual(1)
+            expect(Math.abs(p.y)).toBeLessThanOrEqual(1)
+          }
+        }
+      }
+    }
+  })
+})

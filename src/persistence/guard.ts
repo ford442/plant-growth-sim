@@ -84,6 +84,12 @@ export const optional =
   (v, p) =>
     v === undefined ? undefined : g(v, p)
 
+/** For a field that older saves do not have: `undefined` (absent) reads as `value`. */
+export const defaulted =
+  <T>(g: Guard<T>, value: T): Guard<T> =>
+  (v, p) =>
+    v === undefined ? value : g(v, p)
+
 export function arr<T>(g: Guard<T>, maxLength: number): Guard<T[]> {
   return (v, p) => {
     if (!Array.isArray(v)) return fail(p, 'a list')

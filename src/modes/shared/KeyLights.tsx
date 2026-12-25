@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import type * as THREE from 'three'
-import { KEY_LIGHT_POSITION, KEY_LIGHT_SHADOW, fitShadowRect, type ShadowRect } from '../../rendering'
+import * as THREE from 'three'
+import { KEY_LIGHT_DISTANCE, KEY_LIGHT_POSITION, KEY_LIGHT_SHADOW, STUDIO, fitShadowRect, type Rgb, type ShadowRect, type SkyLight } from '../../rendering'
 
 interface Props {
   /** Only plant mode: the plant casts onto the ground disk. Gem has no ground to shadow. */
@@ -14,18 +14,48 @@ interface Props {
    * while it is empty) the frustum keeps its fixed extent.
    */
   shadowBounds?: THREE.Box3
+  /**
+   * The light of the moment, read every frame (plant mode: the climate's sun). Without one the
+   * rig stands still.
+   */
+  sun?: () => SkyLight
 }
 
+const paint = (color: THREE.Color, [r, g, b]: Rgb) => color.setRGB(r, g, b, THREE.SRGBColorSpace)
+
 /** The plant and gem rigs: a dim ambient, the key light (shadow settings in `rendering/createRenderer.ts`) and a sky/ground fill. */
-export function KeyLights({ castShadow, hemisphere, shadowBounds }: Props) {
+export function KeyLights({ castShadow, hemisphere, shadowBounds, sun }: Props) {
   const light = useRef<THREE.DirectionalLight>(null)
+  const ambient = useRef<THREE.AmbientLight>(null)
+  const fill = useRef<THREE.HemisphereLight>(null)
+  const lit = useRef<SkyLight>(STUDIO)
   const rect = useRef<ShadowRect>({ left: 0, right: 0, top: 0, bottom: 0 })
 
   useFrame(() => {
+    const now = sun?.() ?? STUDIO
+    if (now !== lit.current && light.current && ambient.current && fill.current) {
+      lit.current = now
+      const [x, y, z] = now.direction
+      if (now === STUDIO) light.current.position.set(...KEY_LIGHT_POSITION)
+      else light.current.position.set(x, y, z).multiplyScalar(KEY_LIGHT_DISTANCE)
+      light.current.intensity = now.key.intensity
+      paint(light.current.color, now.key.color)
+      ambient.current.intensity = now.ambient
+      const [sky, ground, intensity] = hemisphere
+      if (now === STUDIO) {
+        fill.current.color.set(sky)
+        fill.current.groundColor.set(ground)
+        fill.current.intensity = intensity
+      } else {
+        paint(fill.current.color, now.hemisphere.sky)
+        paint(fill.current.groundColor, now.hemisphere.ground)
+        fill.current.intensity = now.hemisphere.intensity
+      }
+    }
     if (!light.current || !castShadow || !shadowBounds || shadowBounds.isEmpty()) return
     const { shadow } = light.current
     const camera = shadow.camera
-    const { left, right, top, bottom } = fitShadowRect(shadowBounds.min, shadowBounds.max, rect.current)
+    const { left, right, top, bottom } = fitShadowRect(shadowBounds.min, shadowBounds.max, rect.current, now.direction)
     if (camera.left === left && camera.right === right && camera.top === top && camera.bottom === bottom) return
     camera.left = left
     camera.right = right
@@ -38,7 +68,7 @@ export function KeyLights({ castShadow, hemisphere, shadowBounds }: Props) {
 
   return (
     <>
-      <ambientLight intensity={0.35} />
+      <ambientLight ref={ambient} intensity={0.35} />
       <directionalLight
         ref={light}
         position={KEY_LIGHT_POSITION}
@@ -54,7 +84,7 @@ export function KeyLights({ castShadow, hemisphere, shadowBounds }: Props) {
         shadow-bias={KEY_LIGHT_SHADOW.bias}
         shadow-normalBias={KEY_LIGHT_SHADOW.normalBias}
       />
-      <hemisphereLight args={hemisphere} />
+      <hemisphereLight ref={fill} args={hemisphere} />
     </>
   )
 }

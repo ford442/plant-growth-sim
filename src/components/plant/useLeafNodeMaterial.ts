@@ -14,8 +14,10 @@ import type { LeafNodeMaterial } from './tsl/leafNodeMaterial'
  * Called from a component that outlives the leaf mesh (`ArchitectureView`):
  * the mesh is re-keyed on every L-system stage and the material must not be
  * rebuilt — or flash back to the fallback — each time.
+ *
+ * `id` is the individual of the bed whose water and nutrition it shows; the focused plant without one.
  */
-export function useLeafNodeMaterial(baseColor: string): LeafNodeMaterial | null {
+export function useLeafNodeMaterial(baseColor: string, id?: string): LeafNodeMaterial | null {
   const gl = useThree((s) => s.gl)
   const nodeRenderer = describeRenderer(gl) !== 'webgl'
   const [leaf, setLeaf] = useState<LeafNodeMaterial | null>(null)
@@ -46,9 +48,10 @@ export function useLeafNodeMaterial(baseColor: string): LeafNodeMaterial | null 
   useFrame((_, dt) => {
     if (!leaf) return
     const s = useSimStore.getState()
+    const plant = (id !== undefined && s.plot.find((p) => p.id === id)) || s
     const target = leafAppearance({
-      waterStatus: s.waterStatus,
-      nutrientStatus: s.nutrientStatus,
+      waterStatus: plant.waterStatus,
+      nutrientStatus: plant.nutrientStatus,
       light: s.weather.light,
       humidity: s.weather.humidity,
       precipitation: s.weather.precipitation,

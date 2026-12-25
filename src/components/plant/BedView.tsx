@@ -3,16 +3,23 @@ import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
+import { useTimeStore } from '../../stores/timeStore'
 import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
 import { morphFactor, stageOf } from '../../simulation/LSystemMorph'
 import type { Individual } from '../../simulation/plot'
+import { RainLayer } from './RainLayer'
+import { seasonLook } from './leafAppearance'
+import { LeafLitter } from './LeafLitter'
+import { airNow, type LitterLayer } from './litterLayer'
 import { getMorphedPlant, type MorphedPlant } from './MorphedPlant'
 import { BED_DETAIL, createView, readView, type PlantLayers } from './PlantLayers'
 import { PlantMeshes } from './PlantMeshes'
 import { bedMagnification, heroScale } from './heroScale'
-import { WILT, plantColors } from './plantColors'
+import { WILT, plantColors, woodState } from './plantColors'
 import { PLANT_LOD } from './plantLod'
+import { lightFor, plantSun } from './plantSun'
 import { plantSceneBounds } from './sceneBounds'
+import { useLeafNodeMaterial } from './useLeafNodeMaterial'
 
 /**
  * What React needs to re-render for: who is in the bed (and which seed each grows
@@ -24,7 +31,7 @@ function bedKey(s: { plot: Individual[]; focusId: string }): string {
   return (
     s.focusId +
     '|' +
-    s.plot.map((p) => `${p.id}:${p.species}:${p.seed}:${stageOf(p.lsystemProgress)}:${p.waterStatus < WILT ? 1 : 0}`).join('|')
+    s.plot.map((p) => `${p.id}:${p.species}:${p.seed}:${stageOf(p.lsystemProgress)}:${p.waterStatus < WILT ? 1 : 0}:${woodState(p.phenology)}`).join('|')
   )
 }
 
@@ -34,38 +41,45 @@ interface BedPlantProps {
   focused: boolean
   group: (id: string, g: THREE.Group | null) => void
   layers: (id: string, l: PlantLayers | null) => void
+  litter: (id: string, l: LitterLayer | null) => void
 }
 
-/** Meshes only: no frame callback and no store subscription of its own. */
-function BedPlant({ ind, plant, focused, group, layers }: BedPlantProps) {
+/** Meshes only: no store subscription of its own, and no frame callback but the TSL leaf's (node renderers). */
+function BedPlant({ ind, plant, focused, group, layers, litter }: BedPlantProps) {
   const wilted = ind.waterStatus < WILT
-  const colors = useMemo(() => plantColors(SPECIES_LSYSTEMS[ind.species], wilted ? 0 : 1), [ind.species, wilted])
+  const wood = woodState(ind.phenology)
+  const colors = useMemo(() => plantColors(SPECIES_LSYSTEMS[ind.species], wilted ? 0 : 1, wood), [ind.species, wilted, wood])
+  const nodeLeaf = useLeafNodeMaterial(colors.healthyLeaf, ind.id)
   const onLayers = useCallback((l: PlantLayers | null) => layers(ind.id, l), [layers, ind.id])
+  const onLitter = useCallback((l: LitterLayer | null) => litter(ind.id, l), [litter, ind.id])
   const setFocus = useSimStore((s) => s.setFocus)
   return (
-    <group position={[ind.x, 0, ind.z]}>
-      <group ref={(g) => group(ind.id, g)} rotation={[0, ind.yaw, 0]}>
-        <PlantMeshes plant={plant} detail={BED_DETAIL} colors={colors} onLayers={onLayers} />
-      </group>
-      {/* click target (the instanced meshes' bounds move every frame, so they are not picked) */}
-      <mesh
-        position={[0, 0.6, 0]}
-        userData={{ noExport: true }}
-        onClick={(e) => {
-          e.stopPropagation()
-          setFocus(ind.id)
-        }}
-      >
-        <cylinderGeometry args={[0.7, 0.7, 1.2, 12]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      {focused && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} userData={{ noExport: true }}>
-          <ringGeometry args={[0.75, 0.88, 48]} />
-          <meshBasicMaterial color="#8fe08f" transparent opacity={0.8} />
+    <>
+      <LeafLitter plant={plant} owner={`${ind.id}:${ind.species}:${ind.seed}`} onLitter={onLitter} />
+      <group position={[ind.x, 0, ind.z]}>
+        <group ref={(g) => group(ind.id, g)} rotation={[0, ind.yaw, 0]}>
+          <PlantMeshes plant={plant} detail={BED_DETAIL} colors={colors} leafMaterial={nodeLeaf?.material} onLayers={onLayers} />
+        </group>
+        {/* click target (the instanced meshes' bounds move every frame, so they are not picked) */}
+        <mesh
+          position={[0, 0.6, 0]}
+          userData={{ noExport: true }}
+          onClick={(e) => {
+            e.stopPropagation()
+            setFocus(ind.id)
+          }}
+        >
+          <cylinderGeometry args={[0.7, 0.7, 1.2, 12]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
-      )}
-    </group>
+        {focused && (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} userData={{ noExport: true }}>
+            <ringGeometry args={[0.75, 0.88, 48]} />
+            <meshBasicMaterial color="#8fe08f" transparent opacity={0.8} />
+          </mesh>
+        )}
+      </group>
+    </>
   )
 }
 
@@ -73,6 +87,9 @@ function keep<T>(map: Map<string, T>, id: string, value: T | null): void {
   if (value) map.set(id, value)
   else map.delete(id)
 }
+
+/** Rain falls on the whole disk. */
+const bedRadius = () => 6
 
 /** Add a plant at its place in the bed to the scene box. Its yaw is covered by using its reach in every direction. */
 function growBounds(b: THREE.Box3, scale: number, at: { x: number; z: number }): void {
@@ -96,7 +113,9 @@ export function BedView() {
   const key = useSimStore(bedKey)
   const groups = useRef(new Map<string, THREE.Group>())
   const layers = useRef(new Map<string, PlantLayers>())
+  const litter = useRef(new Map<string, LitterLayer>())
   const view = useMemo(createView, [])
+  const light = useMemo<[number, number, number]>(() => [0, 1, 0], [])
 
   // re-derived only when the key changes (membership, stage, wilt or focus)
   const entries = useMemo(() => {
@@ -113,15 +132,20 @@ export function BedView() {
   const keepGroup = useCallback((id: string, g: THREE.Group | null) => keep(groups.current, id, g), [])
   const keepLayers = useCallback((id: string, l: PlantLayers | null) => keep(layers.current, id, l), [])
 
+  const keepLitter = useCallback((id: string, l: LitterLayer | null) => keep(litter.current, id, l), [])
+
   // the shadow frustum follows this box; leave none behind
   useEffect(() => () => void plantSceneBounds.makeEmpty(), [])
 
-  useFrame((state) => {
-    const { plot, weather } = useSimStore.getState()
+  useFrame((state, dt) => {
+    const { plot, weather, climate } = useSimStore.getState()
     const lod = PLANT_LOD[usePlantViewStore.getState().lodTier]
     const t = state.clock.elapsedTime
     const wind = Math.min(weather.wind, 8)
     readView(view, state.camera as THREE.PerspectiveCamera, state.size.height)
+    view.sun.fromArray(plantSun.current.direction)
+    const air = airNow(weather.wind)
+    const moving = useTimeStore.getState().isPlaying ? dt : 0
     plantSceneBounds.makeEmpty()
     for (let i = 0; i < plot.length; i++) {
       const ind = plot[i]
@@ -129,7 +153,7 @@ export function BedView() {
       const g = groups.current.get(ind.id)
       if (!g || !entry || entry.ind.id !== ind.id) continue
       const { plant } = entry
-      plant.setMorph(morphFactor(ind.lsystemProgress, plant.stage))
+      plant.setMorph(morphFactor(ind.lsystemProgress, plant.stage), lightFor(ind.yaw, light))
       const scale = heroScale(ind.species, ind.height, plant.top) * bedMagnification(ind.height)
       g.scale.setScalar(scale)
       growBounds(plant.bounds, scale, ind)
@@ -137,19 +161,22 @@ export function BedView() {
       g.rotation.z = Math.sin(t * 1.2 + phase) * 0.015 * wind
       g.rotation.x = Math.sin(t * 0.7 + phase) * 0.008 * wind
       g.updateWorldMatrix(true, false)
-      layers.current.get(ind.id)?.update(view, g.matrixWorld, lod)
+      const look = seasonLook(ind.species, ind.phenology)
+      layers.current.get(ind.id)?.update(view, g.matrixWorld, lod, look)
+      litter.current.get(ind.id)?.update(moving, climate.day, plant, g.matrixWorld, look, air)
     }
   })
 
   return (
     <group name="bed">
       {entries.map((e) => (
-        <BedPlant key={e.ind.id} ind={e.ind} plant={e.plant} focused={e.focused} group={keepGroup} layers={keepLayers} />
+        <BedPlant key={e.ind.id} ind={e.ind} plant={e.plant} focused={e.focused} group={keepGroup} layers={keepLayers} litter={keepLitter} />
       ))}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
         <circleGeometry args={[6.5, 64]} />
         <meshStandardMaterial color="#1a2a1a" roughness={0.95} />
       </mesh>
+      <RainLayer radius={bedRadius} />
     </group>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSimStore } from '../stores/simStore'
+import { STAGE_ICON, STAGE_LABEL } from './phenologyText'
 import type { Individual } from '../simulation/plot'
 
 const SAMPLE_MS = 250
@@ -11,6 +12,7 @@ const SAMPLE_MS = 250
 export function BedPanel() {
   const focusId = useSimStore((s) => s.focusId)
   const setFocus = useSimStore((s) => s.setFocus)
+  const manual = useSimStore((s) => s.climate.manual)
   const [plot, setPlot] = useState<Individual[]>(() => useSimStore.getState().plot)
   useEffect(() => {
     const id = setInterval(() => setPlot(useSimStore.getState().plot), SAMPLE_MS)
@@ -24,7 +26,10 @@ export function BedPanel() {
         {plot.map((p) => (
           <li key={p.id}>
             <button className={`bed-row ${p.id === focusId ? 'active' : ''}`} onClick={() => setFocus(p.id)}>
-              <span className="bed-name">{p.species}</span>
+              <span className="bed-name" title={manual ? undefined : STAGE_LABEL[p.phenology.stage]}>
+                {!manual && `${STAGE_ICON[p.phenology.stage]} `}
+                {p.species}
+              </span>
               <span className="bed-stat">{p.age.toFixed(0)} d</span>
               <span className="bed-stat">{p.height.toFixed(2)} m</span>
               <span className="bed-stat">💧 {(p.waterStatus * 100).toFixed(0)}%</span>

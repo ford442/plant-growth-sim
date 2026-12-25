@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { advanceClock } from '../simulation/clock'
+import { createClimate, MANUAL_CLIMATE, restartClimate, type ClimateSettings, type ClimateState } from '../simulation/climate'
+import type { PhenologyState } from '../simulation/phenology'
 import type { Individual } from '../simulation/plot'
 import {
   applyPlantEvent,
@@ -67,7 +69,20 @@ export interface SimState {
 
   // weather
   weather: WeatherState
+  /** Set the weather by hand. While a climate runs this switches it to manual (see `climate`). */
   setWeather: (partial: Partial<WeatherState>) => void
+
+  /**
+   * The calendar and the weather generator (`simulation/climate.ts`). While it runs it writes
+   * `weather` every step and the plants live through its seasons; while `manual` the weather is
+   * the sliders' and there are none. A store nobody told otherwise is manual; the app opens a
+   * new session with {@link startSeasons}.
+   */
+  climate: ClimateState
+  /** Change the preset or the offsets, or switch between the generator and manual weather. */
+  setClimate: (partial: Partial<ClimateSettings>) => void
+  /** Start a new run on 1 April in a temperate climate. */
+  startSeasons: () => void
 
   // plant status (simplified for now)
   age: number // days
@@ -84,6 +99,9 @@ export interface SimState {
   // `lsystemIterations` is that count's whole part, derived by the stepper (nothing sets it).
   lsystemProgress: number
   lsystemIterations: number
+
+  // where the focused plant is in its year: buds, leaves, flowers, autumn colour, dormancy
+  phenology: PhenologyState
 
   // stem tissue (cambium / xylem / phloem cell files; the cellular view derives its geometry from this)
   tissue: TissueState
@@ -114,6 +132,7 @@ export function snapshotOf(s: SimState): PlantSession {
     species: s.species,
     soilProfile: s.soilProfile,
     weather: s.weather,
+    climate: s.climate,
     time: s.time,
     age: s.age,
     height: s.height,
@@ -123,6 +142,7 @@ export function snapshotOf(s: SimState): PlantSession {
     growthRate: s.growthRate,
     lsystemProgress: s.lsystemProgress,
     lsystemIterations: s.lsystemIterations,
+    phenology: s.phenology,
     tissue: s.tissue,
     soil: s.soil,
     steps: s.steps,
@@ -150,13 +170,21 @@ export const useSimStore = create<SimState>((set, get) => {
   }
 
   return {
-    ...freshRun({ species: 'sunflower', soilProfile: defaultSoil, weather: defaultWeather }),
+    ...freshRun({ species: 'sunflower', soilProfile: defaultSoil, weather: defaultWeather, climate: MANUAL_CLIMATE }),
 
     // the stepper reads `species` from the state it steps, so this is also the swap of the physiology table
     setSpecies: (species) => input({ kind: 'species', species }),
     setFocus: (id) => input({ kind: 'focus', id }),
     replantFocus: (species) => input({ kind: 'replant', species }),
     setWeather: (partial) => input({ kind: 'weather', weather: { ...get().weather, ...partial } }),
+    setClimate: (partial) => {
+      const { manual, preset, offsets } = get().climate
+      input({ kind: 'climate', settings: { manual, preset, offsets, ...partial } })
+    },
+    startSeasons: () => {
+      const { species, soilProfile, weather } = get()
+      set(freshRun({ species, soilProfile, weather, climate: createClimate() }))
+    },
     setSoilProfile: (soilProfile) => input({ kind: 'soil', soilProfile }),
 
     tick: (dt) => {
@@ -173,9 +201,9 @@ export const useSimStore = create<SimState>((set, get) => {
     },
     reset: () => {
       useTimeStore.getState().play()
-      const { species, soilProfile, weather } = get()
-      // slot 0 is the focus after a reset; the journal starts again from here
-      set(freshRun({ species, soilProfile, weather }))
+      const { species, soilProfile, weather, climate } = get()
+      // slot 0 is the focus after a reset; the journal starts again from here (and the calendar from 1 April)
+      set(freshRun({ species, soilProfile, weather, climate: restartClimate(climate) }))
     },
   }
 })

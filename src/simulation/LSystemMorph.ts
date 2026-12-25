@@ -34,7 +34,6 @@
 import {
   DEFAULT_PLANT_SEED,
   architectureCap,
-  generateLSystem,
   interpretLSystem,
   type LSystemDef,
   type LSystemRule,
@@ -113,6 +112,13 @@ export interface LSystemMorph {
   leavesTo: Float32Array
   /** 1 for leaves with no ancestor in the previous generation (they fade in). */
   leafIsNew: Uint8Array
+  /**
+   * Who each leaf is: fixed from the generation it is born in, whatever happens to its index and
+   * its place in the string afterwards. Anything a leaf keeps for life (its turn in autumn, its
+   * colour, whether its shoot flowers) hangs on this. The top bits are
+   * its {@link leafBirth}, so sorting by them puts the oldest shoots first; the plant's own tip is 0.
+   */
+  leafKey: Uint32Array
   /** Last segment drawn before each leaf (never decreasing), which puts the leaf in that segment's subtree range. */
   leafSegment: Int32Array
 }
@@ -127,17 +133,40 @@ interface Generation {
   segParent: Int32Array
   leafData: Float32Array
   leafSrc: Int32Array
+  leafKey: Uint32Array
   leafSegment: Int32Array
   charPos: Float32Array
   /** symbol index → segment index, or -1 */
   segAt: Int32Array
   /** symbol index → leaf index, or -1 */
   leafAt: Int32Array
+  /** symbol index → key of the leaf a `]` closes (see `LSystemMorph.leafKey`) */
+  symbolKey: Uint32Array
 }
 
 const isDraw = (ch: string) => ch === 'F' || ch === 'G'
 
-function buildGeneration(str: string, def: LSystemDef, seed: number): Generation {
+/** Bits of a leaf key that tell apart the leaves of one generation; the five above them are the generation. */
+const KEY_BITS = 27
+
+/** When a leaf was born: 0 for the plant's own tip, then 1 + the generation that made its shoot. */
+export const leafBirth = (key: number) => key >>> KEY_BITS
+
+/**
+ * Keys for the `]`s of generation `n`: one that was already there keeps its key, a new one is
+ * named after its birth (`n` and its place in that generation's string).
+ */
+function leafKeys(str: string, n: number, before?: { str: string; keys: Uint32Array; parent: Int32Array }): Uint32Array {
+  const keys = new Uint32Array(str.length)
+  for (let j = 0; j < str.length; j++) {
+    if (str[j] !== ']') continue
+    const i = before ? before.parent[j] : -1
+    keys[j] = before && before.str[i] === ']' ? before.keys[i] : ((n + 1) * 2 ** KEY_BITS + ((Math.imul(j + 1, 0x9e3779b1) >>> 0) % 2 ** KEY_BITS)) >>> 0
+  }
+  return keys
+}
+
+function buildGeneration(str: string, def: LSystemDef, seed: number, symbolKey: Uint32Array): Generation {
   const { segments, leaves, charPos } = interpretLSystem(str, def, seed)
 
   const segPos = new Float32Array(segments.length * 6)
@@ -158,6 +187,7 @@ function buildGeneration(str: string, def: LSystemDef, seed: number): Generation
 
   const leafData = new Float32Array(leaves.length * LEAF_STRIDE)
   const leafSrc = new Int32Array(leaves.length)
+  const leafKey = new Uint32Array(leaves.length)
   const leafSegment = new Int32Array(leaves.length)
   const leafAt = new Int32Array(str.length).fill(-1)
   let before = -1 // both lists follow the string, so one pass pairs them
@@ -166,12 +196,15 @@ function buildGeneration(str: string, def: LSystemDef, seed: number): Generation
     leafData.set(l.direction, i * LEAF_STRIDE + 3)
     leafData[i * LEAF_STRIDE + 6] = l.size
     leafSrc[i] = l.src
-    if (l.src >= 0) leafAt[l.src] = i
+    if (l.src >= 0) {
+      leafAt[l.src] = i
+      leafKey[i] = symbolKey[l.src]
+    }
     while (before + 1 < segments.length && (l.src < 0 || segments[before + 1].src < l.src)) before++
     leafSegment[i] = Math.max(0, before)
   })
 
-  return { str, segPos, segSrc, segThick, segEndThick, segParent, leafData, leafSrc, leafSegment, charPos, segAt, leafAt }
+  return { str, segPos, segSrc, segThick, segEndThick, segParent, leafData, leafSrc, leafKey, leafSegment, charPos, segAt, leafAt, symbolKey }
 }
 
 /**
@@ -350,6 +383,7 @@ function morphBetween(
     leavesFrom,
     leavesTo: b.leafData,
     leafIsNew,
+    leafKey: b.leafKey,
     leafSegment: b.leafSegment,
   }
 }
@@ -370,6 +404,7 @@ function staticMorph(iterations: number, g: Generation): LSystemMorph {
     leavesFrom: g.leafData,
     leavesTo: g.leafData,
     leafIsNew: new Uint8Array(g.leafSrc.length),
+    leafKey: g.leafKey,
     leafSegment: g.leafSegment,
   }
 }
@@ -389,10 +424,18 @@ export function createMorphBuilder(def: LSystemDef, seed: number = DEFAULT_PLANT
   const gens = new Map<number, Generation>()
   const cap = architectureCap(def, MAX_ITERATIONS)
 
-  const generation = (n: number, str?: string) => {
+  /** Generation `n`, rewritten from the axiom: the keys need every birth on the way. */
+  const generation = (n: number) => {
     let g = gens.get(n)
     if (!g) {
-      g = buildGeneration(str ?? generateLSystem(def.axiom, def.rules, n), def, seed)
+      let str = def.axiom
+      let keys = leafKeys(str, 0)
+      for (let k = 1; k <= n; k++) {
+        const { next, parent } = rewriteWithParents(str, def.rules)
+        keys = leafKeys(next, k, { str, keys, parent })
+        str = next
+      }
+      g = buildGeneration(str, def, seed, keys)
       gens.set(n, g)
     }
     return g
@@ -407,7 +450,12 @@ export function createMorphBuilder(def: LSystemDef, seed: number = DEFAULT_PLANT
         result = staticMorph(n, a)
       } else {
         const { next, parent } = rewriteWithParents(a.str, def.rules)
-        result = morphBetween(n, a, generation(n + 1, next), parent, def.rules)
+        let b = gens.get(n + 1)
+        if (!b) {
+          b = buildGeneration(next, def, seed, leafKeys(next, n + 1, { str: a.str, keys: a.symbolKey, parent }))
+          gens.set(n + 1, b)
+        }
+        result = morphBetween(n, a, b, parent, def.rules)
       }
       // the next morph needs n + 1 and (freshly) n + 2; nothing older
       for (const k of [...gens.keys()]) if (k < n || k > n + 1) gens.delete(k)

@@ -14,11 +14,13 @@
  */
 import { PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
-import { createPhysiology, followSoil, growthFactors, stepPhysiology, type PhysiologyState } from './physiology'
+import { SPECIES_PHYSIOLOGY, createPhysiology, followSoil, growthFactors, stepPhysiology, type PhysiologyState } from './physiology'
 import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
-import { createTissueState, stepTissue, type TissueState } from './TissueGrowth'
+import { createTissueState, stepTissue, tissueSeason, type TissueState } from './TissueGrowth'
 import type { WeatherState } from '../stores/simStore'
+import { climateWeather, seasonOf, stepClimate, type SeasonInput } from './climate'
+import { leafArea, plantedPhenology } from './phenology'
 
 /** Tissue seed of the first slot: the same as `createTissueState`'s default, so the focus starts as before. */
 export const FIRST_SEED = 20260820
@@ -60,11 +62,18 @@ export function focusSeed(s: { plot: readonly Individual[]; focusId: string }): 
   return (s.plot.find((p) => p.id === s.focusId) ?? s.plot[0]).seed
 }
 
-export function plantIndividual(slot: number, species: SpeciesId, soilProfile: SoilProfileId = 'loam'): Individual {
+/** A new seedling in `slot`; `season` (null: no climate) decides whether a deciduous one goes in bare. */
+export function plantIndividual(
+  slot: number,
+  species: SpeciesId,
+  soilProfile: SoilProfileId = 'loam',
+  season: SeasonInput | null = null,
+): Individual {
   const { x, z } = BED_LAYOUT[slot % BED_LAYOUT.length]
   const seed = slotSeed(slot)
   return {
     ...createPhysiology(species),
+    phenology: plantedPhenology(SPECIES_PHYSIOLOGY[species].phenology, season),
     id: `p${slot}`,
     seed,
     x,
@@ -77,8 +86,12 @@ export function plantIndividual(slot: number, species: SpeciesId, soilProfile: S
 }
 
 /** A fresh bed; `focusSpecies` replaces slot 0's species (the species picker). */
-export function createPlot(focusSpecies: SpeciesId = BED_LAYOUT[0].species, soilProfile: SoilProfileId = 'loam'): Individual[] {
-  return BED_LAYOUT.map((b, i) => plantIndividual(i, i === 0 ? focusSpecies : b.species, soilProfile))
+export function createPlot(
+  focusSpecies: SpeciesId = BED_LAYOUT[0].species,
+  soilProfile: SoilProfileId = 'loam',
+  season: SeasonInput | null = null,
+): Individual[] {
+  return BED_LAYOUT.map((b, i) => plantIndividual(i, i === 0 ? focusSpecies : b.species, soilProfile, season))
 }
 
 /**
@@ -92,15 +105,16 @@ export function stepIndividual(
   weather: WeatherState,
   soilProfile: SoilProfileId,
   days: number = PLANT_STEP_DAYS,
+  season: SeasonInput | null = null,
 ): Individual {
   if (!(days > 0) || !Number.isFinite(days)) return ind
-  const grown = stepPhysiology(ind, weather, days)
-  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus)
+  const grown = stepPhysiology(ind, weather, days, season)
+  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology)
   const soil = stepSoil(
     ind.soil,
     soilProfile,
     weather,
-    { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus },
+    { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, canopy: leafArea(ind.phenology) },
     days,
   )
   const plant = followSoil(grown, soil, days)
@@ -112,7 +126,7 @@ export function stepIndividual(
     tissue: stepTissue(
       ind.tissue,
       ind.species,
-      { temperature: weather.temperature, light: weather.light, water: ind.waterStatus },
+      { temperature: weather.temperature, light: weather.light, water: ind.waterStatus, season: tissueSeason(season, ind.phenology) },
       days,
     ),
   }
@@ -121,7 +135,7 @@ export function stepIndividual(
 /** The fields an individual shares with the top-level (focused) plant. */
 export type FocusFields = Pick<
   PlantSnapshot,
-  'species' | 'age' | 'height' | 'biomass' | 'waterStatus' | 'nutrientStatus' | 'growthRate' | 'lsystemProgress' | 'lsystemIterations' | 'tissue' | 'soil'
+  'species' | 'age' | 'height' | 'biomass' | 'waterStatus' | 'nutrientStatus' | 'growthRate' | 'lsystemProgress' | 'lsystemIterations' | 'phenology' | 'tissue' | 'soil'
 >
 
 export function focusFields(ind: Individual): FocusFields {
@@ -135,6 +149,7 @@ export function focusFields(ind: Individual): FocusFields {
     growthRate: ind.growthRate,
     lsystemProgress: ind.lsystemProgress,
     lsystemIterations: stageOf(ind.lsystemProgress),
+    phenology: ind.phenology,
     tissue: ind.tissue,
     soil: ind.soil,
   }
@@ -152,6 +167,7 @@ function withFocusFields(ind: Individual, f: FocusFields): Individual {
     nutrientStatus: f.nutrientStatus,
     growthRate: f.growthRate,
     lsystemProgress: f.lsystemProgress,
+    phenology: f.phenology,
     tissue: f.tissue,
     soil: f.soil,
   }
@@ -174,12 +190,18 @@ export interface GardenSnapshot extends PlantSnapshot {
  * against its own root zone. (The crystal is not part of the bed: it lives
  * in `gemStore` and runs on the same clock with its own step, `advanceCrystal`.) Selecting another plant does not change growth
  * or water consumption anywhere in the bed. Pure.
+ *
+ * A running climate moves on first, once for the whole bed, and its weather is what every
+ * plant then steps under. With manual weather (or none) `weather` is left as the user set it.
  */
 export function stepGarden(s: GardenSnapshot, days: number = PLANT_STEP_DAYS): GardenSnapshot {
-  const next = stepPlant(s, days)
+  const climate = s.climate && stepClimate(s.climate, days)
+  if (climate !== s.climate) s = { ...s, climate, weather: climateWeather(climate!, days) }
+  const season = seasonOf(climate)
+  const next = stepPlant(s, days, season)
   // one pass over the bed: the focus takes the fields `stepPlant` just advanced, the rest step on their own
   const plot = s.plot.map((ind) =>
-    ind.id === s.focusId ? withFocusFields(ind, next) : stepIndividual(ind, s.weather, s.soilProfile, days),
+    ind.id === s.focusId ? withFocusFields(ind, next) : stepIndividual(ind, s.weather, s.soilProfile, days, season),
   )
   return { ...next, plot, focusId: s.focusId }
 }

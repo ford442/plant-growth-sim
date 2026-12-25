@@ -5,6 +5,9 @@
 /** Scene position of the key `directionalLight`; it looks at the origin. Leaves turn towards it. */
 export const KEY_LIGHT_POSITION: readonly [number, number, number] = [8, 12, 5]
 
+/** Distance of the key light from the origin. A moving sun keeps it, so the shadow camera's near and far stay right. */
+export const KEY_LIGHT_DISTANCE = Math.hypot(...KEY_LIGHT_POSITION)
+
 /** Left, right, top and bottom of an orthographic shadow camera, scene units. */
 export interface ShadowRect {
   left: number
@@ -12,14 +15,6 @@ export interface ShadowRect {
   top: number
   bottom: number
 }
-
-const [LX, LY, LZ] = KEY_LIGHT_POSITION
-const L = Math.hypot(LX, LY, LZ)
-// the shadow camera's own axes: it looks from the light at the origin with +Y up
-const Z = [LX / L, LY / L, LZ / L]
-const XL = Math.hypot(Z[2], Z[0])
-const X = [Z[2] / XL, 0, -Z[0] / XL]
-const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]]
 
 /** Smallest half-width of a fitted frustum: a seedling a few centimetres tall. */
 const MIN_HALF = 0.05
@@ -29,13 +24,26 @@ const STEPS = 8
 /**
  * The tightest shadow frustum around the box `min`–`max`. The box's shadow on the ground
  * needs no extra room: it lies along the same light rays, so it projects onto the same
- * rectangle. Writes into `out` and returns it; allocation-free.
+ * rectangle. `light` is where the light stands (any distance, never straight overhead).
+ * Writes into `out` and returns it; allocation-free.
  */
 export function fitShadowRect(
   min: { x: number; y: number; z: number },
   max: { x: number; y: number; z: number },
   out: ShadowRect,
+  light: readonly [number, number, number] = KEY_LIGHT_POSITION,
 ): ShadowRect {
+  // the shadow camera's own axes: it looks from the light at the origin with +Y up
+  const l = Math.hypot(light[0], light[1], light[2])
+  const zx = light[0] / l
+  const zy = light[1] / l
+  const zz = light[2] / l
+  const xl = Math.hypot(zx, zz)
+  const xx = zz / xl
+  const xz = -zx / xl
+  const yx = zy * xz
+  const yy = zz * xx - zx * xz
+  const yz = -zy * xx
   let left = Infinity
   let right = -Infinity
   let bottom = Infinity
@@ -44,8 +52,8 @@ export function fitShadowRect(
     const x = k & 1 ? max.x : min.x
     const y = k & 2 ? max.y : min.y
     const z = k & 4 ? max.z : min.z
-    const u = x * X[0] + y * X[1] + z * X[2]
-    const v = x * Y[0] + y * Y[1] + z * Y[2]
+    const u = x * xx + z * xz
+    const v = x * yx + y * yy + z * yz
     if (u < left) left = u
     if (u > right) right = u
     if (v < bottom) bottom = v

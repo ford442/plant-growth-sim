@@ -1,24 +1,30 @@
-import { useEffect, useMemo } from 'react'
-import * as THREE from 'three'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import type * as THREE from 'three'
+import { createLeafMaterial } from './leafMaterial'
 import type { MorphedPlant } from './MorphedPlant'
 import { PlantLayers, type PlantDetail } from './PlantLayers'
-import { LEAF_PBR, type PlantColors } from './plantColors'
+import type { PlantColors } from './plantColors'
 import { useBarkMaterial } from './useBarkMaterial'
 
 interface Props {
   plant: MorphedPlant
   detail: PlantDetail
   colors: PlantColors
-  /** The TSL leaf when the view has one loaded; otherwise a standard material in `colors.leaf`. */
+  /** The TSL leaf when the view has one loaded; otherwise the classic one (`leafMaterial.ts`) in `colors.leaf`. */
   leafMaterial?: THREE.Material | null
   /** Hands the layers to the view, whose one `useFrame` keeps them up to date (null on unmount). */
   onLayers: (layers: PlantLayers | null) => void
 }
 
-/** One plant's branches and leaves. Meshes only: no frame callback and no store subscription. */
+/** One plant's branches, leaves and flowers. Meshes only: no frame callback and no store subscription. */
 export function PlantMeshes({ plant, detail, colors, leafMaterial = null, onLayers }: Props) {
   const layers = useMemo(() => new PlantLayers(plant, detail), [plant, detail])
   const bark = useBarkMaterial(colors, plant.twigRadius)
+  // built once; later colours are set on it
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const classic = useMemo(() => createLeafMaterial(colors.leaf), [])
+  useEffect(() => () => classic.dispose(), [classic])
+  useLayoutEffect(() => void classic.color.set(colors.leaf), [classic, colors.leaf])
   useEffect(() => {
     onLayers(layers)
     return () => {
@@ -33,12 +39,9 @@ export function PlantMeshes({ plant, detail, colors, leafMaterial = null, onLaye
         <primitive object={bark.material} attach="material" />
       </primitive>
       <primitive key={`l:${layers.leaves.uuid}`} object={layers.leaves}>
-        {leafMaterial ? (
-          <primitive object={leafMaterial} attach="material" />
-        ) : (
-          <meshStandardMaterial color={colors.leaf} side={THREE.DoubleSide} {...LEAF_PBR} />
-        )}
+        <primitive object={leafMaterial ?? classic} attach="material" />
       </primitive>
+      {layers.flowers && <primitive key={`f:${layers.flowers.uuid}`} object={layers.flowers} />}
     </>
   )
 }

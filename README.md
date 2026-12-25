@@ -12,6 +12,7 @@ A beautiful, educational, and scientifically grounded web app that lets you:
 - Watch plants grow over time using real botanical growth models
 - Zoom from **whole plant / forest scale** → **branch architecture** → **cellular tissue** → **root system in soil**
 - See **water flowing** from soil → roots → xylem → leaves (animated)
+- Watch a whole **year**: a seeded climate with a moving sun, storms and changing day length, and plants that bud, flower, turn colour leaf by leaf, drop their leaves and rest
 - Control weather and watch the plant respond (drought stress, optimal growth, cold dormancy, etc.)
 - Switch between species with different growth habits (trees, flowers, vines, grasses)
 - Export models / growth data
@@ -63,7 +64,7 @@ What the cells do:
 | **Cell cycle** | A cambial cell swells through G1 → S → G2 (its nucleus grows and changes shade), waits at a G2/M checkpoint, then runs mitosis: chromosomes condense, line up on the equator, split to the two faces, and a white **cell plate** grows across before the cell divides in two. |
 | **Periclinal division** | The inner daughter leaves as **xylem** and the outer stays cambial; every few divisions (species-dependent) the outer daughter becomes **phloem** instead. |
 | **Expansion and hardening** | New cells swell with turgor, then thicken their walls. Xylem dies as it matures: **vessels** empty into round water-filled pipes (blue) and **fibres** become dense and dark. Late small fibres get the thickest walls, which is what makes latewood dark. |
-| **Growth rings** | One 20-day season is one ring: big thin-walled earlywood cells first (wide vessels in ring-porous oak), small thick-walled latewood last, then a dormant gap in which the cambium rests. Pale lines mark the boundaries. |
+| **Growth rings** | One ring per simulated year, opened by the climate's spring and closed by its autumn (under manual weather, which has no year, a 20-day season stands in): big thin-walled earlywood cells first (wide vessels in ring-porous oak), small thick-walled latewood last, then a dormant gap in which the cambium rests. Pale lines mark the boundaries. |
 
 Weather drives it through the same inputs as the rest of the plant:
 
@@ -72,6 +73,20 @@ Weather drives it through the same inputs as the rest of the plant:
 - Wall hardening only needs warmth, so drought-stunted cells still harden: narrow, dense wood.
 
 The status strip under the viewport says in a sentence what the cambium is doing and why, with live meters for division, enlargement and the cell-cycle mix. The sidebar panel has the ring counts and a legend. Bamboo and fern are shown with the same model for comparison, but note that monocots and ferns have no vascular cambium (the panel says so).
+
+## Seasons (plant mode)
+
+A new session starts on 1 April in a temperate climate and the year runs from there: at the default speed (0.5 d/s) one takes about 12 minutes.
+
+| | |
+| --- | --- |
+| **Climate** | Four presets (temperate, mediterranean, tropical, continental). The sun's height and the length of the day come from latitude and date; temperature has seasons and a day/night swing; rain comes as storms; wind gusts. Seeded, so the same day always has the same weather at any speed. |
+| **Push the climate** | The weather sliders shift it: warmer or colder, more or less rain, light, humidity, wind. |
+| **Manual weather** | Sets the five values by hand, as before there were seasons: the calendar stops and every plant stays in full leaf. |
+| **Oak and rose** | Rest in winter until they have had enough cold, open their buds with the spring warmth, flower, turn leaf by leaf as the days shorten and cool, and drop their leaves. |
+| **Sunflower** | An annual: flowers in summer, goes to seed and dies. Replant it from the bed. |
+| **Ivy, fern, bamboo** | Evergreen; ivy flowers in autumn. |
+| **On screen** | The dial shows the date, the day's length and what the focused plant does next. At slow speeds the sun crosses the sky and night falls; at time-lapse speeds the light holds at mid-morning and follows the season only, so days do not flicker. Rain falls and splashes, and in the Roots view its wetting front sinks through the soil. |
 
 ## Roots view
 

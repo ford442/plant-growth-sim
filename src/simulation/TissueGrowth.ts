@@ -20,8 +20,9 @@
  *   - *wall maturation* (lignification) just needs warmth, so drought-stunted
  *     cells still harden — narrow, dense latewood-like rings.
  *
- * Time is the shared simulation clock in days. A growth ring is one
- * `SEASON_DAYS` season: big thin-walled earlywood cells (with wide vessels in
+ * Time is the shared simulation clock in days. A growth ring is one season. While a climate
+ * runs that is a year of its calendar ({@link TissueSeason}); under hand-set weather, which has
+ * no seasons, it is a stand-in of `SEASON_DAYS`: big thin-walled earlywood cells (with wide vessels in
  * ring-porous species) first, small thick-walled latewood fibres last, then a
  * dormant gap in which the cambium rests and the ring boundary forms.
  *
@@ -30,6 +31,8 @@
  * with `layoutFile` and paints the stem disc from `ringProfile`.
  */
 
+import type { SeasonInput } from './climate'
+import type { PhenologyState } from './phenology'
 import type { SpeciesId } from './species'
 
 // ---------------------------------------------------------------------------
@@ -38,7 +41,7 @@ import type { SpeciesId } from './species'
 
 /** Radial files simulated and drawn. Each is a column of cells of one lineage. */
 export const FILE_COUNT = 8
-/** One growth season = one ring, in simulation days. */
+/** One growth season = one ring, in simulation days, when no climate gives the real ones. */
 export const SEASON_DAYS = 20
 /** Tail of each season in which the cambium rests (ring boundary forms). */
 export const DORMANT_FRACTION = 0.12
@@ -269,6 +272,30 @@ export interface TissueState {
   rings: RingRecord[]
   /** Cambial divisions since the start, summed over files. */
   divisions: number
+  /** The climate's season at the last step; null under hand-set weather. */
+  calendar: TissueSeason | null
+  /**
+   * Current ring minus `seasonIndex(t)`. 0 for a stem that never saw a climate; it keeps the
+   * ring count continuous when the climate is switched on and off.
+   */
+  ringOffset: number
+}
+
+/** The time of the year as the cambium feels it. */
+export interface TissueSeason {
+  /** Counts winters: a new value starts a new ring. */
+  year: number
+  /** Position in the growing season, 0–1 (below 0 before it, above 1 after it). */
+  phase: number
+  /** The plant is at rest: the cambium does not divide, whatever the weather. */
+  dormant: boolean
+}
+
+/** The season for a plant's wood: the climate's calendar, and rest while the plant itself rests. */
+export function tissueSeason(season: SeasonInput | null, phenology: PhenologyState): TissueSeason | null {
+  if (!season) return null
+  const { stage } = phenology
+  return { year: season.ringYear, phase: season.ringPhase, dormant: stage === 'dormant' || stage === 'dead' }
 }
 
 export interface TissueInputs {
@@ -276,6 +303,8 @@ export interface TissueInputs {
   light: number // 0–1
   /** Plant water status, 0 (wilted) – 1 (turgid). */
   water: number
+  /** The climate's season, if there is one. */
+  season?: TissueSeason | null
 }
 
 const newRing = (index: number): RingRecord => ({
@@ -311,7 +340,7 @@ export function createTissueState(species: string = 'sunflower', seed = 20260820
     f.phloem.push(makeCell('phloem', 'sieve', 8, 8, 0, false, nextRand(f), 1))
     files.push(f)
   }
-  return { t: 0, files, rings: [newRing(0)], divisions: 0 }
+  return { t: 0, files, rings: [newRing(0)], divisions: 0, calendar: null, ringOffset: 0 }
 }
 
 // ---------------------------------------------------------------------------
@@ -368,6 +397,11 @@ export function cambialResponse(env: TissueInputs): CambialResponse {
 export const seasonPhase = (t: number) => (t % SEASON_DAYS) / SEASON_DAYS
 export const seasonIndex = (t: number) => Math.floor(t / SEASON_DAYS)
 export const isDormant = (phase: number) => phase >= 1 - DORMANT_FRACTION
+/** The ring being laid down now. */
+export const currentRing = (s: Pick<TissueState, 't' | 'ringOffset'>) => s.ringOffset + seasonIndex(s.t)
+/** Is the cambium at rest for the season? */
+export const isResting = (s: Pick<TissueState, 't' | 'calendar'>) =>
+  s.calendar ? s.calendar.dormant : isDormant(seasonPhase(s.t))
 /** 1 at the start of the season (earlywood), falling to 0 by late summer. */
 export const earlywoodness = (phase: number) => 1 - smoothstep(0.08, 0.62, phase)
 
@@ -382,7 +416,7 @@ export interface TissueStatus {
 export function tissueStatus(state: TissueState, env: TissueInputs): TissueStatus {
   const response = cambialResponse(env)
   let id: TissueStatusId
-  if (isDormant(seasonPhase(state.t))) id = 'dormant'
+  if (isResting(state)) id = 'dormant'
   else if (response.activity < ARREST_ACTIVITY) id = 'arrested'
   else if (response.activity < 0.6 || response.limiting !== 'none') id = 'slowed'
   else id = 'active'
@@ -441,23 +475,30 @@ export function stepTissue(
   }
 
   let t = state.t
+  const calendar = env.season ?? null
+  let ringOffset = state.ringOffset
+  // a winter has passed since the last step: the climate's ring count moves on by one
+  const turn = calendar && state.calendar && calendar.year > state.calendar.year ? 1 : 0
+  const calendarRing = currentRing(state) + turn
   let remaining = days
   while (remaining > 1e-9) {
     const h = Math.min(remaining, SUBSTEP_DAYS)
     t += h
     remaining -= h
 
-    const ring = seasonIndex(t)
+    // the climate's rings are held still against the stand-in seasons `t` goes on counting
+    if (calendar) ringOffset = calendarRing - seasonIndex(t)
+    const ring = ringOffset + seasonIndex(t)
     while (ctx.rings.length <= ring) ctx.rings.push(newRing(ctx.rings.length))
-    const phase = (t - ring * SEASON_DAYS) / SEASON_DAYS
+    const phase = calendar ? calendar.phase : (t - seasonIndex(t) * SEASON_DAYS) / SEASON_DAYS
     ctx.ring = ring
-    ctx.dormant = isDormant(phase)
+    ctx.dormant = calendar ? calendar.dormant : isDormant(phase)
     ctx.early = earlywoodness(phase)
 
     for (const f of files) stepFile(f, ctx, h)
   }
 
-  return { t, files, rings: ctx.rings, divisions: ctx.divisions }
+  return { t, files, rings: ctx.rings, divisions: ctx.divisions, calendar, ringOffset }
 }
 
 function cloneFile(f: RadialFile): RadialFile {
@@ -669,7 +710,7 @@ export function ringProfile(state: TissueState): RingBand[] {
     }
   }
   const files = state.files.length
-  const current = seasonIndex(state.t)
+  const current = currentRing(state)
   const out: RingBand[] = []
   let r = PRIMARY_RADIUS
   for (let i = 0; i < n; i++) {
@@ -730,7 +771,7 @@ export function stemMetrics(state: TissueState, profile: RingBand[] = ringProfil
   const phloemWidth = phloem / files
   const stemRadius =
     xylemRadius + cambium / files + phloemWidth + CORTEX_CELLS * CORTEX_SIZE + EPIDERMIS_SIZE
-  const ringsComplete = seasonIndex(state.t)
+  const ringsComplete = currentRing(state)
   const last = ringsComplete > 0 ? profile[ringsComplete - 1] : undefined
   return {
     xylemRadius,

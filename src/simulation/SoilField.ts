@@ -360,6 +360,8 @@ export interface SoilPlant {
   growth: number
   /** Respiration activity 0–1 (warmth × turgor); drives rhizosphere CO₂. */
   activity: number
+  /** Working leaf area 0–1 (default 1): a bare or withered plant transpires next to nothing. */
+  canopy?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -751,7 +753,7 @@ export function stepSoil(
     // demand over the slice: per-area transpiration × the width the canopy shades
     const size = Math.min(1.6, 0.35 + plant.biomass * 0.6)
     const canopyCols = (2 * rootSpread(root, rootDepth) * Math.min(1, size)) / CELL_W
-    const demand = DEMAND * size * clamp01(weather.light) * vpd * canopyCols
+    const demand = DEMAND * size * clamp01(weather.light) * vpd * canopyCols * (plant.canopy ?? 1)
     let potential = 0
     pot.fill(0)
     const band = (p.fieldCapacity - WILT) || 0.3

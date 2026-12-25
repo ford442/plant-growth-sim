@@ -6,6 +6,7 @@ import {
   LEAF_STRIDE,
   MAX_ITERATIONS,
   createMorphBuilder,
+  leafBirth,
   sampleEndThickness,
   sampleLeaves,
   sampleSegments,
@@ -17,12 +18,15 @@ import { createBranchGeometry } from './branchGeometry'
 import { RADIUS_PER_THICKNESS, branchDetail, writeBranchMatrices, writeBranchShapes, type BranchDetail } from './branchMatrix'
 import { foliageScale } from './heroScale'
 import { LEAF_LENGTH, createLeafGeometry, leafRows } from './leafGeometry'
-import { writeLeafMatrices } from './leafMatrix'
+import { LEAF_DRAWS } from './leafDraws'
+import { SUN_DIRECTION, writeLeafMatrices } from './leafMatrix'
 import { buildClusters, type PlantClusters } from './plantClusters'
 import { MAX_FOLD } from './plantLod'
 
 /** Re-posing is skipped when the factor moved less than this (stalled growth costs nothing). */
 const T_EPSILON = 1e-4
+/** Leaves are turned again once the light has moved this far (about 2°), so a crossing sun is not a re-pose a frame. */
+const LIGHT_COS = Math.cos((2 * Math.PI) / 180)
 
 /**
  * The drawable form of one L-system morph: the instance matrices, tapers and girths of
@@ -63,6 +67,14 @@ export class MorphedPlant {
    * whose rank is a multiple of `k`, so a coarser set is always a subset of a finer one.
    */
   readonly leafRanks: Uint8Array
+  /**
+   * {@link LEAF_DRAWS} uniform draws per leaf, from the plant's seed and the leaf's key, so they
+   * stay with the leaf from one generation to the next: its place in the order leaves turn and
+   * fall in, its hue, its shade (`leafAppearance.ts`).
+   */
+  readonly leafDraws: Float32Array
+  /** The leaves whose shoots flower first: the plant's tip, then the oldest shoots (`flowers.ts`). */
+  readonly flowerSites: Int32Array
 
   readonly clusters: PlantClusters
   /** Box of each cluster in the current pose, branches and leaves: min x, y, z, max x, y, z. */
@@ -78,6 +90,9 @@ export class MorphedPlant {
   leafLength = 0
   /** Counts re-poses, so a view knows when what it copied is stale. */
   version = 0
+
+  /** Unit vector towards the light the leaves are turned to, in the plant's own axes. */
+  readonly light: [number, number, number] = [0, 0, 0]
 
   private readonly def: LSystemDef
   private readonly morph: LSystemMorph
@@ -114,14 +129,43 @@ export class MorphedPlant {
     this.leafPose = new Float32Array(morph.leafCount * LEAF_STRIDE)
     this.leafRanks = Uint8Array.from({ length: morph.leafCount }, (_, j) => Math.floor(hash01(j) * MAX_FOLD))
 
+    this.leafDraws = new Float32Array(morph.leafCount * LEAF_DRAWS)
+    for (let j = 0; j < morph.leafCount; j++) {
+      for (let k = 0; k < LEAF_DRAWS; k++) {
+        this.leafDraws[j * LEAF_DRAWS + k] = hash01((Math.imul(morph.leafKey[j] ^ seed, 0x9e3779b1) + Math.imul(k + 1, 0x5bd1e995)) | 0)
+      }
+    }
+    this.flowerSites = flowerSites(morph.leafKey, this.leafDraws)
+
     this.clusters = buildClusters(morph.segmentParent, morph.leafSegment)
     this.clusterBounds = new Float32Array(this.clusters.count * 6)
   }
 
-  /** Pose the plant `t ∈ [0, 1]` of the way from `stage` to `stage + 1`. */
-  setMorph(t: number): void {
+  /**
+   * Pose the plant `t ∈ [0, 1]` of the way from `stage` to `stage + 1`, its leaves turned to
+   * `light` (a unit vector towards it, in the plant's own axes). Leaves already within a couple of
+   * degrees of it are left alone unless `exact`, so the pose may depend on where the light has
+   * been: a file that has to come out the same every time asks for `exact`.
+   */
+  setMorph(t: number, light: readonly [number, number, number] = SUN_DIRECTION, exact = false): void {
     const k = this.morph.isStatic ? 0 : Math.min(1, Math.max(0, t))
-    if (k === this.lastT || (Math.abs(k - this.lastT) < T_EPSILON && k !== 0 && k !== 1)) return
+    const [lx, ly, lz] = this.light
+    const turned = exact
+      ? light[0] !== lx || light[1] !== ly || light[2] !== lz
+      : light[0] * lx + light[1] * ly + light[2] * lz < LIGHT_COS
+    const still = k === this.lastT || (Math.abs(k - this.lastT) < T_EPSILON && k !== 0 && k !== 1)
+    if (still && !turned) return
+    if (turned) {
+      this.light[0] = light[0]
+      this.light[1] = light[1]
+      this.light[2] = light[2]
+    }
+    if (still) {
+      // only the light moved: a leaf rolls about its own heading, so no box changes
+      this.writeLeaves(foliageScale(this.top))
+      this.version++
+      return
+    }
     this.lastT = k
 
     sampleSegments(this.morph, k, this.segmentPose)
@@ -135,9 +179,13 @@ export class MorphedPlant {
     this.measureBranches()
     const foliage = foliageScale(this.top)
     this.leafLength = 0.16 * this.leaf.size * LEAF_LENGTH * foliage // 0.16: the middle of the turtle's size band
-    writeLeafMatrices(this.leafPose, this.leafCount, this.leafMatrices.array as Float32Array, undefined, foliage)
+    this.writeLeaves(foliage)
     this.measureLeaves(foliage)
     this.version++
+  }
+
+  private writeLeaves(foliage: number): void {
+    writeLeafMatrices(this.leafPose, this.leafCount, this.leafMatrices.array as Float32Array, this.light, foliage)
   }
 
   /** One pass over the posed segments: every cluster's box, and the top of the stem. */
@@ -215,6 +263,20 @@ export class MorphedPlant {
 
   /** Nothing to release: the geometry is shared and the buffers are plain typed arrays. */
   dispose(): void {}
+}
+
+/** No plant shows more flowers than this. */
+const MAX_FLOWER_SITES = 96
+
+/**
+ * Leaves in the order their shoots flower: oldest shoot first (a leaf sits at its shoot's tip,
+ * and the oldest are the tips of the main boughs), seeded among shoots of one age. New shoots
+ * only ever join the end, so a flower stays where it opened as the plant grows on.
+ */
+function flowerSites(keys: Uint32Array, draws: Float32Array): Int32Array {
+  const order = Array.from(keys, (_, j) => j)
+  order.sort((a, b) => leafBirth(keys[a]) - leafBirth(keys[b]) || draws[a * LEAF_DRAWS + 1] - draws[b * LEAF_DRAWS + 1] || a - b)
+  return Int32Array.from(order.slice(0, MAX_FLOWER_SITES))
 }
 
 // --- shared branch cylinder ---------------------------------------------------

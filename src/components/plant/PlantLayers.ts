@@ -1,5 +1,9 @@
 import * as THREE from 'three'
-import { SUN_DIRECTION } from './leafMatrix'
+import type { SpeciesId } from '../../simulation/species'
+import { FLOWERS, FLOWER_PBR, flowerStep, getFlowerGeometry, writeFlowers } from './flowers'
+import { hasFallen, isSummer, leafTurn, leafUnfold, seasonLook, writeLeafPigment, type SeasonLook } from './leafAppearance'
+import { SUN_DIRECTION, writeLeafMatrix } from './leafMatrix'
+import { LEAF_DRAWS } from './leafDraws'
 import { getBranchGeometry, getLeafGeometry, type MorphedPlant } from './MorphedPlant'
 import { leafFold, levelUnits, lodLevel, type PlantLodConfig } from './plantLod'
 
@@ -13,6 +17,8 @@ export interface PlantView {
   coordinateSystem: THREE.CoordinateSystem
   /** Pixels a length of 1 covers at distance 1, straight ahead. */
   pixels: number
+  /** Unit vector towards the key light: where the shadows on the ground fall from. */
+  sun: THREE.Vector3
 }
 
 export const createView = (): PlantView => ({
@@ -20,6 +26,7 @@ export const createView = (): PlantView => ({
   viewProjection: new THREE.Matrix4(),
   coordinateSystem: THREE.WebGLCoordinateSystem,
   pixels: 1,
+  sun: new THREE.Vector3(...SUN_DIRECTION),
 })
 
 /** Read the camera into `view`. `height` is the viewport's height in CSS pixels. */
@@ -63,28 +70,44 @@ const box = new THREE.Box3()
  * export and every other view still have all of it.
  *
  * A bough that is out of the picture is kept while its **shadow** on the ground is in it.
+ *
+ * The season (`SeasonLook`) is applied in that copy too: a leaf that has fallen is left out,
+ * one still unfolding is drawn smaller, and one that has turned carries its colour in the
+ * `leafSeason` attribute. Flowers are a third mesh, whose geometry is the step the bloom is at.
  */
 export class PlantLayers {
   readonly plant: MorphedPlant
   readonly branches: THREE.InstancedMesh
   readonly leaves: THREE.InstancedMesh
+  /** Null for a species that does not flower. */
+  readonly flowers: THREE.InstancedMesh | null
 
   private readonly taper: THREE.InstancedBufferAttribute
   private readonly girth: THREE.InstancedBufferAttribute
   private readonly leafId: THREE.InstancedBufferAttribute
+  /** Linear r, g, b of the pigment and how far it covers the green, per drawn leaf (`writeLeafPigment`). */
+  private readonly leafSeason: THREE.InstancedBufferAttribute
+  /** Brightness of each drawn leaf, about 1; it stays with the leaf. */
+  private readonly leafTone: THREE.InstancedBufferAttribute
   /** LOD level per cluster, `HIDDEN` when culled: what the draw buffers were filled for. */
   private readonly held: Int16Array
   private heldVersion = -1
   private heldLod: PlantLodConfig | null = null
+  private heldSeason = ''
+  /** Full leaf, no flowers: what a view that knows no seasons draws. */
+  private readonly summer: SeasonLook
 
   constructor(plant: MorphedPlant, detail: PlantDetail) {
     this.plant = plant
     const segments = Math.max(1, plant.segmentCount)
     const leaves = Math.max(1, plant.leafCount)
-    const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(size), 1).setUsage(THREE.DynamicDrawUsage)
+    const dynamic = (count: number, size = 1) =>
+      new THREE.InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage)
     this.taper = dynamic(segments)
     this.girth = dynamic(segments)
     this.leafId = dynamic(leaves)
+    this.leafSeason = dynamic(leaves, 4)
+    this.leafTone = dynamic(leaves)
 
     // clones: the per-instance attributes belong to this plant, and disposing one plant's geometry must not touch another's
     const sides = Math.min(detail.branchSides, plant.branchSides)
@@ -93,26 +116,34 @@ export class PlantLayers {
     cylinder.setAttribute('girth', this.girth)
     const blade = getLeafGeometry(plant.leaf, Math.min(detail.leafRows, plant.leafRows)).clone()
     blade.setAttribute('leafId', this.leafId)
+    blade.setAttribute('leafSeason', this.leafSeason)
+    blade.setAttribute('leafTone', this.leafTone)
 
     this.branches = instanced('branches', cylinder, segments)
     this.leaves = instanced('leaves', blade, leaves)
+    const species = plant.key.split(':')[0] as SpeciesId
+    this.summer = seasonLook(species)
+    const flower = FLOWERS[species]
+    this.flowers = flower && instanced('flowers', getFlowerGeometry(species, 0), flower.count)
+    if (this.flowers) this.flowers.material = new THREE.MeshStandardMaterial({ name: 'flower', vertexColors: true, side: THREE.DoubleSide, ...FLOWER_PBR })
     this.held = new Int16Array(plant.clusters.count).fill(HIDDEN)
   }
 
   /**
    * Bring the draw buffers up to date with the plant's pose and this view. `world` is the
-   * plant's matrix (a uniform scale, a turn and the sway). Returns whether anything was rewritten.
+   * plant's matrix (a uniform scale, a turn and the sway), `season` how it looks at this time
+   * of the year. Returns whether anything was rewritten.
    */
-  update(view: PlantView, world: THREE.Matrix4, lod: PlantLodConfig): boolean {
+  update(view: PlantView, world: THREE.Matrix4, lod: PlantLodConfig, season: SeasonLook = this.summer): boolean {
     const { plant, held } = this
     const bounds = plant.clusterBounds
     // everything is tested in plant units: planes and eye come to the plant, not its boxes to the world
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.viewProjection, world), view.coordinateSystem)
     matrix.copy(world).invert()
     eye.copy(view.eye).applyMatrix4(matrix)
-    sun.set(SUN_DIRECTION[0], SUN_DIRECTION[1], SUN_DIRECTION[2]).transformDirection(matrix)
+    sun.copy(view.sun).transformDirection(matrix)
 
-    let stale = this.heldVersion !== plant.version || this.heldLod !== lod
+    let stale = this.heldVersion !== plant.version || this.heldLod !== lod || this.heldSeason !== season.key
     for (let c = 0; c < plant.clusters.count; c++) {
       const o = c * 6
       box.min.set(bounds[o], bounds[o + 1], bounds[o + 2])
@@ -128,11 +159,12 @@ export class PlantLayers {
     if (!stale) return false
     this.heldVersion = plant.version
     this.heldLod = lod
-    this.fill(lod)
+    this.heldSeason = season.key
+    this.fill(lod, season)
     return true
   }
 
-  private fill(lod: PlantLodConfig): void {
+  private fill(lod: PlantLodConfig, season: SeasonLook): void {
     const { plant, held } = this
     const { count, segmentStart, leafStart } = plant.clusters
     const from = plant.branchMatrices.array as Float32Array
@@ -142,6 +174,10 @@ export class PlantLayers {
     const leafFrom = plant.leafMatrices.array as Float32Array
     const leafTo = this.leaves.instanceMatrix.array as Float32Array
     const leafId = this.leafId.array as Float32Array
+    const pigment = this.leafSeason.array as Float32Array
+    const tone = this.leafTone.array as Float32Array
+    const draws = plant.leafDraws
+    const summer = isSummer(season)
 
     let n = 0
     let m = 0
@@ -164,7 +200,12 @@ export class PlantLayers {
       for (let j = leafStart[c]; j < leafStart[c + 1]; j++) {
         if ((plant.leafRanks[j] & (fold - 1)) !== 0) continue
         if (leafFrom[j * 16 + 4] === 0 && leafFrom[j * 16 + 5] === 0 && leafFrom[j * 16 + 6] === 0) continue // not unfolded yet
-        copyMatrix(leafFrom, j, leafTo, m)
+        const d = j * LEAF_DRAWS
+        if (summer) {
+          copyMatrix(leafFrom, j, leafTo, m)
+          pigment[m * 4 + 3] = 0
+        } else if (!this.seasonalLeaf(j, m, season)) continue
+        tone[m] = 0.88 + 0.24 * draws[d + 2]
         if (fold > 1) for (let k = m * 16; k < m * 16 + 11; k++) leafTo[k] *= grow
         leafId[m] = j
         m++
@@ -176,6 +217,29 @@ export class PlantLayers {
     upload(this.girth, n)
     show(this.leaves, m)
     upload(this.leafId, m)
+    upload(this.leafSeason, m)
+    upload(this.leafTone, m)
+
+    const { flowers } = this
+    if (!flowers) return
+    if (season.bloom !== null) flowers.geometry = getFlowerGeometry(season.species, flowerStep(season.bloom))
+    show(flowers, writeFlowers(plant, season, flowers.instanceMatrix.array as Float32Array, plant.light))
+  }
+
+  /** Leaf `j` of the plant as it is this season, written as instance `m`. False: it is not there. */
+  private seasonalLeaf(j: number, m: number, season: SeasonLook): boolean {
+    const { plant } = this
+    const from = plant.leafMatrices.array as Float32Array
+    const to = this.leaves.instanceMatrix.array as Float32Array
+    const d = j * LEAF_DRAWS
+    const order = plant.leafDraws[d]
+    if (hasFallen(order, season.shed)) return false
+    const unfold = leafUnfold(order, season.leaf)
+    if (unfold < 0.02) return false
+    const turn = leafTurn(order, season.senescence)
+    writeSeasonalLeaf(to, m * 16, from, j * 16, season, turn, unfold, plant.light)
+    writeLeafPigment(this.leafSeason.array as Float32Array, m * 4, season, turn, unfold, plant.leafDraws[d + 1], plant.leafDraws[d + 2])
+    return true
   }
 
   dispose(): void {
@@ -183,7 +247,49 @@ export class PlantLayers {
       mesh.geometry.dispose()
       mesh.dispose()
     }
+    if (this.flowers) {
+      ;(this.flowers.material as THREE.Material).dispose() // its geometry is shared
+      this.flowers.dispose()
+    }
   }
+}
+
+/**
+ * Copy one leaf's matrix from `from` to `to` as the season has it: smaller while it unfolds,
+ * shrunken and hanging once it has withered. Shared with the GLB export.
+ */
+export function writeSeasonalLeaf(
+  to: Float32Array,
+  o: number,
+  from: ArrayLike<number>,
+  i: number,
+  season: SeasonLook,
+  turn: number,
+  unfold: number,
+  light: readonly [number, number, number],
+): void {
+  const hang = season.palette.droop * Math.max(0, turn - 0.4) * 1.6
+  if (hang > 0) {
+    const size = Math.hypot(from[i + 4], from[i + 5], from[i + 6]) || 1
+    // rolled back to the light about its new heading
+    writeLeafMatrix(
+      to,
+      o,
+      from[i + 12],
+      from[i + 13],
+      from[i + 14],
+      from[i + 4] / size,
+      from[i + 5] / size - 2 * hang,
+      from[i + 6] / size,
+      size * unfold * (1 - 0.3 * hang),
+      light[0],
+      light[1],
+      light[2],
+    )
+    return
+  }
+  for (let k = 0; k < 16; k++) to[o + k] = from[i + k]
+  if (unfold < 1) for (let k = 0; k < 11; k++) to[o + k] *= unfold
 }
 
 /** Where the light throws `b` on the ground (y = 0), as a box. Overwrites `b`. */

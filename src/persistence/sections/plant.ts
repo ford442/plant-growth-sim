@@ -17,14 +17,17 @@ import {
   obj,
   range,
   arr,
+  defaulted,
   SnapshotError,
   type Guard,
 } from '../guard'
 import {
+  climateState,
   history,
   individual,
   individualId,
   journal,
+  phenologyState,
   soilProfileId,
   soilState,
   speciesId,
@@ -34,6 +37,8 @@ import {
 import type { SnapshotSection } from '../section'
 import { snapshotOf, useSimStore, type SimState } from '../../stores/simStore'
 import { STEPS_PER_DAY, stepSession, type PlantSession } from '../../simulation/plantSession'
+import { MANUAL_CLIMATE } from '../../simulation/climate'
+import { IN_LEAF } from '../../simulation/phenology'
 import { stageOf } from '../../simulation/LSystemMorph'
 import type { SoilState } from '../../simulation/SoilField'
 import type { TissueState } from '../../simulation/TissueGrowth'
@@ -42,7 +47,7 @@ import type { Individual } from '../../simulation/plot'
 /** The store's state fields (no actions), as a snapshot holds them. */
 export type PlantData = Omit<
   SimState,
-  'setSpecies' | 'setFocus' | 'replantFocus' | 'tick' | 'reset' | 'setWeather' | 'setSoilProfile' | 'tissue' | 'soil'
+  'setSpecies' | 'setFocus' | 'replantFocus' | 'tick' | 'reset' | 'setWeather' | 'setClimate' | 'startSeasons' | 'setSoilProfile' | 'tissue' | 'soil'
 > & {
   tissue: TissueState | 'focus'
   soil: SoilState | 'focus'
@@ -61,6 +66,9 @@ const plantData = obj<PlantData>({
   journal,
   history,
   weather,
+  // absent in a save from before the seasons: weather set by hand, every plant in leaf
+  climate: defaulted(climateState, MANUAL_CLIMATE),
+  phenology: defaulted(phenologyState, IN_LEAF),
   age: num,
   height: num,
   biomass: num,
