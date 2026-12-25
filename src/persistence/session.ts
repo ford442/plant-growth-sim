@@ -13,10 +13,12 @@
  * A new session starts on 1 April with the climate running (`simStore.startSeasons`).
  *
  * Autosave writes the whole snapshot to localStorage every {@link AUTOSAVE_MS} of wall
- * time and when the page is hidden. A save that will not read is moved aside
+ * time and when the page is hidden. With the sim in its worker, the worker writes the plant
+ * section (the store holds only a mirror, `worker/frame.ts`); a page that is closing uses the
+ * last one it got. A save that will not read is moved aside
  * (`plantlab.session.broken`) with an error toast, and the app starts fresh.
  */
-import { SnapshotError, applySnapshot, importSnapshot, messageOf, readSnapshot, serializeSnapshot, toSnapshot } from './snapshot'
+import { SnapshotError, applySnapshot, importSnapshot, messageOf, readSnapshot, serializeSnapshot, sessionText } from './snapshot'
 import { buildShareParam, readShareParam, replayRecipe, shareUrl } from './shareLink'
 import { STEPS_PER_DAY } from '../simulation/plantSession'
 import { capturePng } from '../rendering/capture'
@@ -25,6 +27,7 @@ import { useSessionStore } from '../stores/sessionStore'
 import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { toastError, toastInfo } from '../stores/toastStore'
+import { simWorker, simWorkerReady } from '../worker/start'
 
 export const STORAGE_KEY = 'plantlab.session'
 export const BACKUP_KEY = 'plantlab.session.previous'
@@ -49,11 +52,12 @@ function storage(): Storage | null {
 let autosaveStop: (() => void) | null = null
 let quotaWarned = false
 
-/** Write the session to localStorage now. False if it could not be written. */
+/** Write the session to localStorage now, its plant section as the sim worker last gave it. False if it could not be written. */
 export function saveNow(store: Storage | null = storage()): boolean {
   if (!store) return false
   try {
-    store.setItem(STORAGE_KEY, serializeSnapshot(toSnapshot()))
+    const plant = simWorker()?.lastSaved
+    store.setItem(STORAGE_KEY, sessionText(plant ? { plant } : {}))
     return true
   } catch (e) {
     if (!quotaWarned) {
@@ -64,14 +68,26 @@ export function saveNow(store: Storage | null = storage()): boolean {
   }
 }
 
+/** Get the plant section from the sim worker (if it runs there), then {@link saveNow}. */
+async function autosave(): Promise<void> {
+  try {
+    await simWorker()?.save()
+  } catch {
+    // it could not, or has just stopped: save what the page has
+  }
+  if (autosaveStop) saveNow()
+}
+
 /** Save every {@link AUTOSAVE_MS} and when the page is hidden. Returns the function that stops it. */
 export function startAutosave(): () => void {
   autosaveStop?.()
   const timer = setInterval(() => {
-    if (document.visibilityState === 'visible') saveNow()
+    if (document.visibilityState === 'visible') void autosave()
   }, AUTOSAVE_MS)
   const onHide = () => {
-    if (document.visibilityState === 'hidden') saveNow()
+    if (document.visibilityState !== 'hidden') return
+    saveNow() // at once, in case the page never gets another turn
+    void autosave()
   }
   const onPageHide = () => saveNow()
   document.addEventListener('visibilitychange', onHide)
@@ -161,7 +177,7 @@ export async function openShareParam(param: string): Promise<void> {
       return
     }
     const { recipe } = payload
-    await replayRecipe(recipe, { onProgress: (p) => useSessionStore.getState().setReplay(p) })
+    await replayRecipe(recipe, { onProgress: (p) => useSessionStore.getState().setReplay(p), worker: await simWorkerReady() })
     useModeStore.getState().setMode('plant')
     // paused on the shared day, so what opens is exactly what was shared
     toastInfo(`Opened a shared plant bed, re-grown ${Math.floor(recipe.steps / STEPS_PER_DAY)} days from its seeds. Paused on that day: press Play to keep growing.`)
@@ -172,7 +188,6 @@ export async function openShareParam(param: string): Promise<void> {
     useSessionStore.getState().setReplay(null)
   }
 }
-
 // ---------------------------------------------------------------------------
 // User actions
 // ---------------------------------------------------------------------------
@@ -191,9 +206,18 @@ function downloadBlob(blob: Blob, name: string): void {
 }
 
 /** Download the session as `.plantlab.json`. */
-export function downloadSnapshot(now = new Date()): void {
-  const text = serializeSnapshot(toSnapshot(now))
-  downloadBlob(new Blob([text], { type: 'application/json' }), `session-${fileStamp(now)}.plantlab.json`)
+export async function downloadSnapshot(now = new Date()): Promise<void> {
+  try {
+    await simWorker()?.pull()
+  } catch (e) {
+    toastError(`Could not save the session: ${messageOf(e)}`)
+    return
+  }
+  const text = sessionText({}, now)
+  downloadBlob(
+    new Blob([text], { type: 'application/json' }),
+    `session-${fileStamp(now)}.plantlab.json`, // check this name, see below
+  )
 }
 
 /** Download a picture of the 3D view. */
@@ -221,6 +245,7 @@ export async function importSnapshotFile(file: File): Promise<boolean> {
 /** Put a share link on the clipboard (or show it, where the clipboard is not available). */
 export async function copyShareLink(): Promise<void> {
   try {
+    await simWorker()?.pull()
     const { param, kind } = await buildShareParam()
     const url = shareUrl(param)
     const note = kind === 'recipe' ? 'It re-grows the plant bed from its seeds when opened.' : 'It holds the whole session.'

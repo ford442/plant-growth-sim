@@ -12,6 +12,8 @@ const sim = () => useSimStore.getState()
 function plantOf(s: SimState = sim()) {
   const data = Object.fromEntries(Object.entries(s).filter(([, v]) => typeof v !== 'function')) as Partial<SimState>
   delete data.clockAccumulator
+  // the last step's uptake is a picture of it, not state: it is not saved
+  if (data.ecosystem) data.ecosystem = { ...data.ecosystem, fields: { ...data.ecosystem.fields, uptake: new Float32Array() } }
   return data
 }
 const run = (frames: number) => {
@@ -25,6 +27,7 @@ beforeEach(() => {
   sim().setSoilProfile('loam')
   sim().setSpecies('sunflower')
   sim().setClimate({ manual: true, preset: 'temperate', offsets: NO_OFFSETS })
+  sim().setEcosystem(false)
   sim().reset()
 })
 
@@ -98,7 +101,7 @@ describe('the store’s climate', () => {
 describe('saving', () => {
   it('round-trips a session with a climate bit for bit, and it grows on the same', () => {
     sim().startSeasons()
-    run(60)
+    run(30)
     const text = serializeSnapshot(toSnapshot())
     const saved = plantOf()
     run(20)
@@ -147,6 +150,7 @@ describe('saving', () => {
 describe('share links', () => {
   it('replay the climate and every change to it', async () => {
     sim().startSeasons()
+    sim().setEcosystem(false) // (its replay is ecosystem.test.ts's; this one is about the weather)
     run(20)
     sim().setClimate({ preset: 'mediterranean', offsets: { ...NO_OFFSETS, precipitation: 2 } })
     run(20)

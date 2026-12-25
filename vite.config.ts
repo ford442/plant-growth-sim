@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -29,6 +30,12 @@ export default defineConfig({
   server: {
     port: 5173,
     open: true,
+  },
+  // the soil kernel's wasm module is loaded inside the sim worker, as its own chunk
+  worker: { format: 'es' },
+  test: {
+    // long simulated runs share the cores (the golden garden alone holds one for ~20 s)
+    testTimeout: 20_000,
   },
   build: {
     target: 'esnext', // Intentional bundle target, independent of TypeScript's ES2022 target.

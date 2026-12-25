@@ -1394,6 +1394,7 @@
 
 /* Bed (plot) list */
 .bed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.bed-panel .bed-list { max-height: 15rem; overflow-y: auto; }
 .bed-row {
   width: 100%; display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center;
   padding: 5px 8px; background: #0f1a0f; border: 1px solid #1f331f; border-radius: 6px;
@@ -1512,3 +1513,34 @@
 .climate-today { margin-bottom: 0.7rem; }
 .climate-push { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 .climate-push .soil-chip:disabled { opacity: 0.4; cursor: default; }
+
+/* ------------------------------------------------------------------------ */
+/* Garden view: the ecosystem's panel                                       */
+/* ------------------------------------------------------------------------ */
+.garden-panel { display: flex; flex-direction: column; gap: 0.6rem; }
+.garden-panel h3 { margin-bottom: 0.1rem; }
+.garden-focus { display: flex; flex-direction: column; gap: 0.4rem; }
+.garden-line { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.7rem; color: #8aaa8a; }
+.btn.small { padding: 0.2rem 0.55rem; font-size: 0.68rem; flex: none; }
+.garden-log { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.68rem; color: #a8c8a8; }
+.garden-log li { display: flex; justify-content: space-between; gap: 0.5rem; }
+
+.population { padding-top: 0.5rem; border-top: 1px solid #1a2a1a; font-size: 0.68rem; color: #8aaa8a; }
+.population-head { display: flex; justify-content: space-between; margin-bottom: 0.25rem; }
+.population-head span:last-child { font-variant-numeric: tabular-nums; }
+.population-rows { border-radius: 4px; }
+.population-rows:focus-visible { outline: 1px solid #6fbf6f; outline-offset: 2px; }
+.population-row { display: grid; grid-template-columns: 4.6rem 1fr 1.4rem; align-items: center; gap: 0.4rem; }
+.population-row b { color: #d4ecd4; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.population-row svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.population-name { text-transform: capitalize; }
+.population-line { fill: none; stroke: #4caf6e; stroke-width: 1.6; stroke-linejoin: round; }
+.population-base { stroke: #22362a; stroke-width: 1; }
+.population-hair { stroke: #6f9a6f; stroke-width: 0.8; }
+.population-dot { fill: #4caf6e; stroke: #101810; stroke-width: 1.2; }
+.population-table { margin-top: 0.3rem; }
+.population-table summary { cursor: pointer; color: #6f9a6f; }
+.population-table[open] { max-height: 12rem; overflow: auto; }
+.population-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.population-table th, .population-table td { text-align: right; padding: 0.1rem 0.2rem; font-weight: 400; }
+.population-table thead th { text-transform: capitalize; color: #6f9a6f; }

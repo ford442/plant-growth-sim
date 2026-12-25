@@ -14,29 +14,23 @@
  */
 import { PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
-import { SPECIES_PHYSIOLOGY, createPhysiology, followSoil, growthFactors, stepPhysiology, type PhysiologyState } from './physiology'
-import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
+import { followSoil, growthFactors, stepPhysiology } from './physiology'
+import { rootField, rootSystem, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
-import { createTissueState, stepTissue, tissueSeason, type TissueState } from './TissueGrowth'
+import { stepTissue, tissueSeason, type TissueInputs } from './TissueGrowth'
 import type { WeatherState } from '../stores/simStore'
 import { climateWeather, seasonOf, stepClimate, type SeasonInput } from './climate'
-import { leafArea, plantedPhenology } from './phenology'
+import { leafArea } from './phenology'
+import { createIndividual, type Individual } from './individual'
+import { addForcing, airDryness, isDue, PURE_ENGINE, settle, shaded, stepMember, type EcosystemState, type SoilEngine } from './ecosystem/ecosystem'
+import { sliceWater } from './ecosystem/section'
+
+export type { Individual }
 
 /** Tissue seed of the first slot: the same as `createTissueState`'s default, so the focus starts as before. */
 export const FIRST_SEED = 20260820
-
-export interface Individual extends PhysiologyState {
-  id: string
-  seed: number
-  /** Position in the bed, metres (macro view units). */
-  x: number
-  z: number
-  /** Rotation about the stem, radians (from the seed). */
-  yaw: number
-  age: number // days since it was planted
-  tissue: TissueState
-  soil: SoilState
-}
+/** Nodule seed of a plant's soil slice, if not its own seed: the first slot has always had `createSoilState`'s default. */
+export const soilSeedOf = (id: string): number | undefined => (id === 'p0' ? 2024 : undefined)
 
 /** Fixed bed layout: mixed species, stable positions. Slot 0 is the default focus. */
 export const BED_LAYOUT: readonly { species: SpeciesId; x: number; z: number }[] = [
@@ -70,19 +64,8 @@ export function plantIndividual(
   season: SeasonInput | null = null,
 ): Individual {
   const { x, z } = BED_LAYOUT[slot % BED_LAYOUT.length]
-  const seed = slotSeed(slot)
-  return {
-    ...createPhysiology(species),
-    phenology: plantedPhenology(SPECIES_PHYSIOLOGY[species].phenology, season),
-    id: `p${slot}`,
-    seed,
-    x,
-    z,
-    yaw: ((seed % 3600) / 3600) * Math.PI * 2,
-    age: 0,
-    tissue: createTissueState(species, seed),
-    soil: createSoilState(soilProfile, species, slot === 0 ? undefined : seed),
-  }
+  const id = `p${slot}`
+  return createIndividual({ id, species, seed: slotSeed(slot), x, z, soilSeed: soilSeedOf(id) }, soilProfile, season)
 }
 
 /** A fresh bed; `focusSpecies` replaces slot 0's species (the species picker). */
@@ -182,6 +165,22 @@ export function syncFocus(plot: readonly Individual[], focusId: string, f: Focus
 export interface GardenSnapshot extends PlantSnapshot {
   plot: Individual[]
   focusId: string
+  /**
+   * The shared soil, canopy, seeds and census (`ecosystem/`). Null or absent: six plants that
+   * never meet, each on its own slice, as the bed was before there was an ecosystem.
+   */
+  ecosystem?: EcosystemState | null
+}
+
+/** How {@link stepGarden} runs an ecosystem. The defaults are pure and complete. */
+export interface GardenOptions {
+  /** Who steps the shared soil. */
+  engine?: SoilEngine
+  /**
+   * Also step what only the pictures need: every plant's stem tissue and the focused plant's soil
+   * slice. Nothing in the population depends on them, so a long headless run can leave them out.
+   */
+  portraits?: boolean
 }
 
 /**
@@ -193,15 +192,77 @@ export interface GardenSnapshot extends PlantSnapshot {
  *
  * A running climate moves on first, once for the whole bed, and its weather is what every
  * plant then steps under. With manual weather (or none) `weather` is left as the user set it.
+ *
+ * With an ecosystem the bed is stepped by {@link stepEcosystem} instead.
  */
-export function stepGarden(s: GardenSnapshot, days: number = PLANT_STEP_DAYS): GardenSnapshot {
+export function stepGarden(s: GardenSnapshot, days: number = PLANT_STEP_DAYS, options: GardenOptions = {}): GardenSnapshot {
   const climate = s.climate && stepClimate(s.climate, days)
   if (climate !== s.climate) s = { ...s, climate, weather: climateWeather(climate!, days) }
   const season = seasonOf(climate)
+  if (s.ecosystem) return stepEcosystem(s as GardenSnapshot & { ecosystem: EcosystemState }, days, season, options)
   const next = stepPlant(s, days, season)
   // one pass over the bed: the focus takes the fields `stepPlant` just advanced, the rest step on their own
   const plot = s.plot.map((ind) =>
     ind.id === s.focusId ? withFocusFields(ind, next) : stepIndividual(ind, s.weather, s.soilProfile, days, season),
   )
   return { ...next, plot, focusId: s.focusId }
+}
+
+/** The living plant nearest to where `id` stood (or stands), other than it: where the focus goes when it dies. */
+export function nearestTo(plot: readonly Individual[], id: string, among: readonly Individual[]): Individual {
+  const from = plot.find((p) => p.id === id) ?? among[0]
+  const away = (p: Individual) => Math.hypot(p.x - from.x, p.z - from.z) + (p.phenology.stage === 'dead' ? 100 : 0)
+  return among.reduce((best, p) => (away(p) < away(best) ? p : best))
+}
+
+/**
+ * One fixed step of a bed whose plants share their soil and light. Every plant is stepped alike,
+ * so the focus changes nothing but which one is also shown in detail; if it dies, the focus
+ * moves to its nearest neighbour.
+ */
+function stepEcosystem(
+  s: GardenSnapshot & { ecosystem: EcosystemState },
+  days: number,
+  season: SeasonInput | null,
+  { engine = PURE_ENGINE, portraits = true }: GardenOptions,
+): GardenSnapshot {
+  // (an input since the last step may have changed the focused plant at the top level only)
+  let g = { ...s, plot: syncFocus(s.plot, s.focusId, s) }
+  const settling = isDue(g.ecosystem)
+  g = settle(g, season, engine)
+  const { weather, soilProfile } = g
+  const dryness = airDryness(weather)
+  const focusId = g.plot.some((p) => p.id === s.focusId) ? s.focusId : nearestTo(s.plot, s.focusId, g.plot).id
+
+  const plot = g.plot.map((ind) => {
+    const next = stepMember(ind, weather, dryness, season, days)
+    if (!portraits) return next
+    const own = shaded(weather, ind.eco)
+    const air: TissueInputs = { temperature: weather.temperature, light: own.light, water: ind.waterStatus, season: tissueSeason(season, ind.phenology) }
+    next.tissue = stepTissue(ind.tissue, ind.species, air, days)
+    if (ind.id === focusId) next.soil = stepSlice(ind, g.ecosystem, own, soilProfile, days, settling || focusId !== s.focusId)
+    return next
+  })
+  const ecosystem = { ...g.ecosystem, tick: g.ecosystem.tick + 1, forcing: addForcing(g.ecosystem.forcing, weather, dryness, days) }
+  return { ...g, ...focusFields(plot.find((p) => p.id === focusId)!), time: s.time + days, plot, focusId, ecosystem }
+}
+
+/**
+ * The focused plant's own slice in an ecosystem: the picture of its root zone. Its water is read
+ * out of the shared volume whenever that has moved, its roots are as deep as the plant's, and its
+ * two answers (`supply`, `nutrient`) are the shared soil's. Only the slow minerals are its own.
+ */
+function stepSlice(ind: Individual, eco: EcosystemState, weather: WeatherState, profile: SoilProfileId, days: number, moved: boolean) {
+  const { rootDepth, supply, nutrient } = ind.eco!
+  const before = moved ? sliceNow(ind, eco) : { ...ind.soil, rootDepth }
+  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology)
+  const plant = { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, canopy: leafArea(ind.phenology) }
+  return { ...stepSoil(before, profile, weather, plant, days), supply, nutrient }
+}
+
+/** A plant's slice brought up to date with the shared soil and its own roots: what focusing it shows at once. */
+export function sliceNow(ind: Individual, eco: EcosystemState): SoilState {
+  const { rootDepth, supply, nutrient } = ind.eco!
+  const { roots, fronts, reach, blockedAt } = rootField(rootSystem(ind.species), rootDepth, ind.soil.cementSilica, ind.soil.cementCalcite, ind.soil.rootReach)
+  return { ...ind.soil, rootDepth, supply, nutrient, water: sliceWater(eco, ind, ind.soil), roots, rootFront: fronts, rootReach: reach, blockedAt }
 }

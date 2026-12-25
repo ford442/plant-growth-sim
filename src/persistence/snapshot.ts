@@ -97,11 +97,11 @@ export function clearPendingSections(): void {
 // Capture
 // ---------------------------------------------------------------------------
 
-/** The session as it is now. Reads the stores; writes nothing. */
-export function toSnapshot(now: Date = new Date()): WorldSnapshot {
+/** The session as it is now (without the sections in `except`). Reads the stores; writes nothing. */
+export function toSnapshot(now: Date = new Date(), except: readonly string[] = []): WorldSnapshot {
   const { speed, isPlaying } = useTimeStore.getState()
   const out: WorldSnapshot['sections'] = {}
-  for (const [id, section] of sections) out[id] = section.capture()
+  for (const [id, section] of sections) if (!except.includes(id)) out[id] = section.capture()
   for (const [id, raw] of pending) if (!(id in out)) out[id] = raw
   return {
     format: SNAPSHOT_FORMAT,
@@ -114,6 +114,16 @@ export function toSnapshot(now: Date = new Date()): WorldSnapshot {
 }
 
 export const serializeSnapshot = (s: WorldSnapshot): string => JSON.stringify(s)
+
+/**
+ * The session as a save's text. `written` holds sections somebody else has already turned into
+ * text (the sim worker's plant section, which is most of a save), so this thread need not.
+ */
+export function sessionText(written: Record<string, string> = {}, now: Date = new Date()): string {
+  const { sections: own, ...head } = toSnapshot(now, Object.keys(written))
+  const parts = [...Object.entries(own).map(([id, v]) => [id, JSON.stringify(v)]), ...Object.entries(written)]
+  return `${JSON.stringify(head).slice(0, -1)},"sections":{${parts.map(([id, text]) => `${JSON.stringify(id)}:${text}`).join()}}}`
+}
 
 // ---------------------------------------------------------------------------
 // Read

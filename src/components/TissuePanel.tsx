@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { calendarDate } from '../simulation/climate'
 import { readoutWeather } from '../stores/dayWeather'
+import { useTissue } from '../stores/simInterest'
 import { useSimStore } from '../stores/simStore'
 import {
   FILE_COUNT,
@@ -47,6 +48,7 @@ function read(): Snapshot {
  * so the panel samples the store on a timer instead of re-rendering per frame.
  */
 function useTissueSnapshot(): Snapshot {
+  useTissue()
   const [snap, setSnap] = useState(read)
   useEffect(() => {
     const id = setInterval(() => setSnap(read()), 200)

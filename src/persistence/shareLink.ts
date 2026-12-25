@@ -20,6 +20,7 @@ import { int, literal, obj, SnapshotError } from './guard'
 import { readSnapshot, serializeSnapshot, toSnapshot, MAX_SNAPSHOT_BYTES, type WorldSnapshot } from './snapshot'
 import { journal as journalGuard } from './schemas'
 import { useSimStore } from '../stores/simStore'
+import type { SimClient } from '../worker/simClient'
 import { replayPlantSteps, STEPS_PER_DAY, type PlantJournal, type ReplayProgress } from '../simulation/plantSession'
 
 /** Longest `s` parameter we write (URLs past ~8 kB start failing in servers and chat apps). */
@@ -152,6 +153,8 @@ export interface ReplayOptions {
   /** Let the page breathe between chunks (default: a macrotask). */
   yieldToHost?: () => Promise<void>
   signal?: AbortSignal
+  /** Re-simulate in the sim worker (`worker/simClient.ts`) instead of here. */
+  worker?: Pick<SimClient, 'replay'> | null
 }
 
 /**
@@ -160,13 +163,20 @@ export interface ReplayOptions {
  * written once, at the end; an abort leaves it untouched.
  */
 export async function replayRecipe(recipe: ShareRecipe, opts: ReplayOptions = {}): Promise<void> {
+  if (opts.worker) {
+    opts.onProgress?.({ done: 0, total: recipe.steps })
+    const run = await opts.worker.replay(recipe.journal, recipe.steps, opts.onProgress, opts.signal)
+    useSimStore.getState().load(run)
+    return
+  }
   const yieldToHost = opts.yieldToHost ?? (() => new Promise<void>((r) => setTimeout(r, 0)))
-  const it = replayPlantSteps(recipe.journal, recipe.steps)
+  // (a day of an ecosystem takes the page's js soil kernel about as long as five days without one)
+  const it = replayPlantSteps(recipe.journal, recipe.steps, recipe.journal.origin.ecosystem ? STEPS_PER_DAY : undefined)
   opts.onProgress?.({ done: 0, total: recipe.steps })
   for (;;) {
     const r = it.next()
     if (r.done) {
-      useSimStore.setState({ ...r.value, journal: recipe.journal, clockAccumulator: 0 })
+      useSimStore.getState().load({ ...r.value, journal: recipe.journal, clockAccumulator: 0 })
       opts.onProgress?.({ done: recipe.steps, total: recipe.steps })
       return
     }

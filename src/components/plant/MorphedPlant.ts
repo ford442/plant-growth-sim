@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { SPECIES_LSYSTEMS, architectureCap, hash01, leafSpec, type LSystemDef, type LeafSpec } from '../../simulation/LSystem'
+import { POPULATION_CAP } from '../../simulation/ecosystem/population'
 import { BED_LAYOUT } from '../../simulation/plot'
 import type { SpeciesId } from '../../simulation/species'
 import {
@@ -319,10 +320,11 @@ export function getLeafGeometry(leaf: LeafSpec, rows: number): THREE.BufferGeome
 /**
  * Every individual of the bed can be drawn at two stages at once (the one it is
  * leaving and the one it just reached), and the focused plant's architecture view
- * shares its bed entry. Holding fewer than that would rebuild plants that are
- * still on screen every time the focus or a stage changes.
+ * shares its bed entry; a full garden has one for each of its plants and a few
+ * changing stage. Holding fewer than that would rebuild plants that are still on
+ * screen every time the focus or a stage changes.
  */
-const MAX_CACHED = BED_LAYOUT.length * 2
+const MAX_CACHED = Math.max(BED_LAYOUT.length * 2, POPULATION_CAP + 8)
 const builders = new Map<string, MorphBuilder>() // insertion order = least → most recently used
 const plants = new Map<string, MorphedPlant>() // insertion order = least → most recently used
 

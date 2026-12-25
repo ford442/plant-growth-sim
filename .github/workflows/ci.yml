@@ -22,6 +22,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # the soil kernel's C++ (`native/soil`): built here, never committed. The conformance test then
+      # holds it to the js kernel bit for bit, and `npm run build` bundles it
+      - id: emsdk
+        run: echo "version=$(cat native/emsdk-version.txt)" >> "$GITHUB_OUTPUT"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ steps.emsdk.outputs.version }}
+      - run: npm run build:wasm
       # `eslint . --max-warnings 0` (package.json): a warning fails the build, so none accumulate
       - run: npm run lint
       - run: npm test

@@ -4,9 +4,14 @@ import { useGemStore } from './gemStore'
 import { useLyticStore } from './lyticStore'
 import { useModeStore } from './modeStore'
 import { useParasiteStore } from './parasiteStore'
-import { useSimStore } from './simStore'
+import { runOf, setPlantRemote, useSimStore } from './simStore'
 import { useTimeStore } from './timeStore'
 import { MAX_FRAME_SECONDS, PLANT_STEP_DAYS } from '../simulation/clock'
+import { NO_OFFSETS } from '../simulation/climate'
+import { stepSession } from '../simulation/plantSession'
+import { FakeWorker } from '../testing/fakeWorker'
+import { NO_WANTS } from '../worker/frame'
+import { SimClient } from '../worker/simClient'
 import { attachSimulationRecovery, resumeAfterCanvasReplacement } from '../rendering/simulationRecovery'
 
 /** A hand-cranked requestAnimationFrame: nothing runs until the test says so. */
@@ -301,4 +306,93 @@ describe('per-mode tickers', () => {
     expect(useParasiteStore.getState().world).toBe(world2)
     expect(tickParasiteMode).toBeTypeOf('function')
   }, 60_000)
+})
+
+describe('with the plants in the sim worker', () => {
+  let worker: FakeWorker
+  let client: SimClient
+  beforeEach(async () => {
+    sim().startSeasons()
+    worker = new FakeWorker()
+    client = new SimClient(worker, {
+      soil: 'js',
+      gpu: false,
+      shared: null,
+      current: () => runOf(sim()),
+      show: (run) => useSimStore.setState(run),
+      wants: () => NO_WANTS,
+      onField: () => {},
+      onReady: () => {},
+      onSoil: () => {},
+      onFail: (message) => {
+        throw new Error(message)
+      },
+    })
+    setPlantRemote(client)
+    await worker.idle()
+  })
+  afterEach(() => {
+    setPlantRemote(null)
+    client.close()
+    sim().setClimate({ manual: true, preset: 'temperate', offsets: NO_OFFSETS })
+    sim().setEcosystem(false)
+  })
+
+  const ticks = () => worker.sent.filter((t) => t === 'tick').length
+  /** One animation frame of the page, and the worker's answer to it (which the next frame shows). */
+  const frame = async (f: ReturnType<typeof fakeEnv>, nowMs: number) => {
+    f.flush(nowMs)
+    await worker.idle()
+  }
+
+  afterEach(() => stop?.())
+  let stop: (() => void) | undefined
+  it('the driver only sends the time: the worker steps, and the page shows what it answers', async () => {
+    const f = fakeEnv()
+    stop = startSimClock(f.env)
+    useTimeStore.getState().setSpeed(3)
+    let truth = runOf(sim())
+    await frame(f, 0) // no time has passed yet
+    f.flush(100)
+    expect(sim().steps).toBe(0) // the page stepped nothing itself
+    expect(ticks()).toBe(2)
+    await worker.idle()
+    await frame(f, 100)
+    const steps = sim().steps
+    expect(steps).toBeGreaterThan(0)
+    for (let i = 0; i < steps; i++) truth = stepSession(truth)
+    expect(sim().biomass).toBe(truth.biomass)
+    expect(sim().climate).toEqual(truth.climate)
+  })
+
+  it('a worker slower than the page is not flooded, and the time it missed is dropped', async () => {
+    const f = fakeEnv()
+    stop = startSimClock(f.env)
+    useTimeStore.getState().setSpeed(3)
+    f.flush(0)
+    for (let i = 1; i <= 50; i++) f.flush(i * 100) // five seconds without an answer
+    expect(ticks()).toBe(1)
+    await worker.idle()
+    await frame(f, 5100)
+    expect(ticks()).toBe(2)
+    await frame(f, 5100)
+    expect(sim().steps).toBeGreaterThan(0)
+    expect(sim().steps * PLANT_STEP_DAYS).toBeLessThanOrEqual(3 * MAX_FRAME_SECONDS + 1e-9)
+  })
+
+  it('a paused clock asks once for what the view needs and then sends nothing, and the crystal still grows on the page', async () => {
+    useTimeStore.getState().pause()
+    for (let i = 0; i < 5; i++) {
+      tickSimulations(0.1)
+      await worker.idle()
+    }
+    expect(ticks()).toBe(1)
+    expect(sim().steps).toBe(0)
+    useTimeStore.getState().play()
+    useTimeStore.getState().setSpeed(3)
+    const age = useGemStore.getState().crystal.age
+    for (let i = 0; i < 10; i++) tickSimulations(0.1)
+    expect(useGemStore.getState().crystal.age).toBeGreaterThan(age)
+    await worker.idle()
+  })
 })

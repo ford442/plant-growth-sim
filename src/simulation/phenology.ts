@@ -17,7 +17,8 @@
 import { clamp01, smoothstep } from './color'
 import type { SeasonInput } from './climate'
 
-export type PhenoStage = 'dormant' | 'budbreak' | 'vegetative' | 'flowering' | 'senescing' | 'dead'
+export const PHENO_STAGES = ['dormant', 'budbreak', 'vegetative', 'flowering', 'senescing', 'dead'] as const
+export type PhenoStage = (typeof PHENO_STAGES)[number]
 
 export interface PhenologyState {
   stage: PhenoStage

@@ -13,6 +13,7 @@ A beautiful, educational, and scientifically grounded web app that lets you:
 - Zoom from **whole plant / forest scale** → **branch architecture** → **cellular tissue** → **root system in soil**
 - See **water flowing** from soil → roots → xylem → leaves (animated)
 - Watch a whole **year**: a seeded climate with a moving sun, storms and changing day length, and plants that bud, flower, turn colour leaf by leaf, drop their leaves and rest
+- Let a **garden** find its own composition: plants compete for light and water in shared soil, set seed, come up and die over simulated years
 - Control weather and watch the plant respond (drought stress, optimal growth, cold dormancy, etc.)
 - Switch between species with different growth habits (trees, flowers, vines, grasses)
 - Export models / growth data
@@ -30,15 +31,13 @@ A beautiful, educational, and scientifically grounded web app that lets you:
 2. **Architecture** – L-system / space-colonization branching with growth animation
 3. **Tissue / Cellular** – a stem cross-section showing cambium, xylem/phloem and growth rings, with the cells dividing, enlarging and hardening (see [Cellular view](#cellular-view)); stomata still to come
 4. **Roots** – a soil slice under the plant: water, dissolved minerals, cement and nodules, with the root system drawing on it (see [Roots view](#roots-view)); root hairs still to come
+5. **Garden** – the whole population on the block of soil it shares, which can be cut open (see [Garden](#garden))
 
-Macro draws a six-plant bed with bounded, instanced stem and leaf meshes. Click a
-plant or choose it in the **Bed** panel; Architecture, Cellular and Roots follow
-that individual's physiology, tissue and soil. Each plant has a stable seed and
-its own root-zone slice, stepped on the same clock under the same weather and
-soil profile. Root uptake can leave two plants with different water status;
-selection never changes which roots draw water. The slices do not exchange
-water laterally. Changing the soil profile rebuilds all slices; choosing a
-species replants only the selected slot, including its root zone.
+Macro draws the bed with bounded, instanced stem and leaf meshes. Click a plant or
+choose it in the **Bed** panel; Architecture, Cellular and Roots follow that
+individual's physiology, tissue and soil. Changing the soil profile rebuilds the
+soil; choosing a species replants only the selected slot. Selection never changes
+how anything grows.
 
 ### Plant Species (initial targets)
 | Species | Type | Growth model focus |
@@ -87,6 +86,33 @@ A new session starts on 1 April in a temperate climate and the year runs from th
 | **Sunflower** | An annual: flowers in summer, goes to seed and dies. Replant it from the bed. |
 | **Ivy, fern, bamboo** | Evergreen; ivy flowers in autumn. |
 | **On screen** | The dial shows the date, the day's length and what the focused plant does next. At slow speeds the sun crosses the sky and night falls; at time-lapse speeds the light holds at mid-morning and follows the season only, so days do not flicker. Rain falls and splashes, and in the Roots view its wetting front sinks through the soil. |
+
+## Garden
+
+A new session is a small ecosystem that starts from six plants and holds at most 32.
+
+| | |
+|---|---|
+| **Shared soil** | 131 072 cells of water and dissolved calcium under the whole bed, flowing sideways as well as down. Where root zones overlap, both plants drink from the same cells. |
+| **Shared light** | Leaves shade whatever stands behind them as the sun moves. A fern beside a tall oak grows measurably slower, and recovers when the oak is felled. |
+| **Seeds** | After flowering a plant sets seed by its size. By species the seeds fall, blow away, are carried off by animals or spread by runners; they rest, then come up in a warming spring where there is water, light and room. |
+| **Death** | By age, by starvation in the shade, or after seeding (sunflowers). |
+
+The **🏡 Garden** tab shows the plants on their soil. Colour it by water, root uptake or
+calcium, cut it open with the slider, and follow the population over the years in the panel.
+**Shared soil and light** switches the whole thing off, for plants that never meet. Everything
+follows from one seed, so a share link regrows the same garden.
+
+The simulation runs in a Web Worker. The soil has three interchangeable kernels: JavaScript,
+C++ compiled to WebAssembly SIMD (about 17 times faster, same results to the bit) and WebGPU
+compute. Each falls back to the next, and the **Renderer** panel says which one is running.
+
+```bash
+npm run build:wasm   # optional: needs emsdk, version in native/emsdk-version.txt
+```
+
+Without that step the JavaScript kernel is used. Design, numbers and fallbacks:
+[`docs/design/sim-worker.md`](docs/design/sim-worker.md).
 
 ## Roots view
 

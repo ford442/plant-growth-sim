@@ -1,11 +1,12 @@
 /**
  * Store state ⇄ plain JSON, exactly.
  *
- * Store state is almost JSON already. Two things are not: the soil's `Float64Array`
- * fields, and the numbers JSON cannot spell (`-0`, `NaN`, `±Infinity` — `JSON.stringify`
+ * Store state is almost JSON already. Two things are not: the soil's typed arrays
+ * (`Float64Array` slices, the `Float32Array` volume), and the numbers JSON cannot spell (`-0`, `NaN`, `±Infinity` — `JSON.stringify`
  * writes `-0` as `0` and the rest as `null`). {@link encode} tags both:
  *
  *   Float64Array → { "$f64": "<base64 of its bytes>" }   (bit for bit, little-endian)
+ *   Float32Array → { "$f32": "<…>" }
  *   -0, NaN, ±∞  → { "$num": "-0" | "NaN" | "Infinity" | "-Infinity" }
  *
  * and {@link decode} turns the tags back. Every other number is written as JSON writes
@@ -20,6 +21,7 @@ import { SnapshotError } from './guard'
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 
 const F64 = '$f64'
+const F32 = '$f32'
 const NUM = '$num'
 
 // ---------------------------------------------------------------------------
@@ -74,6 +76,9 @@ export function encode(value: unknown): Json {
   if (value instanceof Float64Array) {
     return { [F64]: bytesToBase64(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)) }
   }
+  if (value instanceof Float32Array) {
+    return { [F32]: bytesToBase64(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)) }
+  }
   if (Array.isArray(value)) return value.map(encode)
   if (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
     const out: { [key: string]: Json } = {}
@@ -89,8 +94,9 @@ export function encode(value: unknown): Json {
 
 const SPECIAL: Record<string, number> = { NaN: NaN, Infinity: Infinity, '-Infinity': -Infinity, '-0': -0 }
 
-/** Largest typed array a snapshot may carry, in elements (a soil field is 384). */
+/** Largest typed arrays a snapshot may carry, in elements (a slice's field is 384, the shared soil's 131 072). */
 const MAX_F64 = 1 << 16
+const MAX_F32 = 1 << 17
 
 /** JSON → state-shaped value (tags undone). Throws {@link SnapshotError} on a malformed tag. */
 export function decode(json: unknown, path = '$'): unknown {
@@ -99,12 +105,15 @@ export function decode(json: unknown, path = '$'): unknown {
   if (typeof json !== 'object') throw new SnapshotError(`${path}: unexpected ${typeof json}`)
   const obj = json as Record<string, unknown>
   const keys = Object.keys(obj)
-  if (keys.length === 1 && keys[0] === F64) {
-    const text = obj[F64]
-    if (typeof text !== 'string') throw new SnapshotError(`${path}: $f64 must be a string`)
-    const bytes = base64ToBytes(text)
-    if (bytes.length % 8 !== 0 || bytes.length / 8 > MAX_F64) throw new SnapshotError(`${path}: bad Float64Array length`)
-    return new Float64Array(bytes.buffer, bytes.byteOffset, bytes.length / 8).slice()
+  if (keys.length === 1 && (keys[0] === F64 || keys[0] === F32)) {
+    const [tag] = keys
+    const [size, most, name] = tag === F64 ? [8, MAX_F64, 'Float64Array'] : [4, MAX_F32, 'Float32Array']
+    const text = obj[tag]
+    if (typeof text !== 'string') throw new SnapshotError(`${path}: ${tag} must be a string`)
+    if (text.length > most * size * 1.4 + 8) throw new SnapshotError(`${path}: bad ${name} length`)
+    const { buffer, byteLength } = base64ToBytes(text)
+    if (byteLength % size !== 0 || byteLength / size > most) throw new SnapshotError(`${path}: bad ${name} length`)
+    return tag === F64 ? new Float64Array(buffer) : new Float32Array(buffer)
   }
   if (keys.length === 1 && keys[0] === NUM) {
     const text = obj[NUM]

@@ -1,6 +1,7 @@
 import type { ActiveRenderer, RendererBackend } from '../rendering'
 import { useModeStore } from '../stores/modeStore'
 import { useRendererStore } from '../stores/rendererStore'
+import { useSimStatusStore, type SimStatus } from '../stores/simStatusStore'
 
 /** What is drawing — the renderer only; whether the leaf shader chunk loaded is a separate matter. */
 function statusLine(active: ActiveRenderer | null, preference: RendererBackend): string {
@@ -10,6 +11,13 @@ function statusLine(active: ActiveRenderer | null, preference: RendererBackend):
   return preference === 'webgpu'
     ? 'WebGPU renderer could not start — fell back to classic WebGL.'
     : 'Classic WebGL renderer.'
+}
+
+/** Where the plants are simulated, and what steps their soil. */
+function simLine({ where, soil, shared, note }: SimStatus): string {
+  if (where === 'starting') return 'Starting the simulation worker…'
+  if (where === 'worker') return `Simulation in a worker (${shared ? 'shared memory' : 'transferred frames'}), soil kernel: ${soil}.`
+  return `Simulation in the page, soil kernel: ${soil}.${note ? ` No worker: ${note}.` : ''}`
 }
 
 /**
@@ -22,6 +30,7 @@ export function RendererPanel() {
   const active = useRendererStore((s) => s.active)
   const setPreference = useRendererStore((s) => s.setPreference)
   const mode = useModeStore((s) => s.mode)
+  const sim = useSimStatusStore()
 
   return (
     <div className="panel renderer-panel">
@@ -48,6 +57,9 @@ export function RendererPanel() {
       </div>
       <p className="small muted" data-testid="renderer-status" data-active={active ?? ''}>
         {statusLine(active, preference)}
+      </p>
+      <p className="small muted" data-testid="sim-status" data-where={sim.where} data-soil={sim.soil}>
+        {simLine(sim)}
       </p>
       <p className="small muted">
         {mode === 'gem'

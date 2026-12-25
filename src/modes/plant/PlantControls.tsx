@@ -106,8 +106,10 @@ function PlantLimits() {
   const seasons = useSimStore((s) => !s.climate.manual)
   const water = useSimStore((s) => s.waterStatus)
   const nutrient = useSimStore((s) => s.nutrientStatus)
+  // in an ecosystem it grows by what its neighbours let through
+  const share = useSimStore((s) => Math.round(100 * (s.plot.find((q) => q.id === s.focusId)?.eco?.lightMean ?? 1)) / 100)
   const p = SPECIES_PHYSIOLOGY[species]
-  const f = growthFactors(species, weather, water, nutrient, phenology)
+  const f = growthFactors(species, share < 1 ? { ...weather, light: weather.light * share } : weather, water, nutrient, phenology)
   return (
     <>
       <div className="stat">
