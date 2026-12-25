@@ -14,9 +14,19 @@
 
 /** A snapshot (or a part of one) that cannot be read. The message is shown to the user. */
 export class SnapshotError extends Error {
-  constructor(message: string) {
+  /**
+   * The file is a *valid* save this build is too old to read, rather than a
+   * damaged one. The difference matters at startup: a corrupt autosave is set
+   * aside so a fresh session can start, but one from a newer build must be left
+   * exactly where it is — the person has only to open the newer build again,
+   * and discarding it would lose their plant and gem work as well.
+   */
+  readonly fromNewerVersion: boolean
+
+  constructor(message: string, options: { fromNewerVersion?: boolean } = {}) {
     super(message)
     this.name = 'SnapshotError'
+    this.fromNewerVersion = options.fromNewerVersion === true
   }
 }
 

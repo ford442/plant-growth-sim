@@ -424,13 +424,13 @@ describe('scripted behavioural runs (seed 42)', () => {
       rngSeed: w.rng.seed,
     }).toMatchInlineSnapshot(`
       {
-        "arenaPredations": 4,
+        "arenaPredations": 6,
         "aversion": 0.665,
         "compartment": "felidGut",
-        "day": 8.271,
+        "day": 9.261,
         "hostHealth": 1,
-        "predationHour": 198.51,
-        "rngSeed": 725167403,
+        "predationHour": 222.255,
+        "rngSeed": 4222535135,
         "status": "won",
       }
     `)
@@ -468,12 +468,12 @@ describe('scripted behavioural runs (seed 42)', () => {
     }).toMatchInlineSnapshot(`
       {
         "aversion": 1,
-        "cellsLysed": 78,
+        "cellsLysed": 77,
         "compartment": "intermediateTissue",
-        "day": 28.007,
+        "day": 27.292,
         "hostHealth": 0.2,
         "reason": "Host health collapsed below the floor — a sick rodent hides, it does not wander into a cat.",
-        "rngSeed": 1476098910,
+        "rngSeed": 3210655360,
         "status": "lost",
       }
     `)
@@ -501,11 +501,11 @@ describe('scripted behavioural runs (seed 42)', () => {
       rngSeed: closed.rng.seed,
     }).toMatchInlineSnapshot(`
       {
-        "day": 12.615,
+        "day": 13.052,
         "oocystsShed": 2000000,
-        "reinfections": 2,
-        "rngSeed": 576644173,
-        "sporulated": 4,
+        "reinfections": 1,
+        "rngSeed": 1315462749,
+        "sporulated": 2,
         "status": "won",
       }
     `)

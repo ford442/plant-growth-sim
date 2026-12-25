@@ -99,8 +99,10 @@ const HOST_SYSTEMS: readonly System[] = [
   overflowPool, // the parasites past the scene cap
   cysts, // bradyzoites, and reactivation
   hostResponse, // immune fields and health
-  hostTally,
   behaviour, // the arena around the host: rodents, cats, cat odour
+  // last, so the counts describe the world being committed: the arena can end a
+  // carrier and close its cysts, and an objective may resolve on this very step
+  hostTally,
 ]
 
 /** In soil and water there are only oocysts. */

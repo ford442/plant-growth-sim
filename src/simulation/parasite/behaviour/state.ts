@@ -62,6 +62,12 @@ export interface BehaviourState {
   focalId: number
   /** Lesion hour the focal rodent was first taken by a cat, or null. */
   firstPredationHour: number | null
+  /**
+   * A cat ate the carrier **and the cysts in it reached the felid gut**. Being
+   * eaten is not the same as transmitting: a carrier taken before any cyst was
+   * infectious sets `firstPredationHour` and `focalDied`, not this.
+   */
+  transmitted: boolean
   /** Rodents taken by cats, focal or not. */
   predations: number
   /** Rodents that died of age — a dead end for whatever they carried. */
@@ -116,6 +122,7 @@ export function createBehaviour(rng: Rng, firstId: number, rodents = ARENA_RODEN
     odour,
     focalId: herd.length > 0 ? herd[0].id : -1,
     firstPredationHour: null,
+    transmitted: false,
     predations: 0,
     deaths: 0,
     reinfections: 0,
