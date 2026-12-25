@@ -595,6 +595,37 @@
 .legend-item .dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.35); }
 .legend-item .dot.ghost { background: transparent; border: 1px dashed #ff5577; box-shadow: none; }
 
+/* ------------------------------------------------------------------------ */
+/* Lapidary: the cut panel and its grading card                              */
+/* ------------------------------------------------------------------------ */
+.cut-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; margin-bottom: 0.6rem; }
+.cut-picker .btn { padding: 0.4rem 0.2rem; font-size: 0.7rem; }
+.cut-panel > .btn-row { margin-bottom: 0.5rem; }
+.cut-wide { width: 100%; font-size: 0.72rem; }
+.cut-wide:disabled { opacity: 0.45; cursor: default; }
+.cut-panel .small { margin-top: 0.35rem; }
+.grading-card {
+  margin-top: 0.8rem;
+  padding: 0.7rem;
+  background: #0d0b15;
+  border: 1px solid #3a3356;
+  border-radius: 8px;
+}
+.grading-title { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; font-size: 0.9rem; font-weight: 600; color: #f1ecff; }
+.grading-title .swatch { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #ffffff30; }
+.grading-title small { display: block; margin-top: 0.1rem; font-size: 0.68rem; font-weight: 400; color: #a99fcc; }
+.grade-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.6rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid #231f33;
+}
+.grade-label { font-size: 0.7rem; color: #a99fcc; }
+.grade-word { font-size: 0.8rem; font-weight: 600; color: #f1ecff; text-align: right; }
+.grade-why { grid-column: 1 / -1; font-size: 0.66rem; line-height: 1.4; color: #8a80a6; }
+.cut-light { padding-top: 0.2rem; }
+
 /* 3D overlay labels (drei <Html>) */
 .face-label {
   font-size: 10px;

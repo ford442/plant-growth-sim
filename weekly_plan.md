@@ -31,7 +31,7 @@ Shared rules (from `AGENTS.md`):
 |------|------|------|-------|
 | [#74](https://github.com/ford442/plant-growth-sim/issues/74) | Foundation | Browser smoke + visual regression, kernel splits, one three.js in tests, adaptive quality | In review |
 | [#71](https://github.com/ford442/plant-growth-sim/issues/71) | Ecosystem | Sim in a Web Worker, `SoilKernel` backends (JS / WASM / WebGPU), shared soil, canopy light, reproduction | Open (the `SoilKernel` interface is in with #74) |
-| [#75](https://github.com/ford442/plant-growth-sim/issues/75) | Gem | Lapidary: facet a cut inside the grown rough, ray-traced light return, clarity grading | Open |
+| [#75](https://github.com/ford442/plant-growth-sim/issues/75) | Gem | Lapidary: facet a cut inside the grown rough, ray-traced light return, clarity grading | In review |
 | [#76](https://github.com/ford442/plant-growth-sim/issues/76) | Parasite | Emergent host behaviour + objective campaign (plugs into `parasite/systems/`) | In review — the arena, two objectives and the campaign are in; see the design lock §7 for the conditions |
 | [#77](https://github.com/ford442/plant-growth-sim/issues/77) | App | Guided lessons, glossary, accessibility, typed i18n, offline PWA | Open |
 
@@ -65,7 +65,7 @@ Seasons, per-species phenology, a bed of six individuals, soil water under each,
 ## Track B — Gemstone growth ([#1](https://github.com/ford442/plant-growth-sim/issues/1))
 
 ### Status
-**Gem mode in code (2026-11-19).** Phase 1 (#11) done; crystal-system habits from #15 and the lattice view + defects / layer growth from #12 Phase 3 done. Phase 4 (#12) done: soil mineral field under the plant, mineral–root interactions (water uptake, calcium nutrition, hardpans) and root-channel geodes / rhizoliths, demoable in the plant Roots view. TSL optical materials and per-gem optics (#15) done. Next: [#75](https://github.com/ford442/plant-growth-sim/issues/75).
+**Gem mode in code (2026-11-19).** Phase 1 (#11) done; crystal-system habits from #15 and the lattice view + defects / layer growth from #12 Phase 3 done. Phase 4 (#12) done: soil mineral field under the plant, mineral–root interactions (water uptake, calcium nutrition, hardpans) and root-channel geodes / rhizoliths, demoable in the plant Roots view. TSL optical materials and per-gem optics (#15) done. Lapidary done: [#75](https://github.com/ford442/plant-growth-sim/issues/75).
 
 ### Plan summary (mirror of #1)
 - Phase 1: [#11](https://github.com/ford442/plant-growth-sim/issues/11) `CrystalGrowth.ts`, `GemstoneId` + `GEMSTONE_PRESETS`, env fields, prism/octahedra instances  
@@ -182,6 +182,7 @@ Reuse: tick loop patterns from `simStore`, multi-scale UI from plant views, pres
 
 ## Last updated
 
+- **2026-12-25** — Gem #75: the **Cut** tab (`simulation/lapidary/`, `lapidaryStore`, `gem/cut/`): six cuts fitted in the grown rough, graded and ray traced, GLB export; per-ray pleochroism, star rubies, geodes hand their own conditions to Gem mode.
 - **2026-12-25** — Foundation #74: browser tests in CI, `stepWorld` / `SoilField` / `TissueGrowth` split into modules with identical output, adaptive quality, on-demand rendering when paused.
 - **2026-12-24** — Plant #70 landed: a year instead of a constant sun. New sessions start in a temperate climate on 1 April; old saves stay on manual weather until it is switched off.
 - **2026-11-22** — Parasite C4 first slice: the **Cyst garden** tab (`TissueSliceView`, `slice/*`, `SlicePanels`, `sliceViewStore`). Four instanced meshes + underlay (5 draw calls) at 200 cysts / ~20 k bradyzoites, LOD tiers with adaptive stepping, `?stress=200` / `?lod=` switches. GPU frame rate not yet measured on real hardware.

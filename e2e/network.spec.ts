@@ -4,7 +4,7 @@ import { expect, test } from './fixtures'
 /** `/assets/index-Ab12_-cd.js` → `assets/index.js`. */
 const normalise = (url: string) => new URL(url).pathname.slice(1).replace(/-[\w-]{8}(\.(?:js|css))$/, '$1') || '/'
 
-test('a plant-only load requests the entry, the vendor chunks, the CSS and one environment map', async ({ page }) => {
+test('a plant-only load requests the entry, the vendor chunks, the sim worker, the CSS and one environment map', async ({ page }) => {
   const requested = new Set<string>()
   page.on('request', (r) => requested.add(normalise(r.url())))
   await page.goto('/?fresh')

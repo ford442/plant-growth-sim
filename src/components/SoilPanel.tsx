@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useSimStore } from '../stores/simStore'
 import { useGemStore } from '../stores/gemStore'
 import { useModeStore } from '../stores/modeStore'
+import type { GeologyState } from '../simulation/GemstonePresets'
 import {
+  geodeGeology,
   largestGeode,
   noduleLabel,
   rootSystem,
@@ -26,11 +28,14 @@ interface Snapshot {
   evaporation: number
   drainage: number
   geode: SoilNodule | null
+  /** What the geode's own history makes of the lining Gem mode grows. */
+  lining: GeologyState | null
   temperature: number
 }
 
 function read(): Snapshot {
-  const { soil, weather, waterStatus } = useSimStore.getState()
+  const { soil, soilProfile, weather, waterStatus } = useSimStore.getState()
+  const geode = largestGeode(soil)
   const activity = Math.max(0, 1 - Math.abs(weather.temperature - 22) / 25) * waterStatus
   return {
     metrics: soilMetrics(soil, activity),
@@ -43,7 +48,8 @@ function read(): Snapshot {
     uptake: soil.uptake,
     evaporation: soil.evaporation,
     drainage: soil.drainage,
-    geode: largestGeode(soil),
+    geode,
+    lining: geode && geodeGeology(soil, geode, soilProfile),
     temperature: soil.temperature,
   }
 }
@@ -112,7 +118,9 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
   const ov = OVERLAYS[overlay]
 
   const openGeode = () => {
-    setGemstone('amethyst')
+    const { lining } = read()
+    if (!lining) return
+    setGemstone('amethyst', lining)
     setMode('gem')
   }
 
@@ -229,6 +237,12 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
       <button className="btn soil-geode-btn" disabled={!snap.geode} onClick={openGeode}>
         {snap.geode ? 'Grow its quartz lining in Gem mode →' : 'No geode yet — dry the ash soil around the roots'}
       </button>
+      {snap.lining && (
+        <p className="tissue-note">
+          Its lining starts from this nodule: S {snap.lining.saturation.toFixed(2)} (what its size and age say the silica averaged),{' '}
+          {snap.lining.temperature.toFixed(0)}°C and {pct(snap.lining.impurity)} iron from this soil.
+        </p>
+      )}
       <p className="tissue-note">
         Mineral time is compressed like the gem sim: real calcretes and geodes take centuries. Gem mode grows the amethyst
         that lines a geode cavity at lab-synthesis rates.

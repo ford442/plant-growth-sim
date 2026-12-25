@@ -59,11 +59,10 @@ export {
   type RootKind,
   type RootSystemDef,
 } from './soil/roots'
+export { CA_UPTAKE, DEMAND, DIFF_SOLUTE, DIFF_WATER, EVAP, K_ROOT, WILT } from './soil/water'
 export { parentFraction } from './soil/minerals'
 export { calciteSolubility, MINERALS, rhizospherePco2, silicaSolubility } from './soil/solution'
 export { MAX_NODULE_RADIUS, MAX_NODULES, noduleLabel } from './soil/nodules'
 export { cellMoisture, cellSaturation, largestGeode, soilMetrics, type SoilMetrics } from './soil/metrics'
+export { geodeGeology, meanSilicaSaturation } from './soil/geode'
 export { CA_NEED, jsSoilKernel, stepSoil, type SoilInputs, type SoilKernel } from './soil/kernel'
-// The water phase's rate constants: the ecosystem's shared soil volume (`ecosystem/volume.ts`)
-// runs the same physics over a 3D grid, and must use the same numbers to agree with the slice.
-export { CA_UPTAKE, DEMAND, DIFF_SOLUTE, DIFF_WATER, EVAP, K_ROOT, WILT } from './soil/water'

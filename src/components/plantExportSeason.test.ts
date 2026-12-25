@@ -8,7 +8,8 @@ import { LEAF_DRAWS } from './plant/leafDraws'
 import { SUN_DIRECTION } from './plant/leafMatrix'
 import { getMorphedPlant } from './plant/MorphedPlant'
 import { plantColors, woodState } from './plant/plantColors'
-import { MIN_INSTANCE_EXTENT, buildPlantExportScene, disposeExportScene } from './plantExport'
+import { disposeExportScene } from './glb'
+import { MIN_INSTANCE_EXTENT, buildPlantExportScene } from './plantExport'
 
 const state = (over: Partial<PhenologyState>): PhenologyState => ({ ...IN_LEAF, ...over })
 

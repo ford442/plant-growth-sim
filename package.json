@@ -20,6 +20,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "~0.186.1",
+    "three-mesh-bvh": "^0.8.3",
     "zustand": "^5.0.0"
   },
   "devDependencies": {

@@ -22,6 +22,8 @@ const { scratch } = buffers
 const NODULE_MM3_PER_UNIT = 9000 // nodule volume per unit of solute
 const NUCLEATION_S = 1.03 // below this no new nodules
 export const MAX_NODULES = 40
+/** What a nodule nucleates at, mm. */
+export const NODULE_SEED_RADIUS = 1.5
 export const MAX_NODULE_RADIUS = 48 // mm
 
 function ownList(w: SoilWork): void {
@@ -111,7 +113,7 @@ export function stepNodule(
         col: i % SOIL_COLS,
         row,
         mineral,
-        radius: 1.5,
+        radius: NODULE_SEED_RADIUS,
         bornAt,
         rooted: rootDensity > 0.15,
         jx: jx - 0.5,
@@ -120,7 +122,7 @@ export function stepNodule(
       ownList(w)
       nodule[i] = w.nodules.length
       w.nodules.push(nod)
-      amount[i] = Math.max(0, amount[i] - ((4 / 3) * Math.PI * 1.5 ** 3) / NODULE_MM3_PER_UNIT)
+      amount[i] = Math.max(0, amount[i] - ((4 / 3) * Math.PI * NODULE_SEED_RADIUS ** 3) / NODULE_MM3_PER_UNIT)
     }
   }
 }

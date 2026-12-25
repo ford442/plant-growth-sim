@@ -12,6 +12,7 @@ const VIEWS: [mode: string, scale: string][] = [
   ['plant', 'roots'],
   ['gem', 'formation'],
   ['gem', 'crystal'],
+  ['gem', 'cut'],
   ['gem', 'lattice'],
   ['parasite', 'slice'],
   ['parasite', 'sandbox'],

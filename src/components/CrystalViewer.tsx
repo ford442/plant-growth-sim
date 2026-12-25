@@ -10,7 +10,9 @@ import { GEODE_RADIUS, KIMBERLITE_CENTER, KIMBERLITE_RADIUS, PLATE_RADIUS, speci
 import { familyLabelAnchors, polyhedronEdges, polyhedronExtents, type Vec3 } from '../simulation/CrystalHabit'
 import { HABIT_TAU, easeHabit, gemAppearance, relaxFrost, type HabitPose } from '../simulation/GemOptics'
 import { lerpColor } from '../simulation/color'
+import { CutView } from './gem/cut/CutView'
 import { HabitGeometry } from './gem/habitGeometry'
+import { Phantoms } from './gem/Phantoms'
 import { useGemMaterial } from './gem/useGemMaterial'
 import { LatticeView } from './LatticeView'
 import { GEM_SCALE_CAMERA, type GemViewScale } from '../simulation/scales'
@@ -37,10 +39,10 @@ const formationMm = (def: GemstoneDef) => 0.1 * Math.min(1.8, Math.max(1, 8 / de
  * from that pose, and pushes `gemAppearance()` into the gem material — no React
  * state, so colour follows each growth zone continuously as it thickens.
  */
-function useSpecimen(def: GemstoneDef) {
+function useSpecimen(def: GemstoneDef, axes?: THREE.InstancedBufferAttribute) {
   const habit = useMemo(() => new HabitGeometry(def), [def])
   useEffect(() => () => habit.dispose(), [habit])
-  const gem = useGemMaterial(def)
+  const gem = useGemMaterial(def, { axes })
   const state = useRef({ pose: null as HabitPose | null, buf: { h: [] as number[], radius: 0, age: 0 }, frost: 0 })
 
   /** Advance one frame; returns the displayed specimen radius (mm). */
@@ -51,7 +53,7 @@ function useSpecimen(def: GemstoneDef) {
     st.pose = easeHabit(st.pose, target, dt, HABIT_TAU, st.buf)
     const a = gemAppearance(def, crystal, geology)
     st.frost = relaxFrost(st.frost, a.frostTarget, useTimeStore.getState().isPlaying ? dt : 0)
-    // the TSL material reads the pleochroism from `pleo`; the classic one from the vertex colours
+    // the TSL material works the pleochroism out per ray; the classic one has it in the vertex colours
     habit.update(st.pose.h, st.pose.radius, faceIndexing ? { mode: 'family' } : { mode: 'pleo', alongC: a.alongC, acrossC: a.acrossC })
     if (!faceIndexing) gem.update(a, st.frost, worldPerMm, thicknessOf(st.pose.radius))
     return st.pose.radius
@@ -190,8 +192,10 @@ const EMBED: Record<SubstrateKind, number> = { plate: 0.22, geode: 0.16, kimberl
 
 function FormationView({ def, faceIndexing }: { def: GemstoneDef; faceIndexing: boolean }) {
   const meshRef = useRef<THREE.InstancedMesh | null>(null)
-  const { habit, gem, step } = useSpecimen(def)
   const capacity = def.kinetics.nucleation.max + 1
+  // each crystal's c-axis: how the TSL material knows which way it is being looked through
+  const axes = useMemo(() => new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage), [capacity])
+  const { habit, gem, step } = useSpecimen(def, axes)
   const MM = formationMm(def)
   const tmp = useMemo(
     () => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), qs: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), a: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }),
@@ -218,9 +222,11 @@ function FormationView({ def, faceIndexing }: { def: GemstoneDef; faceIndexing: 
       tmp.s.setScalar(scale)
       tmp.m.compose(tmp.p, tmp.q, tmp.s)
       mesh.setMatrixAt(i, tmp.m)
+      axes.setXYZ(i, tmp.a.x, tmp.a.y, tmp.a.z)
     }
     mesh.count = n
     mesh.instanceMatrix.needsUpdate = true
+    axes.needsUpdate = true
   })
 
   return (
@@ -291,34 +297,6 @@ function FluidShimmer({ hot }: { hot: boolean }) {
 // ---------------------------------------------------------------------------
 // Crystal view — one specimen: optics, face indexing, growth phantoms
 // ---------------------------------------------------------------------------
-
-function Phantoms({ def, worldPerMm }: { def: GemstoneDef; worldPerMm: number }) {
-  const zones = useGemStore((s) => s.crystal.zones)
-  const peak = useGemStore((s) => Math.round(s.crystal.peakTemperature / 10) * 10)
-  // a phantom only survives if it is still inside the crystal (not dissolved)
-  const rq = useGemStore((s) => Math.round(s.crystal.nuclei[0].radius * 20) / 20)
-  const lines = useMemo(() => {
-    // each recorded zone start is an old crystal surface: a phantom
-    return zones.slice(1).filter((z) => z.radius < rq * 0.97).map((z) => {
-      const g = new THREE.BufferGeometry()
-      g.setAttribute('position', new THREE.BufferAttribute(polyhedronEdges(specimenPolyhedron(def, z.h), worldPerMm), 3))
-      const col = def.bodyColor(z.impurity, z.temperature, peak)
-      return { g, color: lerpColor(col, '#ffffff', 0.25), key: `${z.age.toFixed(3)}` }
-    })
-  }, [zones, def, worldPerMm, peak, rq])
-  useEffect(() => () => lines.forEach((l) => l.g.dispose()), [lines])
-  return (
-    <group>
-      {lines.map((l) => (
-        // opaque on purpose: opaque objects are captured by the transmission
-        // pass, so the phantom is seen refracted through the gem
-        <lineSegments key={l.key} geometry={l.g}>
-          <lineBasicMaterial color={l.color} />
-        </lineSegments>
-      ))}
-    </group>
-  )
-}
 
 interface Label {
   family: number
@@ -499,11 +477,11 @@ function radialGlow(): THREE.CanvasTexture {
 }
 
 /** Soft glow kept behind the specimen (opposite the camera) for it to refract. */
-function Backlight({ color }: { color: string }) {
+function Backlight({ color, intensity = 1 }: { color: string; intensity?: number }) {
   const ref = useRef<THREE.Mesh>(null)
   const tint = useMemo(() => lerpColor('#8f86c8', color, 0.35), [color])
   // the old 0.55 opacity, folded into the colour now that the glow is additive
-  const tintDim = useMemo(() => new THREE.Color(tint).multiplyScalar(0.55), [tint])
+  const tintDim = useMemo(() => new THREE.Color(tint).multiplyScalar(0.55 * intensity), [tint, intensity])
   const center = useMemo(() => new THREE.Vector3(0, CRYSTAL_Y, 0), [])
   const dir = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera }) => {
@@ -539,6 +517,13 @@ export function CrystalViewer({ scale, options }: { scale: GemViewScale; options
       <GradientDome />
       {scale === 'formation' && <FormationView key={def.id} def={def} faceIndexing={options.faceIndexing} />}
       {scale === 'crystal' && <CrystalView key={def.id} def={def} options={options} />}
+      {scale === 'cut' && (
+        <>
+          <CutView phantoms={options.phantoms} />
+          {/* a stone is looked at against the light */}
+          <Backlight color={def.swatch} intensity={2.4} />
+        </>
+      )}
       {scale === 'lattice' && <LatticeView key={def.id} def={def} />}
     </>
   )

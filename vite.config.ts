@@ -12,13 +12,17 @@ import react from '@vitejs/plugin-react'
  *   that imports it, because `fflate` lives in `vendor-r3f` and a chunk may not import its importer.
  * - `vendor-react` is React plus `zustand` (the app's stores and R3F's both need it).
  * - `vendor-r3f` is React Three Fiber, drei and what they bring.
+ * - `gem-tracing` is lazy: three-mesh-bvh and drei's ray-traced gem material, which only gem mode
+ *   imports. Named here because drei's index mentions both, and a manual chunk takes its modules'
+ *   dependencies with it: `vendor-r3f` would otherwise carry them into the first load.
  */
 const VENDOR_CHUNKS: { chunk: string; test: RegExp }[] = [
+  { chunk: 'gem-tracing', test: /\/node_modules\/(three-mesh-bvh\/|@react-three\/drei\/(core|materials)\/MeshRefractionMaterial)/ },
   { chunk: 'vendor-three', test: /\/node_modules\/three\/build\/(?!three\.(webgpu|tsl))/ },
   { chunk: 'vendor-react', test: /\/node_modules\/(react|react-dom|scheduler|use-sync-external-store|zustand)\// },
   {
     chunk: 'vendor-r3f',
-    test: /\/node_modules\/(@react-three\/|three-stdlib\/|fflate\/|@monogrid\/|suspend-react\/|its-fine\/|react-use-measure\/|@babel\/runtime\/)/,
+    test: /\/node_modules\/(@react-three\/(?!drei\/(core|materials)\/MeshRefractionMaterial)|three-stdlib\/|fflate\/|@monogrid\/|suspend-react\/|its-fine\/|react-use-measure\/|@babel\/runtime\/)/,
   },
 ]
 

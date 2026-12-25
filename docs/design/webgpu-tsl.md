@@ -96,7 +96,8 @@ the same colour physics; the TSL path adds the inclusion scene.
 | Effect | Mechanism | Classic fallback |
 | --- | --- | --- |
 | IOR, dispersion ("fire"), Beer–Lambert colour | plain physical properties, updated per frame (no recompile) | same |
-| Pleochroism | `pleo` attribute = \|n·c\| → mix of the along-c / across-c colours | same colours as vertex colours |
+| Pleochroism | per ray (#75): the eye ray refracted into the stone against the world c-axis (instance matrix or the `axes` attribute) → mix of the along-c / across-c colours | `pleo` attribute = \|n·c\| as vertex colours |
+| Asterism (silky cabochon, #75) | three needle directions 60° apart in the basal plane, `gem/asterism.ts` | same, patched into the physical shader |
 | Fluorescence (Cr³⁺ ruby, N3 diamond…) | `emissiveNode`, stronger head-on | summed into `emissive` |
 | Incandescence (> 600 °C) | blackbody colour from the current T, `emissiveNode` | summed into `emissive` |
 | Thermochromism (hot ruby) | in the body / attenuation colour | same |
@@ -237,6 +238,6 @@ native WebGPU backend was never exercised.
 - Real-GPU pass: tune translucency (`thickness*` nodes) and wet gloss; measure frame time.
 - Better leaf silhouette (alpha-masked from `uv()`) and instanced-leaf meshes (AGENTS.md #2).
 - Rain droplets. ~~A stem/bark material~~ done (§4c); next: wet bark.
-- ~~Gem optical materials (IOR, dispersion — #15)~~ done (§4b). Next: per-ray pleochroism (needs the instance matrix in the node graph), zone shells seen through the stone, asterism.
+- ~~Gem optical materials (IOR, dispersion — #15)~~ done (§4b). ~~Per-ray pleochroism, asterism~~ done (#75). Next: a traced cut stone on the node renderer; the classic one uses drei's `MeshRefractionMaterial` (GLSL only), so zoning seen through the stone is classic only.
 - The parasite pellicle / cyst wall (#3) is the next TSL consumer; it must first pass §8.
 - Default to WebGPU only after §6's unverified rows are verified on hardware.

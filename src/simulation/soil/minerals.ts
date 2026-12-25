@@ -27,7 +27,7 @@ export const CEMENT_PER_UNIT = 0.45 // pore fraction filled per unit of precipit
 const MAX_CEMENT = 0.92
 const CEMENT_DISSOLVE = 0.006 // pore fraction/day of cement redissolved at S = 0 (cements are durable)
 
-const weatheringRate = (tC: number) => Math.exp(0.06 * (tC - 20)) // Q10 ≈ 1.8
+export const weatheringRate = (tC: number) => Math.exp(0.06 * (tC - 20)) // Q10 ≈ 1.8
 
 /** The two minerals in the order the chemistry visits them (and draws random numbers). */
 const MINERAL_ORDER: readonly SoilMineral[] = ['silica', 'calcite']

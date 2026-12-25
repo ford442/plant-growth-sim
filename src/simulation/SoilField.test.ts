@@ -4,8 +4,10 @@ import {
   CELL_H,
   cellIndex,
   createSoilState,
+  geodeGeology,
   HARDPAN,
   largestGeode,
+  meanSilicaSaturation,
   noduleLabel,
   rhizospherePco2,
   rootField,
@@ -22,6 +24,7 @@ import {
   type SoilState,
   type SoilWeather,
 } from './SoilField'
+import { GEMSTONE_PRESETS, GEOLOGY_RANGES } from './GemstonePresets'
 import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const DRY: SoilWeather = { temperature: 22, humidity: 0.6, light: 0.85, precipitation: 0, wind: 1.2 }
@@ -289,6 +292,29 @@ describe('mineral–root interactions', () => {
     const geode = largestGeode(soil)
     expect(geode).not.toBeNull()
     expect(noduleLabel(geode!)).toBe('Root-channel geode')
+  })
+
+  it('a geode hands Gem mode the conditions of its own history', () => {
+    const { soil } = run('volcanic', 80, () => DRY)
+    const geode = largestGeode(soil)!
+    const lining = geodeGeology(soil, geode, 'volcanic')
+    for (const [key, value] of Object.entries(lining)) {
+      if (key === 'impurity') continue
+      const { min, max } = GEOLOGY_RANGES[key as 'temperature' | 'pressure' | 'saturation']
+      expect(value, key).toBeGreaterThanOrEqual(min)
+      expect(value, key).toBeLessThanOrEqual(max)
+    }
+    expect(lining).not.toEqual(GEMSTONE_PRESETS.amethyst.defaults)
+    // 22 °C air over 20 °C reference soil
+    expect(lining.temperature).toBeCloseTo(GEMSTONE_PRESETS.amethyst.defaults.temperature + 3 * (soil.temperature - 20), 9)
+    // a nodule that got as big in half the time saw a stronger brine, one from a poorer soil less iron
+    expect(lining.saturation).toBeGreaterThan(1.05)
+    const quick = { ...geode, bornAt: soil.t - (soil.t - geode.bornAt) / 2 }
+    expect(geodeGeology(soil, quick, 'volcanic').saturation).toBeGreaterThan(lining.saturation)
+    expect(geodeGeology(soil, geode, 'loam').impurity).toBeLessThan(lining.impurity)
+    // a nodule that never grew, or was only just born, saw a brine at equilibrium
+    expect(meanSilicaSaturation(soil, { radius: 0, bornAt: 0 })).toBe(1)
+    expect(meanSilicaSaturation(soil, { radius: 5, bornAt: soil.t })).toBe(1)
   })
 
   it('the loam control stays nodule-free over the same first weeks', () => {
