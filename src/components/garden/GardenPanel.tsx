@@ -44,7 +44,7 @@ export function GardenPanel() {
         Shared soil and light
       </label>
       {!on && <p className="tissue-note">Turn it on to let the plants shade each other, drink from the same ground, set seed and die.</p>}
-      {on && climate.manual && <p className="tissue-note">With the weather set by hand the calendar stands still, so nothing sets seed or dies of age. Turn the climate on in the weather panel.</p>}
+      {on && climate.manual && <p className="tissue-note">With the weather set by hand the calendar stands still, so nothing sets seed, comes up or dies. Turn the climate on in the weather panel.</p>}
 
       {on && focus && eco && (
         <div className="garden-focus">

@@ -23,7 +23,7 @@
  * operation (+ − × ÷ √, compare-and-select), done in the same order on both sides, and every
  * transcendental is folded into {@link compileStep} beforehand. So a journal recorded on one
  * replays exactly on the other. WebGPU makes no such promise about rounding; it agrees within a
- * tolerance (`soilConformance.test.ts`).
+ * tolerance (`bench/soil.html` checks it on a device).
  */
 
 export interface SoilGrid {
