@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { setCapture } from './capture'
-import { recordFrame, type RenderInfo } from './frameStats'
+import { recordFrame, setIdleProbe, type RenderInfo } from './frameStats'
 
-/** Mount inside a `<Canvas>`: counts its frames (`frameStats.ts`) and offers it for a PNG (`capture.ts`). */
+/** Mount inside a `<Canvas>`: counts its frames, says when its loop sleeps (`frameStats.ts`) and offers it for a PNG (`capture.ts`). */
 export function CanvasProbe() {
   const get = useThree((s) => s.get)
 
@@ -14,6 +14,17 @@ export function CanvasProbe() {
         // render and read in one task: the buffer is gone once the page composites it
         gl.render(scene, camera)
         return new Promise((resolve) => gl.domElement.toBlob(resolve, 'image/png'))
+      }),
+    [get],
+  )
+
+  // what the loop is really doing, not what `renderDemand` asked of it: a slow machine can take
+  // longer over a frame than any quiet window, while the canvas is still 'always'
+  useEffect(
+    () =>
+      setIdleProbe(() => {
+        const { frameloop, internal } = get()
+        return frameloop === 'demand' && internal.frames === 0
       }),
     [get],
   )

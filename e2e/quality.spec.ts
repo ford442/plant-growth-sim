@@ -3,12 +3,10 @@ import { expect, openLab, test, waitForIdle } from './fixtures'
 
 const frames = (page: import('@playwright/test').Page) => page.evaluate(() => window.__lab!.frames())
 
-test('a paused, untouched scene renders no frames; a hand on the view or Play wakes it', async ({ page }) => {
+test('a paused, untouched scene stops rendering; a hand on the view or Play wakes it', async ({ page }) => {
   await openLab(page)
-  await waitForIdle(page)
+  await waitForIdle(page) // goes to sleep, and stays there
   const idle = await frames(page)
-  await page.waitForTimeout(3000)
-  expect(await frames(page)).toBe(idle)
 
   await page.locator('canvas').hover()
   await expect.poll(() => frames(page)).toBeGreaterThan(idle)

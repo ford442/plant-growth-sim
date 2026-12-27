@@ -16,10 +16,13 @@ for (const gemstone of ['Diamond', 'Ruby', 'Emerald']) {
     await openBench(page, gemstone, 'classic', 'low')
     const card = page.getByTestId('grading-card')
     const yields: string[] = []
+    // the light is traced a moment after the stone changes; grade nothing before it has been
+    const measured = () => expect(card).toHaveAttribute('data-measured', 'true')
     for (const cut of ['Round brilliant', 'Oval', 'Emerald cut']) {
       await page.getByRole('button', { name: cut, exact: true }).click()
       await expect(card).toContainText(cut)
-      await expect(card).toContainText('Excellent') // the light has been traced, at standard proportions
+      await measured()
+      await expect(card).toContainText('Excellent') // standard proportions
       yields.push(await page.getByTestId('cut-yield').innerText())
     }
     expect(new Set(yields).size).toBe(3)
@@ -30,7 +33,10 @@ for (const gemstone of ['Diamond', 'Ruby', 'Emerald']) {
     await page.getByRole('button', { name: 'Best orientation' }).click()
     await expect.poll(() => card.innerText()).toBe(best)
 
-    await page.getByLabel('Pavilion angle').fill('52')
+    // a shallow pavilion leaks: below Excellent in all three materials (a steep one is not)
+    await page.getByLabel('Pavilion angle').fill('30')
+    await expect(card).toHaveAttribute('data-pavilion', '30')
+    await measured()
     await expect(card).not.toContainText('Excellent')
 
     const download = page.waitForEvent('download')
