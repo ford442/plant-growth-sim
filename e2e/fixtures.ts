@@ -2,6 +2,8 @@
  * What every browser test shares: the page must log no error and ask nothing of another
  * origin (both are checked after each test), and helpers to drive the app.
  */
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test as base, type Page } from '@playwright/test'
 import '../src/labHookTypes'
 
@@ -27,6 +29,13 @@ export const test = base.extend<{ clean: void }>({
 
 export { expect }
 
+/**
+ * Whether the build under test should hold the C++ soil kernel (`npm run build:wasm`, needs emsdk).
+ * CI must: a missing kernel there fails the tests that expect it instead of skipping them.
+ */
+export const WASM_KERNEL =
+  !!process.env['CI'] || existsSync(fileURLToPath(new URL('../src/simulation/ecosystem/kernels/generated/soil_kernel.mjs', import.meta.url)))
+
 export type Renderer = 'classic' | 'webgpu'
 
 export interface ModeUnderTest {
@@ -40,7 +49,7 @@ export interface ModeUnderTest {
 }
 
 export const MODES: ModeUnderTest[] = [
-  { id: 'plant', button: 'Plant', scales: { macro: 'Macro', architecture: 'Architecture', cellular: 'Cellular', roots: 'Roots' }, nodeReady: true },
+  { id: 'plant', button: 'Plant', scales: { macro: 'Macro', garden: 'Garden', architecture: 'Architecture', cellular: 'Cellular', roots: 'Roots' }, nodeReady: true },
   { id: 'gem', button: 'Gem', scales: { formation: 'Formation', crystal: 'Crystal', cut: 'Cut', lattice: 'Lattice' }, nodeReady: true },
   {
     id: 'parasite',
@@ -77,18 +86,36 @@ export async function selectView(page: Page, mode: ModeUnderTest, scale: string)
   await expect(page.locator('.sidebar .sim-controls')).toBeVisible()
 }
 
-/** Wait until the paused scene has stopped rendering: everything has loaded and eased into place. */
+/**
+ * Wait until the paused scene has stopped rendering and stays stopped: the loop is asleep and two
+ * seconds in a row add no frame. A frame that arrives late (something loading) starts the wait
+ * again, so no exact count is ever relied on.
+ */
 export async function waitForIdle(page: Page): Promise<void> {
+  const sample = () => page.evaluate(() => ({ idle: window.__lab!.idle(), frames: window.__lab!.frames() }))
   await expect
     .poll(
       async () => {
-        const before = await page.evaluate(() => window.__lab!.frames())
-        await page.waitForTimeout(1000)
-        return (await page.evaluate(() => window.__lab!.frames())) - before
+        const first = await sample()
+        for (let second = 0; second < 2; second++) {
+          await page.waitForTimeout(1000)
+          const now = await sample()
+          if (!first.idle || !now.idle || now.frames !== first.frames) return false
+        }
+        return true
       },
       { timeout: 60_000, message: 'the paused scene never went idle' },
     )
-    .toBe(0)
+    .toBe(true)
+}
+
+/**
+ * Hold the 3D view at one size. What the header and footer leave over depends on how their text and
+ * pickers wrap, and a screenshot must not.
+ */
+export async function pinViewport(page: Page): Promise<void> {
+  await page.addStyleTag({ content: '.main > .viewport { flex: none; width: 980px; height: 644px; }' })
+  await expect.poll(() => page.locator('.viewport canvas').evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([980, 644])
 }
 
 /** The 3D view as PNG bytes. */

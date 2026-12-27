@@ -4,6 +4,8 @@ export interface LabHook {
   renderer: () => string | null
   /** Frames rendered since the page loaded. */
   frames: () => number
+  /** The render loop is asleep: on demand, with no frame queued. */
+  idle: () => boolean
   /** Advance every simulation by this many seconds at 1× (1 day/s), in identical steps, then pause. */
   run: (seconds: number) => void
   /** Fixed plant steps taken. */

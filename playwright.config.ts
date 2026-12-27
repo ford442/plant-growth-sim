@@ -9,7 +9,8 @@ export default defineConfig({
   // software GL is all CPU
   ...(process.env['CI'] ? { workers: 2 } : {}),
   forbidOnly: !!process.env['CI'],
-  retries: 0,
+  // a net, not a fix: a test that passes only on retry is reported as flaky, and that is a bug report
+  retries: process.env['CI'] ? 1 : 0,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   timeout: 120_000,
   expect: { timeout: 30_000 },

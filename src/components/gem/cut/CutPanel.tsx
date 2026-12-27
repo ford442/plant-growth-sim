@@ -137,7 +137,13 @@ function GradingCard({ stone }: { stone: CutStone }) {
   }
 
   return (
-    <div className="grading-card" data-testid="grading-card">
+    <div
+      className="grading-card"
+      data-testid="grading-card"
+      // whether the light has been traced for the stone shown, and at which pavilion (the browser tests wait on these)
+      data-measured={quality !== null}
+      data-pavilion={stone.params.pavilionAngle}
+    >
       <div className="grading-title">
         <span className="swatch" style={{ background: colour.faceUp }} />
         <span>

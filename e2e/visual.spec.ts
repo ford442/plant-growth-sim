@@ -1,12 +1,13 @@
 /**
  * Screenshot baselines: a new session, a fixed number of steps, then the 3D view (no HTML over
- * it, so no fonts). The simulation is deterministic per step count; the tolerance is for the
- * rasteriser. Re-record with `npx playwright test visual --update-snapshots` on Linux.
+ * it, so no fonts), at a pinned size. The simulation is deterministic per step count; the
+ * tolerance is for the rasteriser. Re-record with `npx playwright test visual --update-snapshots` on Linux.
  */
-import { MODES, capture, expect, openLab, selectView, test, waitForIdle } from './fixtures'
+import { MODES, capture, expect, openLab, pinViewport, selectView, test, waitForIdle } from './fixtures'
 
 const VIEWS: [mode: string, scale: string][] = [
   ['plant', 'macro'],
+  ['plant', 'garden'],
   ['plant', 'architecture'],
   ['plant', 'cellular'],
   ['plant', 'roots'],
@@ -27,6 +28,7 @@ for (const [id, scale] of VIEWS) {
   test(`${id} / ${scale} looks as it did`, async ({ page }) => {
     const mode = MODES.find((m) => m.id === id)!
     await openLab(page)
+    await pinViewport(page)
     await selectView(page, mode, scale)
     await page.evaluate((seconds) => window.__lab!.run(seconds), RUN)
     await waitForIdle(page)
@@ -43,6 +45,7 @@ for (const [id, scale] of VIEWS) {
 test('parasite / field looks as it did, with the arena running', async ({ page }) => {
   const mode = MODES.find((m) => m.id === 'parasite')!
   await openLab(page)
+  await pinViewport(page)
   await selectView(page, mode, 'field')
   await page.locator('.field-panel').getByRole('checkbox', { name: 'Behavioural layer' }).check()
   // Enabling the layer restarts the run *and resumes the clock*, so pause again

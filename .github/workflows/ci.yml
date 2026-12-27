@@ -47,11 +47,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # the app under test must ship the C++ soil kernel too, or the browser only ever runs js
+      - id: emsdk
+        run: echo "version=$(cat native/emsdk-version.txt)" >> "$GITHUB_OUTPUT"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ steps.emsdk.outputs.version }}
+      - run: npm run build:wasm
       - run: npx playwright install --with-deps chromium
       # builds, serves with `vite preview` and runs e2e/ (playwright.config.ts)
       - run: npm run e2e -- --trace retain-on-failure
       - uses: actions/upload-artifact@v4
-        if: failure()
+        # also after a pass: a flaky test's trace is the bug report
+        if: ${{ !cancelled() }}
         with:
           name: playwright-results
           path: |

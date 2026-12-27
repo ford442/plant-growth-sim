@@ -6,7 +6,7 @@
  */
 import type { LabHook } from './labHookTypes'
 import { capturePng } from './rendering/capture'
-import { frameStats } from './rendering/frameStats'
+import { frameStats, renderIdle } from './rendering/frameStats'
 import { motion } from './rendering/motion'
 import { tickSimulations } from './stores/clockDriver'
 import { useRendererStore } from './stores/rendererStore'
@@ -19,6 +19,7 @@ const FRAME_SECONDS = 1 / 60
 const lab: LabHook = {
   renderer: () => useRendererStore.getState().active,
   frames: () => frameStats.frames,
+  idle: renderIdle,
   run: (seconds) => {
     const { speed } = useTimeStore.getState()
     useTimeStore.setState({ isPlaying: true, speed: 1 })

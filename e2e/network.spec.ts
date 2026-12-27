@@ -1,5 +1,5 @@
 /** What a load fetches. The fixture already fails any test that leaves the origin. */
-import { expect, test } from './fixtures'
+import { WASM_KERNEL, expect, test } from './fixtures'
 
 /** `/assets/index-Ab12_-cd.js` → `assets/index.js`. */
 const normalise = (url: string) => new URL(url).pathname.slice(1).replace(/-[\w-]{8}(\.(?:js|css))$/, '$1') || '/'
@@ -9,6 +9,8 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
   page.on('request', (r) => requested.add(normalise(r.url())))
   await page.goto('/?fresh')
   await expect(page.locator('canvas')).toBeVisible()
+  // the worker has loaded its soil kernel
+  await expect(page.getByTestId('sim-status')).toHaveAttribute('data-where', 'worker')
   await page.waitForLoadState('networkidle')
   // let the scene render a while: nothing may be fetched late either
   await page.waitForTimeout(3000)
@@ -21,6 +23,7 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
     'assets/index.js',
     // the plant session runs off the page (issue #71); the soil kernels load after it
     'assets/sim.worker.js',
+    ...(WASM_KERNEL ? ['assets/soil_kernel.js'] : []),
     'assets/vendor-r3f.js',
     'assets/vendor-react.js',
     'assets/vendor-three.js',
