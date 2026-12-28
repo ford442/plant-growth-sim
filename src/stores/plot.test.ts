@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { BED_LAYOUT, createPlot, focusSeed, slotSeed, stepGarden, stepIndividual, type GardenSnapshot } from './plot'
-import { useSimStore } from '../stores/simStore'
-import { useTimeStore } from '../stores/timeStore'
-import { stemMetrics } from './TissueGrowth'
-import { createSoilState, soilMetrics } from './SoilField'
-import { PLANT_STEP_DAYS } from './clock'
+import { BED_LAYOUT, createPlot, focusSeed, slotSeed, stepGarden, stepIndividual, type GardenSnapshot } from '../simulation/plot'
+import { useSimStore } from './simStore'
+import { useTimeStore } from './timeStore'
+import { stemMetrics } from '../simulation/TissueGrowth'
+import { createSoilState, soilMetrics } from '../simulation/SoilField'
+import { PLANT_STEP_DAYS } from '../simulation/clock'
 import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const sim = () => useSimStore.getState()
