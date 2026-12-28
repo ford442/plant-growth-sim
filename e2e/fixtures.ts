@@ -18,7 +18,7 @@ export const test = base.extend<{ clean: void }>({
       })
       context.on('weberror', (e) => problems.push(`pageerror: ${e.error().message}`))
       context.on('console', (message) => {
-        if (message.type() === 'error') problems.push(`console.error: ${message.text()}`)
+        if (message.type() === 'error') problems.push(`console.error: ${message.text()} (${message.location().url})`)
         if (message.type() === 'warning' && /^THREE\..*deprecat/i.test(message.text())) problems.push(`console.warn: ${message.text()}`)
       })
       await use()

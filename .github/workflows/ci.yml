@@ -1,8 +1,12 @@
 name: CI
 
+# One run a push: a branch is checked through its pull request, `main` as it lands. A branch with no
+# pull request can be run by hand
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,72 +17,117 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
+  # the one build: `check` holds its soil kernel to the js one, every `e2e` shard tests its `dist/`,
+  # and `deploy` publishes that same `dist/`
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # the soil kernel's C++ (`native/soil`): built here, never committed. The conformance test then
-      # holds it to the js kernel bit for bit, and `npm run build` bundles it
+      # the soil kernel's C++ (`native/soil`): built here, never committed; `npm run build` bundles it
       - id: emsdk
         run: echo "version=$(cat native/emsdk-version.txt)" >> "$GITHUB_OUTPUT"
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: emscripten-core/setup-emsdk@v16
         with:
           version: ${{ steps.emsdk.outputs.version }}
       - run: npm run build:wasm
+      # typechecks all three TypeScript projects first
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: soil-kernel
+          path: src/simulation/ecosystem/kernels/generated
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # the conformance test holds the kernel that `dist/` ships to the js one, bit for bit
+      - uses: actions/download-artifact@v8
+        with:
+          name: soil-kernel
+          path: src/simulation/ecosystem/kernels/generated
       # `eslint . --max-warnings 0` (package.json): a warning fails the build, so none accumulate
       - run: npm run lint
       - run: npm test
-      - run: npm run build
 
   # the built app in a real browser: every view on both renderers, what it fetches, screenshots, and
   # (the `phone` and `tablet` projects) every view again on small touch screens
   e2e:
-    needs: check
+    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      # every shard's failures, not only the first one's
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # the app under test must ship the C++ soil kernel too, or the browser only ever runs js
-      - id: emsdk
-        run: echo "version=$(cat native/emsdk-version.txt)" >> "$GITHUB_OUTPUT"
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: actions/download-artifact@v8
         with:
-          version: ${{ steps.emsdk.outputs.version }}
-      - run: npm run build:wasm
-      - run: npx playwright install --with-deps chromium
-      # builds, serves with `vite preview` and runs e2e/ (playwright.config.ts)
-      - run: npm run e2e -- --trace retain-on-failure
-      # the very `dist/` the tests just passed on is what `deploy` publishes
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
+          name: dist
           path: dist
-      - uses: actions/upload-artifact@v4
+      - run: npx playwright install --with-deps chromium
+      # serves the downloaded `dist/` with `vite preview` and runs a quarter of e2e/ (playwright.config.ts)
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --trace retain-on-failure
+        env:
+          E2E_PREBUILT: 1
+      - uses: actions/upload-artifact@v7
         # also after a pass: a flaky test's trace is the bug report
         if: ${{ !cancelled() }}
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
 
-  # GitHub Pages (Settings → Pages → Source: "GitHub Actions"). Only from `main`, and only when both
-  # jobs above passed: `needs` skips this one after a failure
-  deploy:
+  # the tested `dist/`, packed the way Pages takes it. A job of its own: the deploy one below holds
+  # the right to publish, so it does nothing else
+  package:
     needs: [check, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  # GitHub Pages (Settings → Pages → Source: "GitHub Actions"). Only from `main`, and only when
+  # everything above passed: `needs` skips this one after a failure
+  deploy:
+    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -93,9 +142,9 @@ jobs:
     outputs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   # the published site itself: what a load fetches and costs, offline, and links that someone is sent
   live:
@@ -103,8 +152,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -113,7 +162,7 @@ jobs:
       - run: npx playwright test network offline publish --project=desktop --trace retain-on-failure
         env:
           E2E_BASE_URL: ${{ needs.deploy.outputs.url }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: live-results

@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { useGemStore } from '../stores/gemStore'
-import { motionDelta, motionTime } from '../rendering/motion'
+import { motion, motionDelta, motionTime } from '../rendering/motion'
 import { useTimeStore } from '../stores/timeStore'
 import { GEMSTONE_PRESETS, type GemstoneDef, type SubstrateKind } from '../simulation/GemstonePresets'
 import { GEODE_RADIUS, KIMBERLITE_CENTER, KIMBERLITE_RADIUS, PLATE_RADIUS, specimenPolyhedron } from '../simulation/CrystalGrowth'
@@ -51,7 +51,8 @@ function useSpecimen(def: GemstoneDef, axes?: THREE.InstancedBufferAttribute) {
     const { crystal, geology } = useGemStore.getState()
     const st = state.current
     const target: HabitPose = { h: crystal.h, radius: crystal.nuclei[0].radius, age: crystal.age }
-    st.pose = easeHabit(st.pose, target, dt, HABIT_TAU, st.buf)
+    // held still for a picture it is there at once: where easing stops depends on the frames it had
+    st.pose = easeHabit(st.pose, target, dt, motion.still ? 0 : HABIT_TAU, st.buf)
     const a = gemAppearance(def, crystal, geology)
     gemGlow.current = faceIndexing ? 0 : glowLevel(a)
     st.frost = relaxFrost(st.frost, a.frostTarget, useTimeStore.getState().isPlaying ? dt : 0)

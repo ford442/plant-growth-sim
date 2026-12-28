@@ -48,7 +48,6 @@ test('ambient occlusion only darkens, and leaves the background bit for bit', as
   expect(top).toBe(0)
   expect(rest).toBeGreaterThan(0.01)
   expect(rest).toBeLessThan(0.5)
-  // the crystals ease into their pose by frame time, so a few edge pixels differ between any two loads
   expect(darker).toBeGreaterThan(0.98)
 })
 
@@ -59,10 +58,15 @@ test('low quality draws no pass at all', async ({ page }) => {
   expect((await picture(page, { view, gem: 'Ruby', quality: 'low', post: true })).equals(without)).toBe(true)
 })
 
-test('a ruby glows, a quartz does not', async ({ page }) => {
+// (two tests: each picture is a page load and twenty days of growth, and four take a slow machine past the time limit)
+test('a quartz does not glow', async ({ page }) => {
   const view: [string, string] = ['gem', 'crystal']
   const quartz = await picture(page, { view, post: false })
   expect(await difference(page, quartz, await picture(page, { view, post: true }))).toEqual({ top: 0, rest: 0, darker: 0 })
+})
+
+test('a ruby glows', async ({ page }) => {
+  const view: [string, string] = ['gem', 'crystal']
   const ruby = await picture(page, { view, gem: 'Ruby', post: false })
   const glow = await difference(page, ruby, await picture(page, { view, gem: 'Ruby', post: true }))
   expect(glow.rest).toBeGreaterThan(0.05)
