@@ -135,7 +135,7 @@ describe('the first load (static imports from main.tsx)', () => {
       'src/App.tsx',
       'src/modes/registry.ts',
       'src/modes/plant/PlantMode.tsx',
-      'src/components/PlantViewer.tsx',
+      'src/modes/plant/PlantViewer.tsx',
       'src/components/SimClock.tsx',
       'src/stores/clockDriver.ts',
       'src/stores/gemStore.ts', // the crystal ticks on the shared clock in every mode

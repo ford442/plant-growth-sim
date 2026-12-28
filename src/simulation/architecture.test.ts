@@ -276,10 +276,10 @@ describe('the budget holds at the age that used to ask for iteration 7', () => {
 describe('the plant views never roll their own dice', () => {
   /** Source of every module that draws or interprets a plant (tests excluded), comments stripped. */
   function plantSources(): [string, string][] {
-    const files = ['src/simulation/LSystem.ts', 'src/simulation/LSystemMorph.ts', 'src/components/PlantViewer.tsx', 'src/components/CellularView.tsx'].map((f) =>
+    const files = ['src/simulation/LSystem.ts', 'src/simulation/LSystemMorph.ts', 'src/modes/plant/PlantViewer.tsx', 'src/modes/plant/CellularView.tsx'].map((f) =>
       ts.sys.resolvePath(f),
     )
-    for (const dir of ['src/components/plant', 'src/components/soil', 'src/components/cellular']) {
+    for (const dir of ['src/modes/plant/drawing', 'src/modes/plant/soil', 'src/modes/plant/cellular']) {
       files.push(...ts.sys.readDirectory(ts.sys.resolvePath(dir), ['.ts', '.tsx']).filter((f) => !/\.test\./.test(f)))
     }
     return files.map((f) => [f, (ts.sys.readFile(f) ?? '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')])

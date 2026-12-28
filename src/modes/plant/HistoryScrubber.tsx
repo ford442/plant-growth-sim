@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { downloadTimeLapseGLB, timeLapseRecords } from '../../components/plantExport'
-import { recordFor } from '../../components/plant/viewedHistory'
+import { downloadTimeLapseGLB, timeLapseRecords } from './plantExport'
+import { recordFor } from './drawing/viewedHistory'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { m } from '../../i18n'
