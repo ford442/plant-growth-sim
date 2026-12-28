@@ -13,7 +13,7 @@ Interactive multi-scale browser simulation of plant growth (flowers + trees):
 ## Tech Stack
 - Vite 8 (Rolldown) + React 19 + TypeScript 7
 - Two TypeScripts are installed on purpose: `tsc` (and `npm run build`) is 7, from `@typescript/native`; the `typescript` package is 6 (`@typescript/typescript6`, binary `tsc6`), because typescript-eslint needs a JS API that 7 does not ship yet. Bump both together
-- React Three Fiber 9 + drei + Three.js ~0.186 (the version `package.json` pins; WebGPU is opt-in, `?renderer=webgpu`)
+- React Three Fiber 9 + drei + Three.js ~0.188 (the version `package.json` pins; WebGPU is opt-in, `?renderer=webgpu`)
 - Zustand for sim state
 - L-systems + simple FSPM-style biomass model
 
@@ -43,7 +43,7 @@ Browser tests are `npm run e2e` (Playwright against a fresh production build, so
 - Keep simulation pure (no Three.js objects inside store)
 - Views derive geometry from pure state each frame (`useSimStore.getState()` in `useFrame`) instead of subscribing to per-tick values
 - **Determinism:** the same seed and the same inputs give the same run, at any speed and frame rate. Nothing simulated may use `Math.random` or a frame `dt`; draws come from counters or a forked generator (details in the `AGENTS.md` of each simulation folder)
-- **Keep it lazy.** Nothing the first load imports may statically reach a lazy mode's views, stores or simulation (`import type` is fine; it is erased). `modes.test.ts` walks the static import graph from `src/main.tsx` and fails if `App` can reach `GemMode`, `CrystalViewer`, `ParasiteViewer`, `parasiteStore`, `simulation/parasite/…` and the like. The gem *simulation* (`gemStore` → `CrystalGrowth`, `GemstonePresets`) is deliberately eager: the crystal ticks in every mode and `SoilPanel` seeds it. The parasite simulation is not, which is why its ticker is registered rather than imported (`modes/parasite/runtime.ts`)
+- **Keep it lazy.** Nothing the first load imports may statically reach a lazy mode's views, stores or simulation (`import type` is fine; it is erased). `modes.test.ts` walks the static import graph from `src/main.tsx` and fails if `App` can reach `GemMode`, `CrystalViewer`, `ParasiteViewer`, `parasiteStore`, `simulation/parasite/…` and the like. The gem *simulation* (`gemStore` → `CrystalGrowth`, `GemstonePresets`) is deliberately eager: the crystal ticks in every mode and `SoilPanel` seeds it. The parasite simulation is not, which is why its ticker is registered rather than imported (`modes/parasite/runtime.ts`). A lazy mode's stylesheet is imported by its entry only (`src/modes/AGENTS.md`)
 - **Nothing opt-in in the first load:** TSL node materials and `three/webgpu` load through dynamic `import()` only (`src/rendering/AGENTS.md`)
 - **Layers:** `src/simulation/` may not import from `stores/`, `components/`, `modes/` or `rendering/` (a lint rule)
 - **Strictness:** `exactOptionalPropertyTypes` (write `x?: T | undefined` where `undefined` is passed) and `noPropertyAccessFromIndexSignature` (`env['CI']`) are on; `noUncheckedIndexedAccess` is deliberately off (reason in `tsconfig.base.json`)
