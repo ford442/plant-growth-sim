@@ -8,8 +8,9 @@ import { VitePWA } from 'vite-plugin-pwa'
  * redeploy of the app leaves them in the browser cache. By package name, not "all of node_modules":
  * a catch-all would also pull `leva` (the lazy `?debug=1` panel) into a chunk the first load waits for.
  *
- * - `three` is the core build. `three.webgpu` / `three.tsl` stay out: they are opt-in
- *   (`?renderer=webgpu`) and already their own lazy chunks. `three/examples` stays with the code
+ * - `three` is the core build. `three.webgpu`, `three.tsl` and `three.nodes` (what those two share)
+ *   stay out: they are opt-in (`?renderer=webgpu`) and end up in lazy chunks. A three upgrade may add
+ *   another such file: `e2e/network.spec.ts` weighs the first load, so it fails if one gets in here. `three/examples` stays with the code
  *   that imports it, because `fflate` lives in `vendor-r3f` and a chunk may not import its importer.
  * - `vendor-react` is React plus `zustand` (the app's stores and R3F's both need it).
  * - `vendor-r3f` is React Three Fiber, drei and what they bring.
@@ -23,7 +24,7 @@ import { VitePWA } from 'vite-plugin-pwa'
  */
 const VENDOR_CHUNKS: { chunk: string; test: RegExp }[] = [
   { chunk: 'gem-tracing', test: /\/node_modules\/(three-mesh-bvh\/|@react-three\/drei\/(core|materials)\/MeshRefractionMaterial)/ },
-  { chunk: 'vendor-three', test: /\/node_modules\/three\/build\/(?!three\.(webgpu|tsl))/ },
+  { chunk: 'vendor-three', test: /\/node_modules\/three\/build\/(?!three\.(webgpu|tsl|nodes))/ },
   { chunk: 'vendor-react', test: /\/node_modules\/(react|react-dom|scheduler|use-sync-external-store|zustand)\// },
   {
     chunk: 'vendor-r3f',
@@ -61,7 +62,7 @@ const pwa = VitePWA({
   workbox: {
     globPatterns: ['**/*.{html,js,css,wasm,svg,png,hdr,webmanifest}'],
     globIgnores: ON_DEMAND.map((name) => `assets/${name}-*`),
-    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // the environment maps are ~2 MB
+    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // gem mode's environment map is 1.5 MB
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {

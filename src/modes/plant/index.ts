@@ -38,7 +38,8 @@ export const plantMode = defineMode<ViewScale>({
   },
   background: '#0a0f0a',
   fog: { near: 12, far: 35 },
-  environment: { file: 'forest_slope_1k.hdr' },
+  // a small map: leaves and bark are too rough to show more of it (`public/env/README.md`)
+  environment: { file: 'forest_slope_256.hdr' },
   postFor: (scale) => POST[scale],
 
   preload: () => {},
