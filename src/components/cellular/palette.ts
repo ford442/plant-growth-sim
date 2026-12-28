@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import type { LayoutKind } from '../../simulation/TissueGrowth'
+import type { LeafCellKind } from '../leaf/anatomy'
 import { useDisplayStore } from '../../stores/displayStore'
 import { m } from '../../i18n'
 
 /**
- * Colour language of the cellular view. The same hues carry meaning in the 3D
+ * Colour language of the cellular and leaf views. The same hues carry meaning in the 3D
  * cell lens, the painted stem disc, the labels and the sidebar legend:
  * warm browns are wood (xylem), blue is water in a vessel, teal is the dividing
- * cambium, yellow-green is phloem, and the outer greens are cortex / skin.
+ * cambium, yellow-green is phloem, and the outer greens are cortex / skin. In a leaf the skin is
+ * pale and clear, the working cells green with chloroplasts, and carbon dioxide is orange.
  */
 const STANDARD = {
   background: '#070d09',
@@ -46,6 +48,23 @@ const STANDARD = {
   epidermisWall: '#2a6a33',
   epidermisLumen: '#7eb86e',
 
+  leafSkinWall: '#8fae8a',
+  leafSkin: '#d5e6cf',
+  cuticle: '#f3f0c0',
+  palisadeWall: '#3f7a3a',
+  palisade: '#a5d18a',
+  spongyWall: '#5d8f55',
+  spongy: '#c4dfae',
+  sheathWall: '#8d7f58',
+  sheath: '#d9cfa6',
+  chloroplast: '#2f8a34',
+  guardWall: '#1f5b33',
+  guard: '#7fd07a',
+  pore: '#04110c',
+  yellowing: '#d6b23c',
+  vapour: '#d7f1ff',
+  carbon: '#ff9d4d',
+
   boundary: '#f6edd0',
   bark: '#3b2a1b',
 } as const
@@ -73,6 +92,18 @@ export const SAFE_HEX: Partial<Record<Colour, string>> = {
   cortexLumen: '#8cba79',
   epidermisWall: '#0d3130',
   epidermisLumen: '#165453',
+  leafSkinWall: '#9a9a92',
+  leafSkin: '#ecebe2',
+  palisadeWall: '#0c4a55',
+  palisade: '#2f8fa0',
+  spongyWall: '#5f8a94',
+  spongy: '#94c6d2',
+  sheathWall: '#6e5a1e',
+  sheath: '#c9a94a',
+  chloroplast: '#0b3f3a',
+  guardWall: '#3d2a00',
+  guard: '#f0c615',
+  carbon: '#ff8a1f',
 }
 
 /** The colours in use. Changed in place by the colour-safe switch, so read them when drawing. */
@@ -110,6 +141,22 @@ export const COLOR = {
   cortexLumen: c(HEX.cortexLumen),
   epidermisWall: c(HEX.epidermisWall),
   epidermisLumen: c(HEX.epidermisLumen),
+  leafSkinWall: c(HEX.leafSkinWall),
+  leafSkin: c(HEX.leafSkin),
+  cuticle: c(HEX.cuticle),
+  palisadeWall: c(HEX.palisadeWall),
+  palisade: c(HEX.palisade),
+  spongyWall: c(HEX.spongyWall),
+  spongy: c(HEX.spongy),
+  sheathWall: c(HEX.sheathWall),
+  sheath: c(HEX.sheath),
+  chloroplast: c(HEX.chloroplast),
+  guardWall: c(HEX.guardWall),
+  guard: c(HEX.guard),
+  pore: c(HEX.pore),
+  yellowing: c(HEX.yellowing),
+  vapour: c(HEX.vapour),
+  carbon: c(HEX.carbon),
   boundary: c(HEX.boundary),
 } as const
 
@@ -144,6 +191,17 @@ export const TISSUE_INFO: Record<LayoutKind, TissueInfo> = {
     return HEX.epidermisLumen
   }, role: m.tissue.kind.epidermis.role },
 }
+
+/** The leaf's tissues: legend, labels and section share these. */
+export const LEAF_COLOUR = {
+  epidermis: 'leafSkin',
+  stomata: 'guard',
+  palisade: 'palisade',
+  spongy: 'spongy',
+  sheath: 'sheath',
+  xylem: 'water',
+  phloem: 'companionLumen',
+} as const satisfies Record<LeafCellKind | 'stomata', Colour>
 
 function applyPalette(safe: boolean): void {
   Object.assign(HEX, STANDARD, safe ? SAFE_HEX : {})

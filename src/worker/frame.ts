@@ -47,7 +47,7 @@ const fields =
   }
 
 const PLANT = fields<Omit<Individual, 'eco'>>()({
-  numbers: ['seed', 'x', 'z', 'yaw', 'age', 'height', 'biomass', 'waterStatus', 'nutrientStatus', 'growthRate', 'lsystemProgress'],
+  numbers: ['seed', 'x', 'z', 'yaw', 'age', 'height', 'biomass', 'waterStatus', 'nutrientStatus', 'stomata', 'growthRate', 'lsystemProgress'],
   flags: [],
 })
 const PHENOLOGY = fields<PhenologyState>()({ numbers: ['gdd', 'chill', 'leaf', 'senescence', 'shed', 'flower'], flags: ['flowered'] })

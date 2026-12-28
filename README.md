@@ -19,7 +19,7 @@ The simulation runs off the page, its frames are copied rather than shared (GitH
 A beautiful, educational, and scientifically grounded web app that lets you:
 
 - Watch plants grow over time using real botanical growth models
-- Zoom from **whole plant / forest scale** → **branch architecture** → **cellular tissue** → **root system in soil**
+- Zoom from **whole plant / forest scale** → **branch architecture** → **leaf and stem tissue** → **root system in soil**
 - See **water flowing** from soil → roots → xylem → leaves (animated)
 - Watch a whole **year**: a seeded climate with a moving sun, storms and changing day length, and plants that bud, flower, turn colour leaf by leaf, drop their leaves and rest
 - Let a **garden** find its own composition: plants compete for light and water in shared soil, set seed, come up and die over simulated years
@@ -38,12 +38,13 @@ A beautiful, educational, and scientifically grounded web app that lets you:
 ### Multi-scale Views
 1. **Macro** – full plant or small garden with weather effects
 2. **Architecture** – L-system / space-colonization branching with growth animation
-3. **Tissue / Cellular** – a stem cross-section showing cambium, xylem/phloem and growth rings, with the cells dividing, enlarging and hardening (see [Cellular view](#cellular-view)); stomata still to come
+3. **Tissue / Cellular** – a stem cross-section showing cambium, xylem/phloem and growth rings, with the cells dividing, enlarging and hardening (see [Cellular view](#cellular-view))
 4. **Roots** – a soil slice under the plant: water, dissolved minerals, cement and nodules, with the root system drawing on it (see [Roots view](#roots-view)); root hairs still to come
-5. **Garden** – the whole population on the block of soil it shares, which can be cut open (see [Garden](#garden))
+5. **Leaf** – a leaf cut across and its underside, with stomata that open and close, water going out and carbon dioxide coming in (see [Leaf view](#leaf-view))
+6. **Garden** – the whole population on the block of soil it shares, which can be cut open (see [Garden](#garden))
 
 Macro draws the bed with bounded, instanced stem and leaf meshes. Click a plant or
-choose it in the **Bed** panel; Architecture, Cellular and Roots follow that
+choose it in the **Bed** panel; Architecture, Leaf, Cellular and Roots follow that
 individual's physiology, tissue and soil. Changing the soil profile rebuilds the
 soil; choosing a species replants only the selected slot. Selection never changes
 how anything grows.
@@ -60,14 +61,25 @@ how anything grows.
 
 ## Learning with it
 
-- **Guided lessons** in each mode's sidebar: Liebig’s barrel, water only comes from the soil, rings record seasons, why fast growth clouds a gem, latency is a switch, and the lytic loop. Each step can be done by hand or with “Do it for me”, and your own session is set aside and offered back
+- **Guided lessons** in each mode's sidebar: Liebig’s barrel, water only comes from the soil, rings record seasons, why a plant wilts on a bright dry afternoon in wet soil, why fast growth clouds a gem, latency is a switch, and the lytic loop. Each step can be done by hand or with “Do it for me”, and your own session is set aside and offered back
 - **Why?** under each readout says what is holding growth back right now, what is happening to the crystal, or what the host and parasite are doing
 - **Glossary and references:** underlined terms define themselves; **References** in the footer lists the sources ([`docs/research/sources.md`](docs/research/sources.md))
 - **Keyboard:** Space plays and pauses, `[` `]` change speed, number keys switch views, `?` lists them all and offers colour-safe palettes. Reduced-motion settings are respected, and a status line reads the state to screen readers
-- **Links:** `?lesson=` with `liebig`, `soilWater`, `rings`, `inclusions`, `latency` or `lytic` opens on that lesson; **🔗 Share** in any sidebar copies a link to the garden as it is
+- **Links:** `?lesson=` with `liebig`, `soilWater`, `rings`, `wilt`, `inclusions`, `latency` or `lytic` opens on that lesson; **🔗 Share** in any sidebar copies a link to the garden as it is
 - **Offline:** the app is installable, and plant mode works with no network after one visit. A mode's own code is kept the first time you open it
 - **Phones and tablets:** on a narrow screen the view sits on top and the controls in a sheet under it, the pickers scroll sideways, and the sliders and buttons are sized for a thumb
 - The interface text is a typed catalogue (`src/i18n/`), English only so far
+
+## Leaf view
+
+Water does not stop at the top of the stem. The **🍃 Leaf** tab shows where it goes:
+
+- **Left:** the underside of a leaf, face-on, at the species' own density of stomata. Each opens and closes with the simulated conductance.
+- **Right:** the leaf cut across: epidermis, palisade and spongy cells, a vein and the stomata. Water leaves the vein, evaporates inside and drifts out; carbon dioxide comes in by the same pores. More dots mean more flux.
+
+Stomata open with light and close as the air dries (vapour pressure deficit) or the leaf runs short of water, and they take a while to do it. How open they are, times the pull of the air, wind and leaf area, is what the plant asks of the soil. It is also how much carbon dioxide gets in, so closing them saves water and costs growth: the **Limiting** readout then says *stomata*. On a hot, dry, windy day that happens in wet soil too, because the stem cannot lift water as fast as the leaves lose it. The lesson *Thirsty with wet feet* walks through it.
+
+At time-lapse speeds the view shows each day's noon; slow the clock below about 0.1 d/s to watch the stomata open in the morning and close at dusk. In the **Roots** view the same water can be followed from the soil through roots, stem and branches to the leaves, where it leaves as vapour.
 
 ## Cellular view
 
@@ -285,12 +297,13 @@ Address switches: `?renderer=webgpu`, `?quality=low|medium|high` (pins render qu
 ### Phase 1 – Core Simulation
 - [ ] Functional-structural growth (biomass allocation)
 - [x] Root architecture + soil water / mineral field (Roots view)
-- [ ] Animated water flow in vasculature
+- [x] Animated water flow in vasculature
 - [ ] Species presets with different L-rules + parameters
 
 ### Phase 2 – Multi-scale
 - [ ] Seamless zoom / scale switcher
 - [x] Cellular cross-section with mitosis / expansion animation
+- [x] Leaf cross-section with stomata
 - [x] Soil moisture visualization
 - [ ] Root hair detail
 

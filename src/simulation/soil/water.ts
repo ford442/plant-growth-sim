@@ -11,7 +11,7 @@ import type { SoilProfileDef } from './profiles'
 import { rootSpread, type RootSystemDef } from './roots'
 import * as buffers from './scratch'
 import * as solution from './solution'
-import type { SoilPlant, SoilWeather } from './state'
+import type { SoilPlant } from './state'
 import type { SoilWork } from './work'
 
 // Bound to locals: under a module transform that reads imports as live properties (Vite's, which the
@@ -24,7 +24,7 @@ const { scratch } = buffers
 export const WILT = 0.16 // relative saturation below which roots cannot pull water
 export const CELL_MM = CELL_H * 1000 // mm of soil per cell height
 export const EVAP = 4 // mm/day potential surface evaporation
-export const DEMAND = 7 // mm/day transpiration per m² of canopy for a full-size plant in full sun
+export const DEMAND = 7 // mm/day transpiration per m² of canopy for a full-size plant at a leaf flux of 1 (`transpirationFlux`)
 export const K_ROOT = 4 // mm/day uptake per unit root density in moist soil
 export const DIFF_WATER = 0.7 // 1/day capillary redistribution
 export const DIFF_SOLUTE = 0.25 // 1/day solute diffusion
@@ -163,9 +163,7 @@ export function takeUp(
   p: SoilProfileDef,
   root: RootSystemDef,
   rootDepth: number,
-  weather: SoilWeather,
   plant: SoilPlant,
-  vpd: number,
   poreMM: number,
   dt: number,
 ): void {
@@ -174,7 +172,7 @@ export function takeUp(
   // demand over the slice: per-area transpiration × the width the canopy shades
   const size = Math.min(1.6, 0.35 + plant.biomass * 0.6)
   const canopyCols = (2 * rootSpread(root, rootDepth) * Math.min(1, size)) / CELL_W
-  const demand = DEMAND * size * clamp01(weather.light) * vpd * canopyCols * (plant.canopy ?? 1)
+  const demand = DEMAND * size * plant.transpiration * canopyCols
   let potential = 0
   pot.fill(0)
   const band = (p.fieldCapacity - WILT) || 0.3

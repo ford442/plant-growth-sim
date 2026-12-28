@@ -4,7 +4,7 @@ import { CELL_H, CELL_W, cellX, cellZ, SOIL_CELLS, SOIL_COLS, SOIL_ROWS, SOIL_WI
 import type { PosedRoots, RootSegment } from './rootSkeleton'
 
 /**
- * Water on its way through the plant, as particles: soil → root → stem.
+ * Water on its way through the plant, as particles: soil → root → stem → leaf → air.
  *
  * Each particle is a parcel of the water the roots are drawing right now.
  *  1. It starts in a soil cell chosen in proportion to the sim's per-cell
@@ -13,15 +13,21 @@ import type { PosedRoots, RootSegment } from './rootSkeleton'
  *  2. It then follows the drawn root back to the stem base along the skeleton's
  *     parent chain — laterals merge into the main root, so the stream thickens
  *     towards the stem like the real flux does.
- *  3. At the stem base it rises up the stem and hands off to the canopy.
+ *  3. At the stem base it is bound for one leaf, picked by area, and follows the
+ *     drawn stem, branch and twig there ({@link Shoot}).
+ *  4. It leaves the blade as vapour, drifts off on the wind and thins out.
  *
- * Particles are spawned at a rate proportional to the total uptake and move at
- * fixed visual speeds, so *density* shows the flux: drought, night or a
- * hardpan thins the stream, rain after a drought thickens it again.
+ * What the roots draw is what the stomata let out (`transpiration` in
+ * `physiology.ts`, as far as the soil can meet it), so nothing is made or lost on
+ * the way: particles are spawned at a rate proportional to the total uptake, every
+ * one of them leaves through a leaf, and all move at fixed visual speeds. *Density*
+ * therefore shows the flux from end to end: drought, night, shut stomata or a
+ * hardpan thins the stream and the haze over the leaves, rain after a drought
+ * thickens both again.
  *
  * Pure — no Three.js, no clock: the view calls `step(dt)`, and dt = 0 (paused)
- * changes nothing. The view reads `x` / `y` (metres in the slice plane, up is
- * positive) and `fade` per live particle.
+ * changes nothing. The view reads `x` / `y` / `z` (metres, the plant's own axes;
+ * up is positive, and below ground z is 0, the slice plane) and `fade` per live particle.
  */
 
 export const FLOW = {
@@ -37,15 +43,39 @@ export const FLOW = {
   stemSpeed: 0.9,
   /** Height over which a parcel centres itself on the stem after leaving the root, m. */
   collar: 0.3,
+  /** Seconds a parcel of vapour can be seen for. */
+  vapourTime: 1.7,
+  /** How fast vapour rises, and the share of the wind it drifts with, m/s. */
+  vapourRise: 0.17,
+  vapourDrift: 0.09,
+  /** How far apart the vapour of one leaf spreads, m/s. */
+  vapourSpread: 0.14,
 } as const
 
 export const PHASE_FREE = 0
 export const PHASE_SOIL = 1
 export const PHASE_ROOT = 2
 export const PHASE_STEM = 3
+/** Out of the leaf and on the air. */
+export const PHASE_VAPOUR = 4
+
+/** The plant above ground, as the parcels need it (`ShootPath`; a straight stick in the tests). */
+export interface Shoot {
+  /** The leaf a parcel is bound for, from a uniform draw; −1 when the plant has none. */
+  pick(u: number): number
+  /** Metres from the stem base to where the water leaves `leaf`. */
+  length(leaf: number): number
+  /** The point `d` metres along that way, into `out` (x, y, z in metres, the stem base at 0). */
+  at(leaf: number, d: number, out: Float32Array): void
+}
+
+/** Moving air, m/s along x and z. */
+export type Wind = readonly [x: number, z: number]
+const STILL: Wind = [0, 0]
 
 /** Cheapest sensible bound on spawns per `step`, so a long frame cannot dump the whole pool at once. */
 const MAX_SPAWN_PER_STEP = 40
+const DEFAULT_CAPACITY = 2400
 const MIN_WEIGHT = 1e-4 // mm/day below which a cell does not emit
 
 const cellOf = (x: number, z: number) =>
@@ -55,16 +85,18 @@ const cellOf = (x: number, z: number) =>
 export class WaterFlow {
   readonly capacity: number
   readonly phase: Uint8Array
-  /** Position in the slice plane, metres: x across, y up (soil is negative). */
+  /** Position, metres: x across, y up (soil is negative), z towards the viewer. */
   readonly x: Float32Array
   readonly y: Float32Array
-  /** 0–1 size/alpha envelope: grows in from the pore, thins out at the top of the stem. */
+  readonly z: Float32Array
+  /** 0–1 envelope: grows in from the pore, thins out on the air. */
   readonly fade: Float32Array
   /** Fixed 0–1 per-slot random, for the view's depth offset and size variation. */
   readonly jit: Float32Array
-  /** Particles spawned / delivered to the stem base since creation (for readouts and tests). */
+  /** Particles spawned / delivered to the stem base / let out by a leaf since creation (for readouts and tests). */
   spawned = 0
   delivered = 0
+  transpired = 0
   /** Live particles after the last `step`. */
   alive = 0
   /** Particles per second the current sources ask for (before the pool cap). */
@@ -76,9 +108,11 @@ export class WaterFlow {
   private readonly ax: Float32Array // soil start, m
   private readonly az: Float32Array // soil start depth, m (positive down)
   private readonly k: Float32Array // soil-phase progress 0–1
-  private readonly h: Float32Array // height risen in the stem, m
+  private readonly h: Float32Array // way travelled from the stem base, m
+  private readonly leaf: Int32Array // the leaf it is bound for
   private readonly hx: Float32Array // where the root met the stem base
   private readonly hz: Float32Array
+  private readonly point = new Float32Array(3)
 
   private rng: number
   private carry = 0
@@ -89,11 +123,12 @@ export class WaterFlow {
   private srcCum: number[] = []
   private total = 0
 
-  constructor(skeleton: readonly RootSegment[], capacity = 1200, seed = 7) {
+  constructor(skeleton: readonly RootSegment[], capacity = DEFAULT_CAPACITY, seed = 7) {
     this.capacity = capacity
     this.phase = new Uint8Array(capacity)
     this.x = new Float32Array(capacity)
     this.y = new Float32Array(capacity)
+    this.z = new Float32Array(capacity)
     this.fade = new Float32Array(capacity)
     this.jit = new Float32Array(capacity)
     this.seg = new Int32Array(capacity)
@@ -102,6 +137,7 @@ export class WaterFlow {
     this.az = new Float32Array(capacity)
     this.k = new Float32Array(capacity)
     this.h = new Float32Array(capacity)
+    this.leaf = new Int32Array(capacity)
     this.hx = new Float32Array(capacity)
     this.hz = new Float32Array(capacity)
     this.parent = Int32Array.from(skeleton, (seg) => seg.parent)
@@ -182,10 +218,27 @@ export class WaterFlow {
     this.rate = Math.min(FLOW.maxRate, FLOW.perUnit * total)
   }
 
-  /** Advance every particle by `dt` seconds of animation; `stemTop` is how high the stem stub runs, m. */
-  step(dt: number, posed: PosedRoots, stemTop: number): void {
+  /**
+   * The plant's leaves have been renumbered (it stepped to its next stage): `find` gives a leaf's
+   * new number, or −1 if it is gone. The water on its way there carries on.
+   */
+  reroute(find: (leaf: number) => number): void {
+    for (let i = 0; i < this.capacity; i++) {
+      if (this.phase[i] !== PHASE_STEM) continue
+      const leaf = find(this.leaf[i])
+      if (leaf < 0) this.phase[i] = PHASE_FREE
+      else this.leaf[i] = leaf
+    }
+  }
+
+  /** How far parcel `i` in the shoot has come, 0 at the stem base to 1 at its leaf. */
+  progress(i: number, shoot: Shoot): number {
+    return Math.min(1, this.h[i] / Math.max(1e-6, shoot.length(this.leaf[i])))
+  }
+
+  /** Advance every particle by `dt` seconds of animation. */
+  step(dt: number, posed: PosedRoots, shoot: Shoot, wind: Wind = STILL): void {
     if (!(dt > 0)) return
-    const top = Math.max(0.05, stemTop)
 
     // spawn
     if (this.total > 0) {
@@ -207,7 +260,17 @@ export class WaterFlow {
     for (let i = 0; i < this.capacity; i++) {
       const phase = this.phase[i]
       if (phase === PHASE_FREE) continue
-      let rise = FLOW.stemSpeed * dt // how far up the stem this parcel goes this step
+      if (phase === PHASE_VAPOUR) {
+        this.k[i] += dt / (FLOW.vapourTime * (0.7 + 0.6 * this.jit[i]))
+        if (this.k[i] >= 1) {
+          this.phase[i] = PHASE_FREE
+          continue
+        }
+        this.drift(i, dt, wind)
+        alive++
+        continue
+      }
+      let rise = FLOW.stemSpeed * dt // how far through the shoot this parcel goes this step
 
       if (phase === PHASE_SOIL) {
         const j = this.seg[i]
@@ -248,6 +311,9 @@ export class WaterFlow {
               this.hx[i] = posed.x0[j]
               this.hz[i] = posed.z0[j]
               this.delivered++
+              // a plant with no leaves draws no water: only what was already on its way ends here
+              this.leaf[i] = shoot.pick(this.rnd())
+              gone = this.leaf[i] < 0
               break
             }
             j = p
@@ -269,18 +335,35 @@ export class WaterFlow {
 
       if (this.phase[i] === PHASE_STEM) {
         this.h[i] += rise
-        if (this.h[i] >= top) {
-          this.phase[i] = PHASE_FREE
-          continue
+        const way = shoot.length(this.leaf[i])
+        const out = this.h[i] >= way
+        shoot.at(this.leaf[i], Math.min(way, this.h[i]), this.point)
+        const e = smoothstep(0, FLOW.collar, this.h[i]) // from the root it came by to the stem axis
+        this.x[i] = this.hx[i] * (1 - e) + this.point[0]
+        this.y[i] = -this.hz[i] * (1 - e) + this.point[1]
+        this.z[i] = this.point[2]
+        this.fade[i] = 1
+        if (out) {
+          // through the stomata, with the rest of the step spent in the air
+          const spare = (this.h[i] - way) / FLOW.stemSpeed
+          this.phase[i] = PHASE_VAPOUR
+          this.k[i] = spare / FLOW.vapourTime
+          this.transpired++
+          this.drift(i, spare, wind)
         }
-        const e = smoothstep(0, FLOW.collar, this.h[i]) // centre on the stem axis
-        this.x[i] = this.hx[i] * (1 - e)
-        this.y[i] = -this.hz[i] * (1 - e) + this.h[i]
-        this.fade[i] = 1 - smoothstep(0.6, 1, this.h[i] / top) // hands off to the canopy
       }
       alive++
     }
     this.alive = alive
+  }
+
+  /** Vapour up and off on the wind for `dt` seconds, each parcel a little its own way. */
+  private drift(i: number, dt: number, wind: Wind) {
+    const angle = 2 * Math.PI * this.jit[i] + i
+    this.x[i] += (wind[0] * FLOW.vapourDrift + Math.cos(angle) * FLOW.vapourSpread) * dt
+    this.z[i] += (wind[1] * FLOW.vapourDrift + Math.sin(angle) * FLOW.vapourSpread) * dt
+    this.y[i] += FLOW.vapourRise * (0.6 + 0.8 * this.jit[i]) * dt
+    this.fade[i] = 1 - this.k[i]
   }
 
   private rootX(p: PosedRoots, j: number, s: number) {
@@ -325,6 +408,7 @@ export class WaterFlow {
     this.phase[slot] = PHASE_SOIL
     this.x[slot] = this.ax[slot]
     this.y[slot] = -this.az[slot]
+    this.z[slot] = 0
     this.fade[slot] = 0
     return true
   }

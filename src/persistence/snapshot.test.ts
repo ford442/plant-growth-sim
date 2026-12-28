@@ -184,6 +184,22 @@ describe('versions and migrations', () => {
     expect(useTimeStore.getState().speed).toBe(3)
   })
 
+  it('upgrades a v2 file: every plant gets its stomata', () => {
+    const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
+    const plant = (file['sections'] as Record<string, Record<string, unknown>>)['plant']
+    const plot = plant['plot'] as Record<string, unknown>[]
+    delete plant['stomata']
+    for (const p of plot) delete p['stomata']
+    file['version'] = 2
+    expect(() => prepareSnapshot(readSnapshot(JSON.stringify(file), { current: 2, migrations: {} }))).toThrow(SnapshotError)
+
+    const out = (migrate(file)['sections'] as Record<string, Record<string, unknown>>)['plant']
+    expect(out['stomata']).toBe(0.5)
+    expect((out['plot'] as Record<string, unknown>[]).map((p) => p['stomata'])).toEqual(plot.map(() => 0.5))
+    expect(() => applySnapshot(readSnapshot(JSON.stringify(file)))).not.toThrow()
+    expect(useSimStore.getState().stomata).toBe(0.5)
+  })
+
   it('upgrades a real v1 file: the behavioural layer’s fields get their defaults', async () => {
     // A v1 file is this build's file with **every** field issue #76 added taken
     // back out, which is what a save written before that change looks like:

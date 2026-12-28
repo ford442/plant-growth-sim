@@ -100,7 +100,7 @@ export function stepSoil(
     evaporate(w, vpd, poreMM, dt)
     drain(w, p, poreMM, dt)
     redistribute(w, dt)
-    takeUp(w, p, root, rootDepth, weather, plant, vpd, poreMM, dt)
+    takeUp(w, p, root, rootDepth, plant, poreMM, dt)
 
     // chemistry, cement and nodules
     react(w, p, plant, dt, state.t + (s + 1) * dt)

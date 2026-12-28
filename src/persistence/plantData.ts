@@ -76,6 +76,7 @@ const plantData = obj<PlantData>({
   biomass: num,
   waterStatus: num,
   nutrientStatus: num,
+  stomata: range(0, 1),
   growthRate: num,
   lsystemProgress: range(0, 1000),
   lsystemIterations: int(0, 1000),
@@ -146,7 +147,7 @@ export function preparePlant(raw: unknown): PlantRun {
     throw new SnapshotError(`plant: the saved bed does not run (${e instanceof Error ? e.message : String(e)})`)
   }
   for (const p of next.plot) {
-    for (const v of [p.height, p.biomass, p.waterStatus, p.nutrientStatus, p.lsystemProgress, p.soil.supply, p.tissue.t]) {
+    for (const v of [p.height, p.biomass, p.waterStatus, p.nutrientStatus, p.stomata, p.lsystemProgress, p.soil.supply, p.tissue.t]) {
       if (!Number.isFinite(v)) throw new SnapshotError(`plant: plant ${p.id} does not stay finite when stepped`)
     }
   }

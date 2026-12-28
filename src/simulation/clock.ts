@@ -36,7 +36,7 @@
 import { stepCrystal, type CrystalState } from './CrystalGrowth'
 import type { GemstoneId, GeologyState } from './GemstonePresets'
 import { stageOf } from './LSystemMorph'
-import { createPhysiology, followSoil, growthFactors, stepPhysiology } from './physiology'
+import { createPhysiology, followSoil, growthFactors, stepPhysiology, transpiration } from './physiology'
 import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import { createTissueState, stepTissue, tissueSeason, type TissueState } from './TissueGrowth'
 // type-only (erased at build time): the species / weather vocabulary lives with the store
@@ -150,6 +150,7 @@ export interface PlantSnapshot {
   biomass: number // relative
   waterStatus: number // 0-1 (wilting to turgid); follows root water uptake from the soil field
   nutrientStatus: number // 0-1 calcium nutrition from the root zone; scales growth
+  stomata: number // 0-1 how far the leaves' pores are open; follows weather and leaf water with a lag
   growthRate: number // current relative growth rate
 
   /** Continuous L-system stage; `lsystemIterations` is its whole part (see `stageOf`). */
@@ -172,6 +173,7 @@ export type PlantFields = Pick<
   | 'biomass'
   | 'waterStatus'
   | 'nutrientStatus'
+  | 'stomata'
   | 'growthRate'
   | 'lsystemProgress'
   | 'lsystemIterations'
@@ -190,6 +192,7 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
     biomass: plant.biomass,
     waterStatus: plant.waterStatus,
     nutrientStatus: plant.nutrientStatus,
+    stomata: plant.stomata,
     growthRate: plant.growthRate,
     lsystemProgress: plant.lsystemProgress,
     lsystemIterations: stageOf(plant.lsystemProgress),
@@ -207,7 +210,7 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
  *
  * The growth law itself is `physiology.ts`; this only sequences it with the
  * soil: the kernel grows the plant, the roots draw on the soil at that growth
- * rate, and plant water then follows what the soil delivered.
+ * rate and for what the leaves let out, and plant water then follows what the soil delivered.
  *
  * The iteration count is *derived* here: `lsystemIterations = stageOf(progress)`,
  * and `progress` advances with the weather-driven growth rate, so architecture
@@ -225,14 +228,14 @@ export function stepPlant(
   const { species, weather, waterStatus, soilProfile } = s
 
   const grown = stepPhysiology(s, weather, days, season)
-  const { temperature: tempFactor, rate } = growthFactors(species, weather, waterStatus, s.nutrientStatus, s.phenology)
+  const { temperature: tempFactor, rate } = growthFactors(species, weather, waterStatus, s.nutrientStatus, s.phenology, s.stomata)
 
   // roots draw on the soil; the soil decides how much of the demand they meet
   const soil = stepSoil(
     s.soil,
     soilProfile,
     weather,
-    { species, biomass: s.biomass, growth: rate, activity: tempFactor * waterStatus, canopy: leafArea(s.phenology) },
+    { species, biomass: s.biomass, growth: rate, activity: tempFactor * waterStatus, transpiration: transpiration(species, weather, s.stomata, leafArea(s.phenology)) },
     days,
   )
   const plant = followSoil(grown, soil, days)
@@ -245,6 +248,7 @@ export function stepPlant(
     biomass: plant.biomass,
     waterStatus: plant.waterStatus,
     nutrientStatus: plant.nutrientStatus,
+    stomata: plant.stomata,
     growthRate: plant.growthRate,
     lsystemProgress: plant.lsystemProgress,
     lsystemIterations: stageOf(plant.lsystemProgress),

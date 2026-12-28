@@ -109,7 +109,8 @@ describe('competition', () => {
     const crowded = dry(bedOf([thirsty(-5), thirsty(-4.6), thirsty(-4.2), thirsty(-3.8)], drought))
     const apart = dry(bedOf([thirsty(-5), thirsty(5)], drought))
     expect(plant(alone, 'p0').waterStatus).toBeLessThan(0.99)
-    expect(plant(crowded, 'p0').eco!.supply).toBeLessThan(plant(alone, 'p0').eco!.supply * 0.75)
+    // (each plant's stomata shut as it dries, so the crowd shares the shortage as well as the water)
+    expect(plant(crowded, 'p0').eco!.supply).toBeLessThan(plant(alone, 'p0').eco!.supply * 0.85)
     expect(plant(apart, 'p0').eco!.supply).toBeCloseTo(plant(alone, 'p0').eco!.supply, 2)
     // …and it is drier under them than across the bed
     const { water } = crowded.ecosystem!.fields

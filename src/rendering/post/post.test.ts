@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 import type * as THREE from 'three'
 import { MODE_LIST } from '../../modes/registry'
@@ -41,7 +41,7 @@ describe('the views', () => {
 
   it('leave drawings and data views alone', () => {
     const post = (mode: string, scale: string) => MODE_LIST.find((m) => m.id === mode)!.postFor(scale)
-    for (const [mode, scale] of [['plant', 'cellular'], ['plant', 'roots'], ['gem', 'lattice'], ['parasite', 'field']] as const) expect(post(mode, scale)).toBeNull()
+    for (const [mode, scale] of [['plant', 'leaf'], ['plant', 'cellular'], ['plant', 'roots'], ['gem', 'lattice'], ['parasite', 'field']] as const) expect(post(mode, scale)).toBeNull()
     // a plant reflects, it does not glow
     for (const { id } of MODE_LIST.find((m) => m.id === 'plant')!.tabs) expect(post('plant', id)?.bloom).toBeUndefined()
   })
@@ -49,7 +49,7 @@ describe('the views', () => {
 
 describe('AO sampling', () => {
   it('sends no two samples of a tier the same way', async () => {
-    const source = readFileSync(new URL('./classicPost.ts', import.meta.url), 'utf8')
+    const source = ts.sys.readFile('src/rendering/post/classicPost.ts') ?? ''
     const turns = Number(/AO_TURNS = (\d+)/.exec(source)![1])
     const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
     for (const tier of QUALITY_TIERS) {

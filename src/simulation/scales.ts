@@ -5,7 +5,7 @@
  * buffer it follows the camera out from there (`rendering/depthBuffer.ts`), so the cellular
  * view's tiny near plane does not cost the layers of the picture their separation.
  */
-export type ViewScale = 'macro' | 'garden' | 'architecture' | 'cellular' | 'roots'
+export type ViewScale = 'macro' | 'garden' | 'architecture' | 'leaf' | 'cellular' | 'roots'
 export type GemViewScale = 'formation' | 'crystal' | 'cut' | 'lattice'
 export type ParasiteViewScale = 'environment' | 'field' | 'tissue' | 'slice' | 'cell' | 'organelle' | 'sandbox'
 
@@ -26,6 +26,8 @@ export const SCALE_CAMERA: Record<ViewScale, ScaleCamera> = {
   garden: { position: [7.5, 7.5, 17], target: [0, -0.2, 0], fov: 45, near: 0.1, far: 200, minDistance: 3, maxDistance: 40 },
   // one plant, branches and leaves: PlantCameraRig keeps this direction and fits the distance and target to the plant
   architecture: { position: [0, 2.4, 7.2], target: [0, 0.6, 0], fov: 45, near: 0.01, far: 200, minDistance: 0.05, maxDistance: 30 },
+  // a leaf cut across and its underside: LeafView refits the distance as the stem's section does
+  leaf: { position: [0, 0, 6], target: [0, 0, 0], fov: 35, near: 0.001, far: 100, minDistance: 0.05, maxDistance: 25 },
   // a stem cross-section: CellularView refits the distance to the viewport; near must be tiny
   cellular: { position: [0, 0, 6], target: [0, 0, 0], fov: 35, near: 0.001, far: 100, minDistance: 0.05, maxDistance: 20 },
   // the root volume, face-on to the soil slice

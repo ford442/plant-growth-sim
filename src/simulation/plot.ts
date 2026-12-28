@@ -14,7 +14,7 @@
  */
 import { PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
-import { followSoil, growthFactors, stepPhysiology } from './physiology'
+import { followSoil, growthFactors, stepPhysiology, transpiration } from './physiology'
 import { rootField, rootSystem, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
 import { stepTissue, tissueSeason, type TissueInputs } from './TissueGrowth'
@@ -92,12 +92,12 @@ export function stepIndividual(
 ): Individual {
   if (!(days > 0) || !Number.isFinite(days)) return ind
   const grown = stepPhysiology(ind, weather, days, season)
-  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology)
+  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata)
   const soil = stepSoil(
     ind.soil,
     soilProfile,
     weather,
-    { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, canopy: leafArea(ind.phenology) },
+    { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, transpiration: transpiration(ind.species, weather, ind.stomata, leafArea(ind.phenology)) },
     days,
   )
   const plant = followSoil(grown, soil, days)
@@ -118,7 +118,7 @@ export function stepIndividual(
 /** The fields an individual shares with the top-level (focused) plant. */
 export type FocusFields = Pick<
   PlantSnapshot,
-  'species' | 'age' | 'height' | 'biomass' | 'waterStatus' | 'nutrientStatus' | 'growthRate' | 'lsystemProgress' | 'lsystemIterations' | 'phenology' | 'tissue' | 'soil'
+  'species' | 'age' | 'height' | 'biomass' | 'waterStatus' | 'nutrientStatus' | 'stomata' | 'growthRate' | 'lsystemProgress' | 'lsystemIterations' | 'phenology' | 'tissue' | 'soil'
 >
 
 export function focusFields(ind: Individual): FocusFields {
@@ -129,6 +129,7 @@ export function focusFields(ind: Individual): FocusFields {
     biomass: ind.biomass,
     waterStatus: ind.waterStatus,
     nutrientStatus: ind.nutrientStatus,
+    stomata: ind.stomata,
     growthRate: ind.growthRate,
     lsystemProgress: ind.lsystemProgress,
     lsystemIterations: stageOf(ind.lsystemProgress),
@@ -148,6 +149,7 @@ function withFocusFields(ind: Individual, f: FocusFields): Individual {
     biomass: f.biomass,
     waterStatus: f.waterStatus,
     nutrientStatus: f.nutrientStatus,
+    stomata: f.stomata,
     growthRate: f.growthRate,
     lsystemProgress: f.lsystemProgress,
     phenology: f.phenology,
@@ -235,7 +237,7 @@ function stepEcosystem(
   const focusId = g.plot.some((p) => p.id === s.focusId) ? s.focusId : nearestTo(s.plot, s.focusId, g.plot).id
 
   const plot = g.plot.map((ind) => {
-    const next = stepMember(ind, weather, dryness, season, days)
+    const next = stepMember(ind, weather, season, days)
     if (!portraits) return next
     const own = shaded(weather, ind.eco)
     const air: TissueInputs = { temperature: weather.temperature, light: own.light, water: ind.waterStatus, season: tissueSeason(season, ind.phenology) }
@@ -255,8 +257,8 @@ function stepEcosystem(
 function stepSlice(ind: Individual, eco: EcosystemState, weather: WeatherState, profile: SoilProfileId, days: number, moved: boolean) {
   const { rootDepth, supply, nutrient } = ind.eco!
   const before = moved ? sliceNow(ind, eco) : { ...ind.soil, rootDepth }
-  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology)
-  const plant = { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, canopy: leafArea(ind.phenology) }
+  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata)
+  const plant = { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, transpiration: transpiration(ind.species, weather, ind.stomata, leafArea(ind.phenology)) }
   return { ...stepSoil(before, profile, weather, plant, days), supply, nutrient }
 }
 

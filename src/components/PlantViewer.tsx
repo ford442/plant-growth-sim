@@ -14,12 +14,14 @@ import type { ViewScale } from '../simulation/scales'
 import { GardenView } from './garden/GardenView'
 import { BedView } from './plant/BedView'
 import { CellularView } from './CellularView'
+import { LeafView } from './LeafView'
 import { getMorphedPlant } from './plant/MorphedPlant'
 import { PlantCameraRig } from './plant/PlantCameraRig'
 import { HERO_DETAIL, createView, readView, type PlantLayers } from './plant/PlantLayers'
 import { PlantMeshes } from './plant/PlantMeshes'
 import { RainLayer } from './plant/RainLayer'
 import { heroScale } from './plant/heroScale'
+import { heroSway } from './plant/heroSway'
 import { seasonLook } from './plant/leafAppearance'
 import { LeafLitter } from './plant/LeafLitter'
 import { airNow, type LitterLayer } from './plant/litterLayer'
@@ -36,7 +38,7 @@ interface Props {
   scale: ViewScale
   /** Field shown on the soil slice in the Roots view. */
   soilOverlay?: SoilOverlay
-  /** Animate water moving soil → root → stem in the Roots view. */
+  /** Animate water moving soil → root → stem → leaf → air in the Roots view. */
   soilFlow?: boolean
 }
 
@@ -98,10 +100,7 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
     plantSceneBounds.min.copy(plant.bounds.min).multiplyScalar(scale)
     plantSceneBounds.max.copy(plant.bounds.max).multiplyScalar(scale)
 
-    const t = motionTime(state.clock.elapsedTime)
-    const sway = Math.sin(t * 1.2) * 0.015 * Math.min(wind, 8)
-    group.current.rotation.z = sway
-    group.current.rotation.x = Math.sin(t * 0.7) * 0.008 * wind
+    heroSway(motionTime(state.clock.elapsedTime), wind, group.current.rotation)
 
     // last: what this camera sees of the pose above
     group.current.updateWorldMatrix(true, false)
@@ -162,6 +161,7 @@ export function PlantViewer({ scale, soilOverlay = 'moisture', soilFlow = true }
       {scale === 'macro' && <BedView />}
       {scale === 'garden' && <GardenView />}
       {scale === 'architecture' && <ArchitectureView />}
+      {scale === 'leaf' && <LeafView />}
       {scale === 'cellular' && <CellularView />}
       {scale === 'roots' && <RootsView overlay={soilOverlay} flow={soilFlow} />}
     </group>

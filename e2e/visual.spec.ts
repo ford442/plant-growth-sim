@@ -9,6 +9,7 @@ const VIEWS: [mode: string, scale: string][] = [
   ['plant', 'macro'],
   ['plant', 'garden'],
   ['plant', 'architecture'],
+  ['plant', 'leaf'],
   ['plant', 'cellular'],
   ['plant', 'roots'],
   ['gem', 'formation'],

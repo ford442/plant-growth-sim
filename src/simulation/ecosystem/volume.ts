@@ -176,7 +176,7 @@ export function writeRoots(roots: SoilRoots, p: number, grid: SoilGrid, plant: R
 // Demand and one step's parameters
 // ---------------------------------------------------------------------------
 
-/** How hard the air pulls on water, relative (temperature and dryness; as in the slice). */
+/** How hard the air pulls on the bare surface's water, relative (temperature and dryness; as in the slice). Leaves have their own law: `stomata.ts`. */
 export const airDryness = (w: Pick<WeatherState, 'temperature' | 'humidity' | 'wind'>) =>
   clamp01((w.temperature + 5) / 30) * (0.35 + 0.65 * (1 - w.humidity)) * (1 + 0.05 * w.wind)
 
@@ -189,10 +189,10 @@ const canopyMetres = (species: SpeciesId, biomass: number, rootDepth: number) =>
   return { size, area: Math.PI * radius * radius }
 }
 
-/** Transpiration a plant asks for, litres/day. `light` is what reaches its leaves, `leaves` its working leaf area 0–1. */
-export function waterDemand(species: SpeciesId, biomass: number, rootDepth: number, light: number, dryness: number, leaves: number): number {
+/** Water a plant asks for, litres/day. `transpiration` is what its leaves let out (`physiology.ts`), as in the slice. */
+export function waterDemand(species: SpeciesId, biomass: number, rootDepth: number, transpiration: number): number {
   const { size, area } = canopyMetres(species, biomass, rootDepth)
-  return (DEMAND * clamp01(light) * dryness * leaves + MAINTENANCE) * size * area
+  return (DEMAND * transpiration + MAINTENANCE) * size * area
 }
 
 /** What the weather did since the last soil step. */

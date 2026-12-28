@@ -57,6 +57,27 @@ export const PLANT_REFERENCES = {
     venue: 'Philosophical Transactions of the Royal Society of London B 186, 563–576',
     doi: '10.1098/rstb.1895.0012',
   },
+  farquharSharkey1982: {
+    authors: 'Farquhar, G. D. & Sharkey, T. D.',
+    year: 1982,
+    title: 'Stomatal conductance and photosynthesis',
+    venue: 'Annual Review of Plant Physiology 33, 317–345',
+    doi: '10.1146/annurev.pp.33.060182.001533',
+  },
+  leuning1995: {
+    authors: 'Leuning, R.',
+    year: 1995,
+    title: 'A critical appraisal of a combined stomatal-photosynthesis model for C3 plants',
+    venue: 'Plant, Cell & Environment 18, 339–355',
+    doi: '10.1111/j.1365-3040.1995.tb00370.x',
+  },
+  grossiord2020: {
+    authors: 'Grossiord, C. et al.',
+    year: 2020,
+    title: 'Plant responses to rising vapor pressure deficit',
+    venue: 'New Phytologist 226, 1550–1566',
+    doi: '10.1111/nph.16485',
+  },
   klappa1980: {
     authors: 'Klappa, C. F.',
     year: 1980,

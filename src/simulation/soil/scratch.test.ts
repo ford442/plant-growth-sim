@@ -4,7 +4,7 @@ import { scratch } from './scratch'
 
 const rain: SoilWeather = { temperature: 22, humidity: 0.6, light: 0.8, precipitation: 2, wind: 1 }
 const dry: SoilWeather = { temperature: 34, humidity: 0.2, light: 1, precipitation: 0, wind: 2 }
-const plant: SoilPlant = { species: 'sunflower', biomass: 0.8, growth: 0.8, activity: 0.7 }
+const plant: SoilPlant = { species: 'sunflower', biomass: 0.8, growth: 0.8, activity: 0.7, transpiration: 0.8 }
 
 /** Garbage in every scratch buffer, as if another soil had just been stepped. */
 function poison() {

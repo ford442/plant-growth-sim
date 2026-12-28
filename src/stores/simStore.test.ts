@@ -10,15 +10,15 @@ const sim = () => useSimStore.getState()
 /** The default species (sunflower) at its own optimum, in full light and still air: relative growth rate 1. */
 const SUNFLOWER = SPECIES_PHYSIOLOGY.sunflower
 const DAYS_PER_ITERATION = SUNFLOWER.iterationEveryDays
-/** Rain keeps the plant turgid, so a test can hold water at 1 and vary only what it is about. */
-const WET = { temperature: SUNFLOWER.tOpt, light: 1, precipitation: 5, humidity: 0.6, wind: 0 }
+/** Rain and moist air keep the plant turgid and its stomata open, so a test can hold water at 1 and vary only what it is about. */
+const WET = { temperature: SUNFLOWER.tOpt, light: 1, precipitation: 5, humidity: 0.75, wind: 0 }
 
 beforeEach(() => {
   useTimeStore.getState().play()
   useTimeStore.getState().setSpeed(1)
   sim().reset()
   sim().setWeather(WET)
-  useSimStore.setState({ waterStatus: 1 })
+  useSimStore.setState({ waterStatus: 1, stomata: 1 })
 })
 
 describe('architecture development (L-system progress)', () => {
@@ -141,7 +141,7 @@ describe('soil coupling', () => {
     for (let i = 0; i < 50; i++) sim().tick(0.1)
     expect(sim().waterStatus).toBeGreaterThan(0.95)
     // then stop the rain: the root zone dries and the plant's water status follows
-    sim().setWeather({ precipitation: 0, humidity: 0.4 })
+    sim().setWeather({ precipitation: 0, humidity: 0.35, wind: 4 })
     useTimeStore.getState().setSpeed(3)
     for (let i = 0; i < 150; i++) sim().tick(0.1) // 45 days without rain
     expect(sim().waterStatus).toBeLessThan(0.7)

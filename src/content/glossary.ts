@@ -57,6 +57,18 @@ export const GLOSSARY = defineGlossary(PLANT_REFERENCES, {
     mode: 'plant',
     source: ['dixonJoly1895'],
   },
+  stomata: {
+    term: 'Stomata',
+    definition: 'Pores in the skin of a leaf, each between two guard cells. Open, they let carbon dioxide in and water vapour out; a plant short of water closes them, and grows more slowly for it.',
+    mode: 'plant',
+    source: ['farquharSharkey1982', 'leuning1995'],
+  },
+  vpd: {
+    term: 'Vapour pressure deficit',
+    definition: 'How much more water vapour the air could hold: large when it is warm and dry. It is what pulls water out of the leaves, and many plants close their stomata as it rises.',
+    mode: 'plant',
+    source: ['grossiord2020', 'leuning1995'],
+  },
   canopyLight: {
     term: 'Canopy light',
     definition: 'Each layer of leaves passes on only part of the light it gets, so what grows underneath is shaded.',

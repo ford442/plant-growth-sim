@@ -20,7 +20,7 @@
 import { CLIMATE_PRESETS, type ClimateState, type SeasonInput } from '../climate'
 import { createIndividual, type Individual } from '../individual'
 import { leafArea } from '../phenology'
-import { followSoil, growBy, growthFactors, SPECIES_PHYSIOLOGY } from '../physiology'
+import { followSoil, growBy, growthFactors, SPECIES_PHYSIOLOGY, transpiration } from '../physiology'
 import { solarPosition, sunVector } from '../solar'
 import type { SoilProfileId } from '../SoilField'
 import { SPECIES_IDS, type SpeciesId } from '../species'
@@ -201,14 +201,14 @@ export const shaded = (weather: WeatherState, eco: EcoPlant | undefined): Weathe
 const LIGHT_MEMORY = 4
 
 /** One plant step of one member. The clock passes the plant step; its tissue and slice are stepped by `plot.ts`. */
-export function stepMember(ind: Individual, weather: WeatherState, dryness: number, season: SeasonInput | null, days: number): Individual {
+export function stepMember(ind: Individual, weather: WeatherState, season: SeasonInput | null, days: number): Individual {
   const eco = ind.eco!
   const own = shaded(weather, eco)
   // (at night, half of all steps, the answer is known without asking)
   const rate =
     own.light <= SPECIES_PHYSIOLOGY[ind.species].lightCompensation
       ? 0
-      : growthFactors(ind.species, own, ind.waterStatus, ind.nutrientStatus, ind.phenology).rate
+      : growthFactors(ind.species, own, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata).rate
   const plant = followSoil(growBy(ind, own, rate, days, season), eco, days)
   const dead = ind.phenology.stage === 'dead'
   return {
@@ -217,7 +217,7 @@ export function stepMember(ind: Individual, weather: WeatherState, dryness: numb
     age: ind.age + days,
     eco: {
       ...eco,
-      demand: dead ? 0 : eco.demand + waterDemand(ind.species, ind.biomass, eco.rootDepth, own.light, dryness, leafArea(ind.phenology)) * days,
+      demand: dead ? 0 : eco.demand + waterDemand(ind.species, ind.biomass, eco.rootDepth, transpiration(ind.species, own, ind.stomata, leafArea(ind.phenology))) * days,
       rootDepth: deepenRoots(eco.rootDepth, ind.species, rate, days),
       // without a calendar there is no year to survive
       reserve: !season ? eco.reserve : dead ? Math.max(0, eco.reserve - DECAY_PER_DAY * days) : stepReserve(eco.reserve, ind.species, rate, weather.temperature, ind.phenology.stage, days),

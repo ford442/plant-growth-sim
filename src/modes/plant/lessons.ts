@@ -2,6 +2,7 @@
  * Plant mode's lessons. Loaded when one is started. Setups and predicates read and write the
  * stores they are handed and nothing else; `lessons.test.ts` runs each one against the pure sim.
  */
+import { leafReading } from '../../components/leaf/reading'
 import { plantFactors } from '../../explain/plantNow'
 import { m } from '../../i18n'
 import { defineLesson, type Lesson, type LessonStepSpec } from '../../lessons/types'
@@ -43,7 +44,7 @@ const liebigSteps: LessonStepSpec<Stores>[] = [
   { text: t.liebig.heat, highlight: at('temperature'), setup: (s) => set(s, { temperature: 38 }), waitFor: (s) => limiting(s, 'heat'), timeoutDays: 1 },
   { text: t.liebig.dark, highlight: at('light'), setup: (s) => set(s, { temperature: 24, light: 0.1 }), waitFor: (s) => limiting(s, 'dark'), timeoutDays: 1 },
   { text: t.liebig.wind, highlight: at('wind'), setup: (s) => set(s, { light: 0.9, wind: 15 }), waitFor: (s) => limiting(s, 'wind'), timeoutDays: 1 },
-  { text: t.liebig.dry, highlight: at('humidity'), setup: (s) => set(s, { wind: 1, humidity: 0.1 }), waitFor: (s) => limiting(s, 'drought'), timeoutDays: 1 },
+  { text: t.liebig.dry, highlight: at('humidity'), setup: (s) => set(s, { wind: 1, humidity: 0.1 }), waitFor: (s) => limiting(s, 'stomatal'), timeoutDays: 1 },
   {
     text: t.liebig.calcium,
     highlight: at('soil'),
@@ -160,4 +161,63 @@ const rings = defineLesson(stores, {
   ],
 })
 
-export const PLANT_LESSONS: Record<PlantLessonId, Lesson> = { liebig, soilWater, rings }
+/** The same rain as on a good day, under a sky that drinks. */
+const AFTERNOON: Partial<WeatherState> = { temperature: 31, humidity: 0.15, light: 1, wind: 5 }
+
+/** The focused leaf now: how open, and how full. */
+const leaf = (s: Stores) => leafReading(s.sim.getState(), s.time.getState().speed)
+
+const wilt = defineLesson(stores, {
+  id: 'wilt',
+  mode: 'plant',
+  ...t.plantList.wilt,
+  prepare: (s) => {
+    freshBed(s, 'sunflower', 'loam', { ...GOOD, humidity: 0.75, precipitation: 6 })
+    s.mode.getState().setScale('plant', 'leaf')
+  },
+  steps: [
+    {
+      text: t.wilt.open,
+      highlight: at('stomata'),
+      mark: (s) => s.sim.getState().age,
+      waitFor: (s, mark) => s.sim.getState().age - mark >= 2 && leaf(s).stomata > 0.8,
+      timeoutDays: 5,
+    },
+    {
+      text: t.wilt.afternoon,
+      highlight: at('humidity'),
+      setup: (s) => set(s, AFTERNOON),
+      waitFor: (s) => leaf(s).stomata < 0.5 && leaf(s).water < 0.8,
+      timeoutDays: 2,
+    },
+    {
+      text: t.wilt.roots,
+      setup: (s) => s.mode.getState().setScale('plant', 'roots'),
+      waitFor: (s) => s.mode.getState().scales.plant === 'roots',
+      timeoutDays: 1,
+    },
+    { text: t.wilt.wet, highlight: at('supply') },
+    {
+      text: t.wilt.cost,
+      highlight: at('rain'),
+      setup: (s) => {
+        s.mode.getState().setScale('plant', 'leaf')
+        set(s, { precipitation: 14 })
+      },
+      // a day of heavy rain, and still the stomata
+      mark: (s) => s.sim.getState().age,
+      waitFor: (s, mark) => s.sim.getState().weather.precipitation >= 10 && s.sim.getState().age - mark >= 1 && limiting(s, 'stomatal'),
+      timeoutDays: 3,
+    },
+    {
+      text: t.wilt.relief,
+      highlight: at('humidity'),
+      setup: (s) => set(s, { temperature: 24, humidity: 0.75, wind: 1, precipitation: 6 }),
+      waitFor: (s) => leaf(s).stomata > 0.8 && leaf(s).water > 0.9,
+      timeoutDays: 2,
+    },
+    { text: t.wilt.end, highlight: at('stomata') },
+  ],
+})
+
+export const PLANT_LESSONS: Record<PlantLessonId, Lesson> = { liebig, soilWater, rings, wilt }

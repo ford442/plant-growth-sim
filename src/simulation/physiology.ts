@@ -6,17 +6,19 @@
  * plant step lives here: the cardinal-temperature response, light compensation
  * and saturation, the drought floor, wind lodging, the height ceiling, how often
  * the architecture takes another L-system iteration, and how fast plant water
- * follows the soil.
+ * follows the soil, and how its leaves' pores behave (`stomata.ts`).
  *
  * The model is one **relative growth rate** `rate ∈ [0, 1]` — the product of
- * independent 0–1 limits (temperature × light × water × wind × nutrition). Height,
+ * 0–1 limits (temperature × light × water × stomata × wind × nutrition). Height,
  * biomass and architecture all advance by it, so they cannot drift apart. It is
  * deliberately not an FSPM: no organ pools, no allometry, no nitrogen.
  *
  * Rain is *not* an input here. Water reaches the plant only through the soil
  * field (`SoilField.ts`): `waterStatus` relaxes towards the soil's `supply`
  * ({@link followSoil}), with a per-species lag. The sim does not add a direct
- * rain → water shortcut.
+ * rain → water shortcut. Humidity has one way in as well: through the stomata, which
+ * close in dry air. They set both what the plant asks of the soil ({@link transpiration})
+ * and what closing costs it (`GrowthFactors.stomatal`).
  *
  * Time flows one way: `clock.ts` calls {@link stepPhysiology} on the fixed step.
  */
@@ -25,6 +27,18 @@ import { MAX_ITERATIONS, MIN_ITERATIONS, advanceDevelopment } from './LSystemMor
 import { IN_LEAF, seasonalGrowth, stepPhenology, type PhenologySpec, type PhenologyState } from './phenology'
 import type { SeasonInput } from './climate'
 import type { SpeciesId } from './species'
+import {
+  STOMATA_START,
+  carbonSupply,
+  dryAirClosure,
+  leafWaterStatus,
+  lightOpening,
+  relaxStomata,
+  thirstClosure,
+  transpirationFlux,
+  vapourPressureDeficit,
+  type StomatalSpec,
+} from './stomata'
 // type-only (erased at build time): the weather vocabulary lives with the store
 import type { WeatherState } from '../stores/simStore'
 
@@ -51,10 +65,11 @@ export interface SpeciesPhysiology {
 
   /** Plant water status (0–1) at which growth stops; it rises linearly to full growth at 1. A high floor = thirsty. */
   droughtFloor: number
-  /** Relative humidity (0–1) the leaves want; drier air scales growth down in proportion. */
-  humidityNeed: number
   /** Days for plant water to follow the soil's supply (hydraulic buffering: a tall tree holds water longer). */
   waterLagDays: number
+
+  /** Its leaves' pores: when they open, what closes them, how quickly (`stomata.ts`). */
+  stomata: StomatalSpec
 
   /** Fraction of growth lost at {@link LODGING_WIND} (m/s) and above; scales with wind speed squared. */
   windLodging: number
@@ -96,8 +111,22 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     lightCompensation: 0.12,
     lightSaturation: 0.85,
     droughtFloor: 0.35,
-    humidityNeed: 0.4,
     waterLagDays: 1,
+    // spends water freely while the sun shines, and is quick about it
+    stomata: {
+      conductance: 1.15,
+      leak: 0.03,
+      lightSaturation: 0.75,
+      co2Closure: 0.5,
+      vpdComfort: 1.1,
+      vpdHalf: 2,
+      waterOpen: 0.8,
+      waterShut: 0.2,
+      boundary: 2.2,
+      xylemCapacity: 0.55,
+      openMinutes: 25,
+      closeMinutes: 20,
+    },
     windLodging: 0.35,
     iterationEveryDays: 3,
     maxIterations: 7,
@@ -124,8 +153,22 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     lightCompensation: 0.1,
     lightSaturation: 0.7,
     droughtFloor: 0.12,
-    humidityNeed: 0.35,
     waterLagDays: 4,
+    // deep-rooted and unhurried: tolerates dry air, but a tall stem delivers slowly
+    stomata: {
+      conductance: 0.9,
+      leak: 0.02,
+      lightSaturation: 0.65,
+      co2Closure: 0.5,
+      vpdComfort: 1,
+      vpdHalf: 2.2,
+      waterOpen: 0.65,
+      waterShut: 0.12,
+      boundary: 2.6,
+      xylemCapacity: 0.5,
+      openMinutes: 45,
+      closeMinutes: 40,
+    },
     windLodging: 0.1,
     iterationEveryDays: 6,
     maxIterations: 7,
@@ -152,8 +195,22 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     lightCompensation: 0.15,
     lightSaturation: 0.75,
     droughtFloor: 0.25,
-    humidityNeed: 0.5,
     waterLagDays: 1.5,
+    // middling in everything
+    stomata: {
+      conductance: 1,
+      leak: 0.03,
+      lightSaturation: 0.65,
+      co2Closure: 0.5,
+      vpdComfort: 0.9,
+      vpdHalf: 1.5,
+      waterOpen: 0.75,
+      waterShut: 0.25,
+      boundary: 3,
+      xylemCapacity: 0.5,
+      openMinutes: 35,
+      closeMinutes: 30,
+    },
     windLodging: 0.5,
     iterationEveryDays: 4,
     maxIterations: 6,
@@ -180,8 +237,22 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     lightCompensation: 0.04,
     lightSaturation: 0.4,
     droughtFloor: 0.3,
-    humidityNeed: 0.75,
     waterLagDays: 2,
+    // made for the damp: closes at the first dry air, and slowly, so it is caught out by it
+    stomata: {
+      conductance: 0.85,
+      leak: 0.06,
+      lightSaturation: 0.35,
+      co2Closure: 0.4,
+      vpdComfort: 0.4,
+      vpdHalf: 0.7,
+      waterOpen: 0.8,
+      waterShut: 0.35,
+      boundary: 3.4,
+      xylemCapacity: 0.35,
+      openMinutes: 80,
+      closeMinutes: 70,
+    },
     windLodging: 0.3,
     iterationEveryDays: 4,
     maxIterations: 6,
@@ -208,8 +279,22 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     lightCompensation: 0.15,
     lightSaturation: 0.9,
     droughtFloor: 0.3,
-    humidityNeed: 0.55,
     waterLagDays: 1.5,
+    // a grass: narrow blades, dumb-bell guard cells, the fastest of the six
+    stomata: {
+      conductance: 1.05,
+      leak: 0.02,
+      lightSaturation: 0.8,
+      co2Closure: 0.5,
+      vpdComfort: 0.9,
+      vpdHalf: 1.6,
+      waterOpen: 0.75,
+      waterShut: 0.3,
+      boundary: 3.4,
+      xylemCapacity: 0.55,
+      openMinutes: 15,
+      closeMinutes: 12,
+    },
     windLodging: 0.2,
     iterationEveryDays: 2,
     maxIterations: 7,
@@ -236,8 +321,22 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
     lightCompensation: 0.03,
     lightSaturation: 0.5,
     droughtFloor: 0.2,
-    humidityNeed: 0.45,
     waterLagDays: 2,
+    // thick, waxy leaves that shut early and leak little
+    stomata: {
+      conductance: 0.8,
+      leak: 0.015,
+      lightSaturation: 0.45,
+      co2Closure: 0.5,
+      vpdComfort: 0.8,
+      vpdHalf: 1.4,
+      waterOpen: 0.75,
+      waterShut: 0.3,
+      boundary: 2.4,
+      xylemCapacity: 0.35,
+      openMinutes: 50,
+      closeMinutes: 30,
+    },
     windLodging: 0.05,
     iterationEveryDays: 5,
     maxIterations: 7,
@@ -302,24 +401,21 @@ export function waterResponse(water: number, p: Pick<SpeciesPhysiology, 'drought
   return clamp01((water - p.droughtFloor) / (1 - p.droughtFloor))
 }
 
-/** Air-dryness response: 1 once humidity meets the species' need, proportionally less below it. */
-export function humidityResponse(humidity: number, p: Pick<SpeciesPhysiology, 'humidityNeed'>): number {
-  return clamp01(humidity / p.humidityNeed)
-}
-
 /** Wind response: 1 in still air, `1 − windLodging` at {@link LODGING_WIND}; drag grows with speed². */
 export function windResponse(wind: number, p: Pick<SpeciesPhysiology, 'windLodging'>): number {
   const x = clamp01(wind / LODGING_WIND)
   return 1 - p.windLodging * x * x
 }
 
-export type LimitingFactor = 'cold' | 'heat' | 'dark' | 'drought' | 'wind' | 'nutrient' | 'dormant' | 'none'
+export type LimitingFactor = 'cold' | 'heat' | 'dark' | 'drought' | 'stomatal' | 'wind' | 'nutrient' | 'dormant' | 'none'
 
 export interface GrowthFactors {
   temperature: number
   light: number
-  /** Soil water × air dryness: both are "not enough water" to the plant. */
+  /** Turgor: what the soil has let the plant keep. */
   water: number
+  /** CO₂ through the stomata, of what the light could use: below 1 when dry air or a thirsty leaf has shut them. */
+  stomatal: number
   wind: number
   nutrient: number
   /** What its stage of the year allows ({@link seasonalGrowth}): 0 dormant or dead, 1 in full leaf. */
@@ -340,33 +436,101 @@ export interface PhysiologyState {
   biomass: number // relative
   waterStatus: number // 0–1 (wilted → turgid)
   nutrientStatus: number // 0–1
+  /** How far its stomata are open, 0–1. A state: they follow the weather and the leaf's water with a lag. */
+  stomata: number
   growthRate: number // biomass per day (relative)
   lsystemProgress: number // continuous L-system stage
   /** Where it is in its year; {@link IN_LEAF} without a climate. */
   phenology: PhenologyState
 }
 
-/** The limits on growth right now, and which one binds. Pure; the UI calls it too, so it stays live while paused. */
+/** What the leaves are doing, and why ({@link leafState}). */
+export interface LeafState {
+  /** Pull of the air on water, kPa. */
+  vpd: number
+  /** How far the light and the leaf's use of CO₂ ask the pores to open, 0–1. */
+  opening: number
+  /** What dry air, and what a leaf short of water, leave of that, 0–1. */
+  dryAir: number
+  thirst: number
+  /** Water lost per unit of leaf at the aperture given (about 1 at its briskest). */
+  flux: number
+  /** Water in the leaves, 0–1: below the plant's `waterStatus` when they lose it faster than the stem brings it. */
+  water: number
+  /** Where the stomata are heading, 0–1. */
+  target: number
+}
+
+/** The leaves of a plant with `waterStatus` whose stomata are `stomata` open, in this weather. Pure. */
+export function leafState(species: SpeciesId, weather: PhysiologyWeather, waterStatus: number, stomata: number): LeafState {
+  const row = SPECIES_PHYSIOLOGY[species]
+  const p = row.stomata
+  const vpd = vapourPressureDeficit(weather.temperature, weather.humidity)
+  const opening = weather.light > 0 ? lightOpening(weather.light, temperatureResponse(weather.temperature, row), p) : 0
+  const flux = transpirationFlux(stomata, vpd, weather.wind, p)
+  const water = leafWaterStatus(waterStatus, flux, p)
+  const dryAir = dryAirClosure(vpd, p)
+  const thirst = thirstClosure(water, p)
+  return { vpd, opening, dryAir, thirst, flux, water, target: p.leak + (1 - p.leak) * opening * dryAir * thirst }
+}
+
+/**
+ * Where the stomata would come to rest in this weather, 0–1. Opening costs the leaf water and so
+ * argues against itself: this is the one aperture that asks for exactly what it is.
+ */
+export function settledStomata(species: SpeciesId, weather: PhysiologyWeather, waterStatus: number): number {
+  let lo = 0
+  let hi = 1
+  // `target` only falls as the aperture rises, so there is one crossing
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2
+    if (leafState(species, weather, waterStatus, mid).target > mid) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+/** The stomata `days` later. */
+export function stepStomata(species: SpeciesId, weather: PhysiologyWeather, waterStatus: number, stomata: number, days: number): number {
+  return relaxStomata(stomata, leafState(species, weather, waterStatus, stomata).target, days, SPECIES_PHYSIOLOGY[species].stomata)
+}
+
+/**
+ * What the plant asks of the soil: water lost per unit of leaf × its working leaf area `leaves`
+ * (0–1, `leafArea`). The soil turns it into millimetres by the plant's size.
+ */
+export function transpiration(species: SpeciesId, weather: PhysiologyWeather, stomata: number, leaves: number): number {
+  const vpd = vapourPressureDeficit(weather.temperature, weather.humidity)
+  return transpirationFlux(stomata, vpd, weather.wind, SPECIES_PHYSIOLOGY[species].stomata) * leaves
+}
+
+/**
+ * The limits on growth right now, and which one binds. Pure; the UI calls it too, so it stays live
+ * while paused. Without `stomata` they are taken to have settled in this weather.
+ */
 export function growthFactors(
   species: SpeciesId,
   weather: PhysiologyWeather,
   waterStatus: number,
   nutrientStatus: number,
   phenology: PhenologyState = IN_LEAF,
+  stomata: number = settledStomata(species, weather, waterStatus),
 ): GrowthFactors {
   const p = SPECIES_PHYSIOLOGY[species]
   const temperature = temperatureResponse(weather.temperature, p)
   const light = lightResponse(weather.light, p)
-  const water = waterResponse(waterStatus, p) * humidityResponse(weather.humidity, p)
+  const water = waterResponse(waterStatus, p)
+  const stomatal = carbonSupply(stomata, lightOpening(weather.light, temperature, p.stomata))
   const wind = windResponse(weather.wind, p)
   const nutrient = clamp01(nutrientStatus)
   const season = seasonalGrowth(phenology)
-  const rate = temperature * light * water * wind * nutrient * season
+  const rate = temperature * light * water * stomatal * wind * nutrient * season
 
   const candidates: [number, LimitingFactor][] = [
     [temperature, weather.temperature < p.tOpt ? 'cold' : 'heat'],
     [light, 'dark'],
     [water, 'drought'],
+    [stomatal, 'stomatal'],
     [wind, 'wind'],
     [nutrient, 'nutrient'],
     [season, 'dormant'],
@@ -374,7 +538,7 @@ export function growthFactors(
   let [lowest, limiting] = candidates[0]
   for (const [v, name] of candidates) if (v < lowest) [lowest, limiting] = [v, name]
   if (season === 0) limiting = 'dormant' // whatever the weather is doing, nothing can grow
-  return { temperature, light, water, wind, nutrient, season, rate, limiting: lowest >= LIMIT_THRESHOLD ? 'none' : limiting }
+  return { temperature, light, water, stomatal, wind, nutrient, season, rate, limiting: lowest >= LIMIT_THRESHOLD ? 'none' : limiting }
 }
 
 // ---------------------------------------------------------------------------
@@ -389,6 +553,7 @@ export function createPhysiology(species: SpeciesId): PhysiologyState {
     biomass: 0.1,
     waterStatus: 0.85,
     nutrientStatus: 1,
+    stomata: STOMATA_START,
     growthRate: 0,
     lsystemProgress: MIN_ITERATIONS,
     phenology: IN_LEAF,
@@ -403,6 +568,8 @@ export function createPhysiology(species: SpeciesId): PhysiologyState {
  * are left as they were; {@link followSoil} moves them once the soil has been
  * stepped with this step's `rate` (see `GrowthFactors.rate`).
  *
+ * The stomata move towards what this step's weather and water ask of them.
+ *
  * With a `season` (a climate is running) the plant's year moves on too; without one
  * `phenology` stays as it is.
  */
@@ -412,14 +579,15 @@ export function stepPhysiology(
   days: number,
   season: SeasonInput | null = null,
 ): PhysiologyState {
-  const { rate } = growthFactors(plant.species, weather, plant.waterStatus, plant.nutrientStatus, plant.phenology)
+  const { species, waterStatus, stomata } = plant
+  const { rate } = growthFactors(species, weather, waterStatus, plant.nutrientStatus, plant.phenology, stomata)
   return growBy(plant, weather, rate, days, season)
 }
 
 /** {@link stepPhysiology} at a growth rate the caller has already worked out. */
 export function growBy(
   plant: PhysiologyState,
-  weather: Pick<PhysiologyWeather, 'temperature'>,
+  weather: PhysiologyWeather,
   rate: number,
   days: number,
   season: SeasonInput | null,
@@ -432,6 +600,7 @@ export function growBy(
     ...plant,
     height,
     biomass: plant.biomass + growth,
+    stomata: stepStomata(plant.species, weather, plant.waterStatus, plant.stomata, days),
     growthRate: growth / Math.max(days, 0.001),
     lsystemProgress: advanceDevelopment(
       plant.lsystemProgress,
