@@ -25,6 +25,7 @@ import { LyticHud, ParasiteHud } from './Hud'
 import { PARASITE_LESSON_LIST } from './lessons'
 import { ParasiteControls } from './ParasiteControls'
 import './runtime'
+import './parasite.css'
 
 export { ParasiteSelector as Selector } from './ParasiteSelector'
 

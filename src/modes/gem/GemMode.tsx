@@ -22,6 +22,7 @@ import type { ScaleProps } from '../types'
 import { GemControls } from './GemControls'
 import { GEM_LESSON_LIST } from './lessons'
 import './runtime'
+import './gem.css'
 import { m } from '../../i18n'
 import { gm } from '../../i18n/gem'
 
