@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
     "build:wasm": "bash native/soil/build.sh",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run --passWithNoTests --maxWorkers=50%",
     "e2e": "playwright test",
+    "test:e2e:update": "playwright test visual --update-snapshots",
     "test:watch": "vitest"
   },
   "dependencies": {
