@@ -37,7 +37,7 @@ function msPerCall(fn: () => void): number {
   const round = () => {
     const t0 = performance.now()
     let calls = 0
-    let elapsed = 0
+    let elapsed: number
     do {
       fn()
       calls++

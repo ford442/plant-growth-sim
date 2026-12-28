@@ -60,10 +60,11 @@ describe('project toolchain', () => {
   it('enables TypeScript, React hooks, and refresh lint rules for source and configs', async () => {
     const eslint = new ESLint({ cwd: root })
     for (const file of ['src/App.tsx', 'src/simulation/LSystem.ts', 'e2e/smoke.spec.ts', 'playwright.config.ts', 'vite.config.ts', 'eslint.config.js']) {
-      const config = await eslint.calculateConfigForFile(ts.sys.resolvePath(file))
-      expect(config.rules['@typescript-eslint/no-unused-vars'][0]).toBe(2)
-      expect(config.rules['react-hooks/rules-of-hooks'][0]).toBe(2)
-      expect(config.rules['react-refresh/only-export-components'][0]).toBe(1)
+      const rules = (await eslint.calculateConfigForFile(ts.sys.resolvePath(file)))!.rules!
+      expect(rules['@typescript-eslint/no-unused-vars'][0]).toBe(2)
+      expect(rules['react-hooks/rules-of-hooks'][0]).toBe(2)
+      expect(rules['react-hooks/exhaustive-deps'][0]).toBe(1)
+      expect(rules['react-refresh/only-export-components'][0]).toBe(1)
     }
   })
 })
