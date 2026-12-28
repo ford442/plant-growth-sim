@@ -39,7 +39,9 @@ const LABEL_STYLE: React.CSSProperties = {
 function Label({ position, text }: { position: [number, number, number]; text: string }) {
   return (
     <Html position={position} center distanceFactor={9} zIndexRange={[20, 0]}>
-      <div style={LABEL_STYLE}>{text}</div>
+      <div className="organelle-label" style={LABEL_STYLE}>
+        {text}
+      </div>
     </Html>
   )
 }

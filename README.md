@@ -56,6 +56,7 @@ how anything grows.
 - **Glossary and references:** underlined terms define themselves; **References** in the footer lists the sources ([`docs/research/sources.md`](docs/research/sources.md))
 - **Keyboard:** Space plays and pauses, `[` `]` change speed, number keys switch views, `?` lists them all and offers colour-safe palettes. Reduced-motion settings are respected, and a status line reads the state to screen readers
 - **Offline:** the app is installable, and plant mode works with no network after one visit. A mode's own code is kept the first time you open it
+- **Phones and tablets:** on a narrow screen the view sits on top and the controls in a sheet under it, the pickers scroll sideways, and the sliders and buttons are sized for a thumb
 - The interface text is a typed catalogue (`src/i18n/`), English only so far
 
 ## Cellular view
@@ -284,7 +285,7 @@ Address switches: `?renderer=webgpu`, `?quality=low|medium|high` (pins render qu
 - [ ] Beautiful TSL shaders (translucency, chlorophyll, rain droplets, etc.) — leaf prototype done (veins, chlorophyll, wetness, wind, back-scatter); stems and droplets open
 - [ ] Time-lapse recording / export GLB of current plant
 - [ ] Educational tooltips + glossary
-- [ ] Mobile / touch friendly controls
+- [x] Mobile / touch friendly controls
 
 ## Scientific Inspiration
 - L-systems (Lindenmayer)

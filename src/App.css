@@ -139,6 +139,9 @@
 .viewport {
   flex: 1;
   position: relative;
+  /* 3D captions (drei <Html>) stay inside the view. `clip`, not `hidden`: a hidden box can still be
+     scrolled by focus or `scrollIntoView`, which slid the view and its overlays out of place */
+  overflow: clip;
   background: #050805;
 }
 
@@ -399,21 +402,7 @@
   margin-top: 0.25rem;
 }
 
-/* Responsive */
-@media (max-width: 900px) {
-  .sidebar {
-    width: 260px;
-  }
-  .logo {
-    min-width: auto;
-  }
-  .logo h1 {
-    font-size: 0.95rem;
-  }
-  .scale-tabs {
-    margin-left: 0;
-  }
-}
+/* Breakpoints and touch sizes are all in layout.css. */
 
 /* ------------------------------------------------------------------------ */
 /* Mode switch                                                              */
@@ -990,10 +979,6 @@
 }
 .tissue-hud-col { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
 .tissue-cycle-key { font-size: 0.6rem; color: #6f9a6f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1100px) {
-  .tissue-hud { grid-template-columns: 1fr 1fr; }
-  .tissue-hud .tissue-status { grid-column: 1 / -1; }
-}
 
 .tissue-status {
   display: flex;
@@ -1132,11 +1117,6 @@
 .lytic-detail { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.68rem; color: #c3e9e2; }
 .lytic-detail span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lytic-detail .muted { flex-shrink: 0; }
-@media (max-width: 700px) {
-  .lytic-steps { flex-wrap: wrap; }
-  .lytic-step { flex: 0 0 calc(25% - 0.2rem); }
-  .lytic-detail { flex-direction: column; gap: 0.15rem; }
-}
 
 /* ------------------------------------------------------------------------ */
 /* Cyst garden (parasite tissue slice)                                      */

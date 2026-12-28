@@ -89,7 +89,7 @@ export function ViewportOverlay({ scale }: ScaleProps<GemViewScale>) {
           <span className="label">{gm.hud.gemstone}</span>
           <span className="value">{GEMSTONE_PRESETS[gemstone].name}</span>
         </div>
-        <div className="hud-item">
+        <div className="hud-item hud-view">
           <span className="label">{gm.hud.view}</span>
           <span className="value">{m.views.gem[scale].label.toLowerCase()}</span>
         </div>

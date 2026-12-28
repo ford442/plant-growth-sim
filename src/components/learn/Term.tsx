@@ -2,7 +2,7 @@
  * A word with its definition: hover, focus or tap shows it, Escape puts it away. Do not put one
  * inside a `<label>` or a `<button>`: it is a button itself.
  */
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { m } from '../../i18n'
 import type { Term as TermData } from '../../content/types'
 import { useTermStore } from '../../stores/termStore'
@@ -11,8 +11,13 @@ import './term.css'
 const TIP_WIDTH = 260
 
 export function Term({ term, children }: { term: TermData; children?: ReactNode }) {
-  // where the popover hangs; null while it is closed
-  const [at, setAt] = useState<{ left: number; top: number; above: boolean } | null>(null)
+  // the word's box while the popover is open; null while it is closed
+  const [at, setAt] = useState<DOMRect | null>(null)
+  const root = useRef<HTMLSpanElement>(null)
+  const tip = useRef<HTMLSpanElement>(null)
+  // opened by a mouse resting on it, so the mouse leaving closes it. A tap is not that: its
+  // emulated mouse events must not take away what it has just opened
+  const hovering = useRef(false)
   const id = useId()
 
   useEffect(() => {
@@ -24,22 +29,46 @@ export function Term({ term, children }: { term: TermData; children?: ReactNode 
   useEffect(() => {
     if (!at) return
     const close = () => setAt(null)
+    // a tap elsewhere: not every touch browser focuses a tapped button, so `blur` alone is not enough
+    const outside = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) close()
+    }
     window.addEventListener('scroll', close, true)
-    return () => window.removeEventListener('scroll', close, true)
+    document.addEventListener('pointerdown', outside, true)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      document.removeEventListener('pointerdown', outside, true)
+    }
   }, [at])
 
-  const open = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect()
-    const above = r.bottom > window.innerHeight - 160
-    setAt({
-      left: Math.max(8, Math.min(r.left, window.innerWidth - TIP_WIDTH - 8)),
-      top: above ? r.top - 6 : r.bottom + 6,
-      above,
-    })
-  }
+  // under the word if it fits there, else over it, and wholly on screen either way
+  useLayoutEffect(() => {
+    const el = tip.current
+    if (!at || !el) return
+    const width = Math.min(TIP_WIDTH, window.innerWidth - 16)
+    el.style.width = `${width}px`
+    el.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - width - 8))}px`
+    const height = el.offsetHeight
+    const under = at.bottom + 6
+    const top = under + height <= window.innerHeight - 8 ? under : at.top - 6 - height
+    el.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`
+  }, [at])
+
+  const open = (el: HTMLElement) => setAt(el.getBoundingClientRect())
 
   return (
-    <span className="term" onMouseEnter={(e) => open(e.currentTarget)} onMouseLeave={() => setAt(null)}>
+    <span
+      ref={root}
+      className="term"
+      onPointerEnter={(e) => {
+        hovering.current = e.pointerType === 'mouse'
+        if (hovering.current) open(e.currentTarget)
+      }}
+      onPointerLeave={() => {
+        if (hovering.current) setAt(null)
+        hovering.current = false
+      }}
+    >
       <button
         type="button"
         className="term-word"
@@ -55,13 +84,7 @@ export function Term({ term, children }: { term: TermData; children?: ReactNode 
       >
         {children ?? term.term}
       </button>
-      <span
-        role="tooltip"
-        id={id}
-        className={`term-tip ${at?.above ? 'above' : ''}`}
-        hidden={!at}
-        style={at ? { left: at.left, top: at.top, width: TIP_WIDTH } : undefined}
-      >
+      <span ref={tip} role="tooltip" id={id} className="term-tip" hidden={!at}>
         <strong>{term.term}</strong>
         <span>{term.definition}</span>
         <span className="term-source">

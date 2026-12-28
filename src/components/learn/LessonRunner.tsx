@@ -23,6 +23,21 @@ interface Box {
   height: number
 }
 
+/** Room for the spotlight's outline and its offset at the edge of the screen (px). */
+const SPOT_EDGE = 6
+
+/** The part of `el` that can be seen: inside the screen and, for a sidebar control, the sidebar. */
+function visibleBox(el: Element): Box | null {
+  const r = el.getBoundingClientRect()
+  if (r.width === 0) return null
+  const sheet = el.closest('.sidebar')?.getBoundingClientRect()
+  const left = Math.max(r.left, sheet?.left ?? 0, SPOT_EDGE)
+  const top = Math.max(r.top, sheet?.top ?? 0, SPOT_EDGE)
+  const right = Math.min(r.right, sheet?.right ?? Infinity, window.innerWidth - SPOT_EDGE)
+  const bottom = Math.min(r.bottom, sheet?.bottom ?? Infinity, window.innerHeight - SPOT_EDGE)
+  return right > left && bottom > top ? { left, top, width: right - left, height: bottom - top } : null
+}
+
 /** Where the highlighted element is now; follows scrolling and re-layout by polling. */
 function useBox(selector: string | undefined): Box | null {
   const [box, setBox] = useState<Box | null>(null)
@@ -31,26 +46,29 @@ function useBox(selector: string | undefined): Box | null {
     let scrolled = false
     const read = () => {
       const el = document.querySelector(selector)
-      const r = el?.getBoundingClientRect()
-      if (!el || !r || r.width === 0) return setBox(null)
+      if (!el || el.getBoundingClientRect().width === 0) return setBox(null)
       if (!scrolled) {
         scrolled = true
         el.scrollIntoView({ block: 'nearest' })
       }
+      const next = visibleBox(el)
       setBox((was) =>
-        was && was.left === r.left && was.top === r.top && was.width === r.width && was.height === r.height
-          ? was
-          : { left: r.left, top: r.top, width: r.width, height: r.height },
+        was && next && was.left === next.left && was.top === next.top && was.width === next.width && was.height === next.height ? was : next,
       )
+    }
+    // turning the device moves the control out of sight: bring it back
+    const resized = () => {
+      scrolled = false
+      read()
     }
     read()
     const id = setInterval(read, POLL_MS)
     window.addEventListener('scroll', read, true)
-    window.addEventListener('resize', read)
+    window.addEventListener('resize', resized)
     return () => {
       clearInterval(id)
       window.removeEventListener('scroll', read, true)
-      window.removeEventListener('resize', read)
+      window.removeEventListener('resize', resized)
     }
   }, [selector])
   return box

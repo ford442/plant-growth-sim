@@ -48,13 +48,20 @@ function SliceTooltip() {
       if (!tip) return
       const r = host.getBoundingClientRect()
       const x = e.clientX - r.left
-      const flip = x > r.width - 240 // keep it on screen near the right edge
-      tip.style.left = `${flip ? x - 16 : x + 16}px`
-      tip.style.top = `${e.clientY - r.top + 16}px`
-      tip.style.transform = flip ? 'translateX(-100%)' : ''
+      const y = e.clientY - r.top
+      // to the pointer's right, else its left, and always inside the view
+      const right = x + 16
+      const left = right + tip.offsetWidth <= r.width - 8 ? right : x - 16 - tip.offsetWidth
+      tip.style.left = `${Math.max(8, left)}px`
+      tip.style.top = `${Math.max(8, Math.min(y + 16, r.height - tip.offsetHeight - 8))}px`
     }
+    // `pointerdown` too: a tap moves nothing
     host.addEventListener('pointermove', move)
-    return () => host.removeEventListener('pointermove', move)
+    host.addEventListener('pointerdown', move)
+    return () => {
+      host.removeEventListener('pointermove', move)
+      host.removeEventListener('pointerdown', move)
+    }
   }, [])
 
   // a cyst's age and count move with the sim, but a person reads them a few times a second

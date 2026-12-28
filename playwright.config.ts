@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test'
+import { VIEWPORTS } from './e2e/viewports'
 
 const PORT = 4173
+
+/** `responsive.spec.ts` is about small screens: it runs on those, and nothing else does. */
+const SMALL_SCREENS = /responsive\.spec\.ts/
 
 /** Browser smoke, network and screenshot tests against the production build (`npm run e2e`). */
 export default defineConfig({
@@ -18,14 +22,17 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
     // the offline cache would answer for the server and hide what a load fetches; offline.spec.ts allows it
     serviceWorkers: 'block',
     trace: process.env['CI'] ? 'retain-on-failure' : 'off',
     // the same software rasteriser everywhere, with or without a GPU
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
+  projects: [
+    { name: 'desktop', testIgnore: SMALL_SCREENS, use: VIEWPORTS.desktop },
+    { name: 'phone', testMatch: SMALL_SCREENS, use: VIEWPORTS.phone },
+    { name: 'tablet', testMatch: SMALL_SCREENS, use: VIEWPORTS.tablet },
+  ],
   webServer: {
     // always a fresh build: a test of a stale dist/ would pass for the wrong reason
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
