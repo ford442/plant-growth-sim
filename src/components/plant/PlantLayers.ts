@@ -15,6 +15,8 @@ export interface PlantView {
   eye: THREE.Vector3
   viewProjection: THREE.Matrix4
   coordinateSystem: THREE.CoordinateSystem
+  /** The projection above is a reversed-depth one, whose near and far planes are the other way round. */
+  reversedDepth: boolean
   /** Pixels a length of 1 covers at distance 1, straight ahead. */
   pixels: number
   /** Unit vector towards the key light: where the shadows on the ground fall from. */
@@ -25,6 +27,7 @@ export const createView = (): PlantView => ({
   eye: new THREE.Vector3(),
   viewProjection: new THREE.Matrix4(),
   coordinateSystem: THREE.WebGLCoordinateSystem,
+  reversedDepth: false,
   pixels: 1,
   sun: new THREE.Vector3(...SUN_DIRECTION),
 })
@@ -36,6 +39,7 @@ export function readView(view: PlantView, camera: THREE.PerspectiveCamera, heigh
   view.eye.setFromMatrixPosition(camera.matrixWorld)
   view.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
   view.coordinateSystem = camera.coordinateSystem
+  view.reversedDepth = camera.reversedDepth
   view.pixels = (height / 2) * camera.projectionMatrix.elements[5]
 }
 
@@ -138,7 +142,7 @@ export class PlantLayers {
     const { plant, held } = this
     const bounds = plant.clusterBounds
     // everything is tested in plant units: planes and eye come to the plant, not its boxes to the world
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.viewProjection, world), view.coordinateSystem)
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.viewProjection, world), view.coordinateSystem, view.reversedDepth)
     matrix.copy(world).invert()
     eye.copy(view.eye).applyMatrix4(matrix)
     sun.copy(view.sun).transformDirection(matrix)

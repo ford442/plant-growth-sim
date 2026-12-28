@@ -11,9 +11,10 @@
  * Scale is uniform, so the instance matrix can transform normals directly.
  */
 
-// The renderer uses a logarithmic depth buffer (`CONTEXT_FLAGS` in rendering/createRenderer.ts), so
-// this shader must write log depth like every built-in material or the shells would be depth-tested
-// against values on the wrong scale. The chunks need `common` first.
+// The `logdepthbuf_*` chunks are for a device that cannot reverse its depth buffer and falls back to a
+// logarithmic one (`rendering/depthBuffer.ts`): there this shader must write log depth like every
+// built-in material, or the shells would be depth-tested against values on the wrong scale. With
+// reversed depth they compile to nothing. They need `common` first.
 export const WALL_VERTEX = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>

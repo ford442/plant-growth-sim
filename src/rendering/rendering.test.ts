@@ -63,7 +63,6 @@ describe('context flags', () => {
       failIfMajorPerformanceCaveat: false,
       depth: true,
       stencil: false,
-      logarithmicDepthBuffer: true,
     })
   })
 
@@ -81,7 +80,7 @@ describe('context flags', () => {
     expect(KEY_LIGHT_SHADOW.far).toBeGreaterThan(KEY_LIGHT_SHADOW.near)
   })
 
-  it('the hand-written cyst-wall shader writes log depth like the built-in materials', () => {
+  it('the hand-written cyst-wall shader writes log depth when the built-in materials do', () => {
     for (const chunk of ['logdepthbuf_pars_vertex', 'logdepthbuf_vertex']) expect(WALL_VERTEX).toContain(`<${chunk}>`)
     for (const chunk of ['logdepthbuf_pars_fragment', 'logdepthbuf_fragment']) expect(WALL_FRAGMENT).toContain(`<${chunk}>`)
   })

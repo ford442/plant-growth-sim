@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three'
 import type { GLProps } from '@react-three/fiber'
+import { depthFlags, pickDepthMode } from './depthBuffer'
 import type { GraphicsCapability } from './probeGraphicsCapability'
 
 export type RendererBackend = 'webgl' | 'webgpu'
@@ -40,6 +41,8 @@ export interface RendererOptions {
  * changed afterwards (a canvas keeps the attributes of its first context), so
  * this is the one place to read them. The probe uses its own stricter and
  * relaxed envelopes to identify degraded devices.
+ *
+ * The one flag missing is the kind of depth buffer, which depends on the device: `depthBuffer.ts`.
  */
 export const CONTEXT_FLAGS = {
   /** MSAA on the default framebuffer: branches and leaf edges alias badly without it. */
@@ -52,15 +55,6 @@ export const CONTEXT_FLAGS = {
   depth: true,
   /** Off until something needs a stencil (e.g. a clip plane or section cap); saves memory and a clear. */
   stencil: false,
-  /**
-   * Logarithmic depth, so one camera can span a garden (tens of metres) and a
-   * cell (tens of microns) without z-fighting. It has to be chosen here, not
-   * patched onto materials later. Costs: fragment depth is written in the
-   * shader, which defeats early-z, and a hand-written `ShaderMaterial` must
-   * include the `logdepthbuf_*` chunks or its depth will not match its neighbours
-   * (see `parasite/slice/wallShader.ts`).
-   */
-  logarithmicDepthBuffer: true,
 } as const
 
 /**
@@ -110,6 +104,7 @@ export function configureOutput(renderer: unknown): void {
 /** Returns an R3F-compatible `gl` prop: `gl={rendererFactory(opts)}`. */
 export function rendererFactory({ backend, capability }: RendererOptions): GLProps {
   const { antialias, powerPreference } = capability.envelope
+  const search = typeof window === 'undefined' ? '' : window.location.search
 
   return async (props: { canvas: unknown }): Promise<THREE.WebGLRenderer> => {
     const canvas = props.canvas as HTMLCanvasElement
@@ -124,7 +119,8 @@ export function rendererFactory({ backend, capability }: RendererOptions): GLPro
           alpha: CONTEXT_FLAGS.alpha,
           depth: CONTEXT_FLAGS.depth,
           stencil: CONTEXT_FLAGS.stencil,
-          logarithmicDepthBuffer: CONTEXT_FLAGS.logarithmicDepthBuffer,
+          // its WebGL2 backend needs the extension as much as the classic renderer does
+          ...depthFlags(pickDepthMode(capability.webgpu || capability.clipControl, search)),
           powerPreference: powerPreference === 'default' ? undefined : powerPreference,
           forceWebGL: !capability.webgpu,
         })
@@ -143,6 +139,7 @@ export function rendererFactory({ backend, capability }: RendererOptions): GLPro
       canvas,
       // plant/gem always asked for MSAA; keep that regardless of probe tier
       ...CONTEXT_FLAGS,
+      ...depthFlags(pickDepthMode(capability.clipControl, search)),
     })
   }
 }

@@ -3,7 +3,8 @@
  * ray through the stone with three-mesh-bvh until it finds a facet it can leave by, and looks up
  * the environment there. What a gem adds to it is patched into its shader (`PATCHES`):
  *
- *  - depth: the renderer's logarithmic depth buffer, or it would not sort with the rest of the scene
+ *  - depth: log depth, where that is what the renderer fell back to (`rendering/depthBuffer.ts`), or
+ *    it would not sort with the rest of the scene. Nothing with a reversed depth buffer
  *  - absorption along the ray's real path, by its direction to the c-axis (pleochroism) and by the
  *    growth zones it crosses (`zoneProfile`): bands and a cloudy rim are seen *through* the stone
  *  - a Fresnel reflection off the outside, and a small moving lamp for the facets to catch

@@ -1,9 +1,9 @@
 /**
  * Plant view scales and the camera each one wants (pure data, no Three.js).
  *
- * One canvas serves every scale: the context runs with a logarithmic depth buffer
- * (`rendering/createRenderer.ts`), so the cellular view's tiny near plane and the
- * macro bed's far plane can share it without z-fighting.
+ * One canvas serves every scale. `near` is the least the near plane may be: with a reversed depth
+ * buffer it follows the camera out from there (`rendering/depthBuffer.ts`), so the cellular
+ * view's tiny near plane does not cost the layers of the picture their separation.
  */
 export type ViewScale = 'macro' | 'garden' | 'architecture' | 'cellular' | 'roots'
 export type GemViewScale = 'formation' | 'crystal' | 'cut' | 'lattice'

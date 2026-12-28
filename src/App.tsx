@@ -14,6 +14,7 @@ import { ReplayOverlay } from './components/ReplayOverlay'
 import { Toasts } from './components/Toasts'
 import { RendererLifecycle, backendForMode, configureOutput, rendererFactory, useGraphicsCapability } from './rendering'
 import { CanvasProbe } from './rendering/CanvasProbe'
+import { DepthRange } from './rendering/DepthRange'
 import { QualityMonitor } from './rendering/QualityMonitor'
 import { QUALITY } from './rendering/quality'
 import { wake } from './rendering/renderDemand'
@@ -141,6 +142,7 @@ function App() {
               onChange={wake}
             />
             {env && <Environment files={envUrl(env.file)}>{Extras && <Extras />}</Environment>}
+            <DepthRange />
             <CanvasLabel label={def.tabs.find((t) => t.id === scale)?.description ?? def.title} />
             <CanvasProbe />
             {frameloop === 'always' && <QualityMonitor />}

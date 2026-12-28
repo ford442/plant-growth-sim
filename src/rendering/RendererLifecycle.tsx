@@ -3,11 +3,12 @@ import { useThree } from '@react-three/fiber'
 import { type GpuLossKind } from './gpuLossRecovery'
 import { attachSimulationRecovery, resumeAfterCanvasReplacement } from './simulationRecovery'
 import { describeRenderer, type ActiveRenderer } from './createRenderer'
+import { describeDepth, type DepthMode } from './depthBuffer'
 
 interface Props {
   onDeviceLost?: (kind: GpuLossKind) => void
-  /** Called with the renderer this Canvas really got, and with null when it goes away. */
-  onActive?: (active: ActiveRenderer | null) => void
+  /** Called with the renderer and depth buffer this Canvas really got, and with nulls when it goes away. */
+  onActive?: (active: ActiveRenderer | null, depth: DepthMode | null) => void
 }
 
 /**
@@ -25,9 +26,10 @@ export function RendererLifecycle({ onDeviceLost, onActive }: Props) {
 
   useEffect(() => {
     const active = describeRenderer(gl)
-    console.info(`[Renderer] active: ${active}`)
-    onActive?.(active)
-    return () => onActive?.(null)
+    const depth = describeDepth(gl)
+    console.info(`[Renderer] active: ${active}, depth: ${depth ?? 'plain'}`)
+    onActive?.(active, depth)
+    return () => onActive?.(null, null)
   }, [gl, onActive])
 
   useEffect(() => {
