@@ -227,6 +227,8 @@ sidebar.
 - Audit of the dependency versions, the fallback chain, what was and was not
   verified, and the steps to port another mode:
   [`docs/design/webgpu-tsl.md`](docs/design/webgpu-tsl.md).
+- Depth buffer, tone mapping, the post pass and the frame-cost bench (either renderer):
+  [`docs/design/rendering-pipeline.md`](docs/design/rendering-pipeline.md).
 
 ## Project Structure (target)
 
