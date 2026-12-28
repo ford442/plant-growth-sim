@@ -147,10 +147,10 @@ describe('the first load (static imports from main.tsx)', () => {
   it('does not reach gem mode’s views', () => {
     for (const f of [
       'src/modes/gem/GemMode.tsx',
-      'src/components/CrystalViewer.tsx',
-      'src/components/LatticeView.tsx',
-      'src/components/GemInfoPanel.tsx',
-      'src/components/GeologyPanel.tsx',
+      'src/modes/gem/CrystalViewer.tsx',
+      'src/modes/gem/LatticeView.tsx',
+      'src/modes/gem/GemInfoPanel.tsx',
+      'src/modes/gem/GeologyPanel.tsx',
     ]) {
       expect(firstLoad, f).not.toContain(f)
     }
@@ -158,13 +158,13 @@ describe('the first load (static imports from main.tsx)', () => {
 
   it('does not reach the lapidary: its simulation, its store, its view, or three-mesh-bvh', () => {
     expect(has('src/simulation/lapidary/')).toBe(false)
-    expect(has('src/components/gem/cut/')).toBe(false)
+    expect(has('src/modes/gem/cut/')).toBe(false)
     expect(firstLoad).not.toContain('src/stores/lapidaryStore.ts')
     const tracing = (file: string) => specifiers(file).filter((s) => /three-mesh-bvh|MeshRefractionMaterial/.test(s))
     for (const file of first) expect(tracing(file), rel(file)).toEqual([])
     // but gem mode does, and brings both with it
     const gem = [...reachable(at('src/modes/gem/GemMode.tsx'))]
-    expect(gem.map(rel)).toContain('src/components/gem/cut/CutView.tsx')
+    expect(gem.map(rel)).toContain('src/modes/gem/cut/CutView.tsx')
     expect(gem.map(rel)).toContain('src/simulation/lapidary/fit.ts')
     expect(gem.flatMap(tracing)).toContain('three-mesh-bvh')
   })
@@ -204,7 +204,7 @@ describe('the first load (static imports from main.tsx)', () => {
 
   it('reaches each lazy mode only through its one dynamic import, which has the mode’s views behind it', () => {
     for (const [mode, entry, mustHave] of [
-      ['gem', 'src/modes/gem/GemMode.tsx', 'src/components/CrystalViewer.tsx'],
+      ['gem', 'src/modes/gem/GemMode.tsx', 'src/modes/gem/CrystalViewer.tsx'],
       ['parasite', 'src/modes/parasite/ParasiteMode.tsx', 'src/components/ParasiteViewer.tsx'],
     ] as const) {
       const index = read(at(`src/modes/${mode}/index.ts`))

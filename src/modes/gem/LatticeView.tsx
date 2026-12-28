@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { motionDelta } from '../rendering/motion'
-import { useGemStore } from '../stores/gemStore'
-import type { GemstoneDef } from '../simulation/GemstonePresets'
-import type { GrowthZone } from '../simulation/CrystalGrowth'
+import { motionDelta } from '../../rendering/motion'
+import { useGemStore } from '../../stores/gemStore'
+import type { GemstoneDef } from '../../simulation/GemstonePresets'
+import type { GrowthZone } from '../../simulation/CrystalGrowth'
 import {
   buildLatticeModel,
   ELEMENT_STYLE,
@@ -15,7 +15,7 @@ import {
   zoneAtLayer,
   type Element,
   type LatticeModel,
-} from '../simulation/CrystalLattice'
+} from '../../simulation/CrystalLattice'
 
 const S = 0.2 // world units per Å
 const FADE = 0.12 // fraction of a layer-time an atom takes to "land"

@@ -1,5 +1,5 @@
-import { useGemStore } from '../stores/gemStore'
-import { GEMSTONE_IDS, GEMSTONE_PRESETS } from '../simulation/GemstonePresets'
+import { useGemStore } from '../../stores/gemStore'
+import { GEMSTONE_IDS, GEMSTONE_PRESETS } from '../../simulation/GemstonePresets'
 
 export function GemstoneSelector() {
   const gemstone = useGemStore((s) => s.gemstone)

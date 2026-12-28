@@ -1,10 +1,10 @@
-import { useGemStore } from '../stores/gemStore'
-import { GEMSTONE_PRESETS, GEOLOGY_RANGES } from '../simulation/GemstonePresets'
-import { growthMode, GROWTH_MODE_LABEL, type CrystalStatus } from '../simulation/CrystalGrowth'
-import { GEM_GLOSSARY } from '../content/glossary.gem'
-import { Term } from './learn/Term'
+import { useGemStore } from '../../stores/gemStore'
+import { GEMSTONE_PRESETS, GEOLOGY_RANGES } from '../../simulation/GemstonePresets'
+import { growthMode, GROWTH_MODE_LABEL, type CrystalStatus } from '../../simulation/CrystalGrowth'
+import { GEM_GLOSSARY } from '../../content/glossary.gem'
+import { Term } from '../../components/learn/Term'
 import { PhaseDiagram } from './PhaseDiagram'
-import { gm } from '../i18n/gem'
+import { gm } from '../../i18n/gem'
 
 const LP_MIN = Math.log10(GEOLOGY_RANGES.pressure.min)
 const LP_MAX = Math.log10(GEOLOGY_RANGES.pressure.max)

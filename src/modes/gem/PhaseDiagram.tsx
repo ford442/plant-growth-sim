@@ -5,8 +5,8 @@ import {
   graphiteDiamondP,
   type GemstoneDef,
   type GeologyState,
-} from '../simulation/GemstonePresets'
-import { gm } from '../i18n/gem'
+} from '../../simulation/GemstonePresets'
+import { gm } from '../../i18n/gem'
 
 const W = 268
 const H = 150

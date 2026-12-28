@@ -3,7 +3,7 @@ import { GEMSTONE_PRESETS } from '../../../simulation/GemstonePresets'
 import { CUT_DESIGNS } from '../../../simulation/lapidary/cuts'
 import { pleochroicColor } from '../../../simulation/lapidary/grade'
 import type { CutStone } from '../../../stores/lapidaryStore'
-import { disposeExportScene, downloadBuffer, exportSceneGLB } from '../../glb'
+import { disposeExportScene, downloadBuffer, exportSceneGLB } from '../../../components/glb'
 import { cutGeometry } from './cutGeometry'
 
 const IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [[number, number, number], [number, number, number], [number, number, number]]

@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
-import { useGemStore } from '../stores/gemStore'
-import { GEMSTONE_PRESETS } from '../simulation/GemstonePresets'
-import { growthMode, GROWTH_MODE_LABEL, specimenMetrics } from '../simulation/CrystalGrowth'
-import { ELEMENT_STYLE, STRUCTURES, unitCell, type Element } from '../simulation/CrystalLattice'
-import { GEM_GLOSSARY } from '../content/glossary.gem'
-import { Term } from './learn/Term'
+import { useGemStore } from '../../stores/gemStore'
+import { GEMSTONE_PRESETS } from '../../simulation/GemstonePresets'
+import { growthMode, GROWTH_MODE_LABEL, specimenMetrics } from '../../simulation/CrystalGrowth'
+import { ELEMENT_STYLE, STRUCTURES, unitCell, type Element } from '../../simulation/CrystalLattice'
+import { GEM_GLOSSARY } from '../../content/glossary.gem'
+import { Term } from '../../components/learn/Term'
 import type { GemViewOptions } from './CrystalViewer'
-import type { GemViewScale } from '../simulation/scales'
-import { gm } from '../i18n/gem'
+import type { GemViewScale } from '../../simulation/scales'
+import { gm } from '../../i18n/gem'
 
 const SYSTEM_LABEL = gm.info.system
 
