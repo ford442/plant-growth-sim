@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { SimControls } from '../../components/SimControls'
 import { downloadPlantGLB } from '../../components/plantExport'
 import { STAGE_LABEL } from '../../components/phenologyText'
+import { readoutGrowth } from '../../stores/dayWeather'
 import { useSimStore } from '../../stores/simStore'
 import { SPECIES_LSYSTEMS, architectureStats } from '../../simulation/LSystem'
 import { MAX_ITERATIONS } from '../../simulation/LSystemMorph'
@@ -19,7 +20,7 @@ export function PlantControls() {
   const age = useSimStore((s) => s.age)
   const height = useSimStore((s) => s.height)
   const biomass = useSimStore((s) => s.biomass)
-  const growthRate = useSimStore((s) => s.growthRate)
+  const growthRate = useSimStore(readoutGrowth)
   const species = useSimStore((s) => s.species)
   const stage = useSimStore((s) => s.lsystemIterations)
   const architecture = useMemo(
@@ -69,9 +70,9 @@ export function PlantControls() {
           <span className="stat-label">{m.plantPanel.biomass}</span>
           <span className="stat-value">{biomass.toFixed(2)}</span>
         </div>
-        <div className="stat">
+        <div className="stat" title={m.plantPanel.growthTitle}>
           <span className="stat-label">{m.plantPanel.growth}</span>
-          <span className="stat-value">{growthRate.toFixed(3)}</span>
+          <span className="stat-value">{m.plantPanel.perDay(growthRate.toFixed(3))}</span>
         </div>
         <PlantLimits />
         {architecture.simplified && (

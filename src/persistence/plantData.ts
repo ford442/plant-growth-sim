@@ -23,6 +23,7 @@ import {
 } from './guard'
 import {
   climateState,
+  dayTally,
   ecosystemState,
   history,
   individual,
@@ -67,6 +68,7 @@ const plantData = obj<PlantData>({
   steps: int(0, Number.MAX_SAFE_INTEGER),
   journal,
   history,
+  today: dayTally,
   weather,
   // absent in a save from before the seasons: weather set by hand, every plant in leaf
   climate: defaulted(climateState, MANUAL_CLIMATE),
@@ -128,6 +130,8 @@ export function preparePlant(raw: unknown): PlantRun {
   for (const h of d.history) {
     if (h.day * STEPS_PER_DAY > d.steps) throw new SnapshotError('plant.history: a day after the last step')
   }
+  // (it may be fewer: a day that was under way in a save from before the tally starts at the load)
+  if (d.today.steps > d.steps % STEPS_PER_DAY || d.today.plantSteps > d.today.steps) throw new SnapshotError('plant.today: more steps than the day has had')
 
   const eco = d.ecosystem
   const state = {

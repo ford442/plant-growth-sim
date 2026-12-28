@@ -1,5 +1,6 @@
 import { daySummary, type ClimateState, type DaySummary } from '../simulation/climate'
-import type { WeatherState } from './simStore'
+import { STEPS_PER_DAY } from '../simulation/plantSession'
+import type { SimState, WeatherState } from './simStore'
 
 let held: { key: string; climate: Pick<ClimateState, 'offsets'>; day: DaySummary } | null = null
 
@@ -17,4 +18,17 @@ export function today(c: ClimateState): DaySummary {
  */
 export function readoutWeather(s: { climate: ClimateState; weather: WeatherState }): WeatherState {
   return s.climate.manual ? s.weather : today(s.climate).noon
+}
+
+/**
+ * The growth rate a readout should show, biomass per day. The rate itself is zero every night, so
+ * with a climate running this is the last whole day's mean, or today's so far until the focused
+ * plant has one. Hand-set weather has no nights: then it is the rate as it is.
+ */
+export function readoutGrowth(s: Pick<SimState, 'climate' | 'growthRate' | 'history' | 'today' | 'focusId' | 'species' | 'age'>): number {
+  if (s.climate.manual) return s.growthRate
+  const day = s.history[s.history.length - 1]
+  // (a slot replanted since then has a plant younger than the day in progress)
+  const same = day?.id === s.focusId && day.species === s.species && s.age * STEPS_PER_DAY > s.today.steps + 0.5
+  return (same ? day.growth : null) ?? s.today.growth
 }

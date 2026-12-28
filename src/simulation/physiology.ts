@@ -407,7 +407,8 @@ export function windResponse(wind: number, p: Pick<SpeciesPhysiology, 'windLodgi
   return 1 - p.windLodging * x * x
 }
 
-export type LimitingFactor = 'cold' | 'heat' | 'dark' | 'drought' | 'stomatal' | 'wind' | 'nutrient' | 'dormant' | 'none'
+export const LIMITING_FACTORS = ['cold', 'heat', 'dark', 'drought', 'stomatal', 'wind', 'nutrient', 'dormant', 'none'] as const
+export type LimitingFactor = (typeof LIMITING_FACTORS)[number]
 
 export interface GrowthFactors {
   temperature: number

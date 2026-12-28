@@ -16,10 +16,14 @@
  * written inside the step ({@link stepSession}), keyed to the step count rather than
  * to frames, so a replay rebuilds the same history too. The timeline scrubber and the
  * GLB time-lapse read it; nothing in the simulation does.
+ *
+ * What a record says of the day itself (growth, weather, what held growth back) is averaged
+ * over the day's steps in a {@link DayTally}: a day completes at midnight, when it is always dark
+ * and nothing grows, so a reading taken at that moment would say the same of every day.
  */
 import { createSeedling, PLANT_STEP_DAYS, type PlantFields } from './clock'
 import { createPlot, focusFields, nearestTo, sliceNow, soilSeedOf, stepGarden, syncFocus, type GardenOptions, type GardenSnapshot, type Individual } from './plot'
-import { createEcosystem, joinEcosystem, leaveEcosystem, removeMember, type EcosystemState } from './ecosystem/ecosystem'
+import { createEcosystem, joinEcosystem, leaveEcosystem, removeMember, shaded, type EcosystemState } from './ecosystem/ecosystem'
 import { createMember } from './ecosystem/member'
 import type { SoilGrid } from './ecosystem/soilKernel'
 import { createVolume } from './ecosystem/volume'
@@ -28,7 +32,7 @@ import { createSoilState, type SoilProfileId } from './SoilField'
 import type { SpeciesId } from './species'
 import { climateWeather, MANUAL_CLIMATE, seasonOf, type ClimateSettings, type ClimateState } from './climate'
 import { IN_LEAF, plantedPhenology, type PhenologyState } from './phenology'
-import { SPECIES_PHYSIOLOGY } from './physiology'
+import { growthFactors, SPECIES_PHYSIOLOGY, type LimitingFactor } from './physiology'
 // type-only (erased at build time)
 import type { WeatherState } from '../stores/simStore'
 
@@ -49,9 +53,45 @@ export interface HistoryRecord {
   lsystemProgress: number
   height: number
   waterStatus: number
-  weather: WeatherState
+  /**
+   * The day's mean weather (`precipitation` is mm/h, so × 24 is the day's rain). Null, like the two
+   * below, where there is no day to speak of: day 0, and days saved before format v4.
+   */
+  weather: WeatherState | null
+  /** The day's mean growth rate, biomass per day. */
+  growth: number | null
+  /** What held growth back in the day's brightest half hour. */
+  limiting: LimitingFactor | null
   /** Leaves, colour and flowers that day. Absent in a save from before the seasons: in full leaf. */
   phenology?: PhenologyState
+}
+
+/**
+ * The day in progress, as running means. The weather is the bed's; the rest is the focused
+ * plant's, and starts over when another plant is focused or planted, so that plant's first
+ * record covers only the part of the day it was watched.
+ */
+export interface DayTally {
+  /** Steps of this day so far. */
+  steps: number
+  weather: WeatherState
+  /** Steps of it with this plant in focus. */
+  plantSteps: number
+  /** Mean growth rate over those, biomass per day. */
+  growth: number
+  /** The most light the plant had in one of those steps (−1 before the first), and what limited its growth then. */
+  brightest: number
+  limiting: LimitingFactor
+}
+
+/** Midnight: nothing has happened yet. */
+export const NEW_DAY: DayTally = {
+  steps: 0,
+  weather: { temperature: 0, humidity: 0, light: 0, precipitation: 0, wind: 0 },
+  plantSteps: 0,
+  growth: 0,
+  brightest: -1,
+  limiting: 'none',
 }
 
 /** What a run starts from: `reset` (or the first load) with these. */
@@ -90,13 +130,45 @@ export interface PlantSession extends GardenSnapshot {
   /** Fixed steps since the run started. Exact, unlike `time` (a float sum of 1/48s). */
   steps: number
   history: HistoryRecord[]
+  /** What the day in progress has come to; it becomes the next history record. */
+  today: DayTally
   /** The calendar and the weather generator (`climate.ts`); `manual` when the weather is set by hand. */
   climate: ClimateState
   ecosystem: EcosystemState | null
 }
 
-/** The focused plant now, as a history record for `day`. */
-export function historyRecord(s: PlantSession | GardenSnapshot, day: number): HistoryRecord {
+/** The same day with another plant in focus: the weather stands, the plant's part starts over. */
+const watchAnother = (t: DayTally): DayTally => ({ ...NEW_DAY, steps: t.steps, weather: t.weather })
+
+/** The running mean `m` of n − 1 values, with an nth (exact while they are all the same). */
+const meanWith = (m: number, v: number, n: number) => m + (v - m) / n
+
+/** `t` with the step that ended in `s` added. */
+function tally(t: DayTally, s: GardenSnapshot): DayTally {
+  const { weather } = s
+  const steps = t.steps + 1
+  const plantSteps = t.plantSteps + 1
+  // the plant's own light, as it grew by: in an ecosystem its neighbours take some
+  const own = s.ecosystem ? shaded(weather, s.plot.find((p) => p.id === s.focusId)?.eco) : weather
+  const brighter = own.light >= t.brightest
+  return {
+    steps,
+    weather: {
+      temperature: meanWith(t.weather.temperature, weather.temperature, steps),
+      humidity: meanWith(t.weather.humidity, weather.humidity, steps),
+      light: meanWith(t.weather.light, weather.light, steps),
+      precipitation: meanWith(t.weather.precipitation, weather.precipitation, steps),
+      wind: meanWith(t.weather.wind, weather.wind, steps),
+    },
+    plantSteps,
+    growth: meanWith(t.growth, s.growthRate, plantSteps),
+    brightest: brighter ? own.light : t.brightest,
+    limiting: brighter ? growthFactors(s.species, own, s.waterStatus, s.nutrientStatus, s.phenology, s.stomata).limiting : t.limiting,
+  }
+}
+
+/** The focused plant now, as a history record for `day`, which came to `t` (null: no day has passed). */
+export function historyRecord(s: PlantSession | GardenSnapshot, day: number, t: DayTally | null): HistoryRecord {
   const focus = s.plot.find((p) => p.id === s.focusId) ?? s.plot[0]
   return {
     day,
@@ -106,7 +178,9 @@ export function historyRecord(s: PlantSession | GardenSnapshot, day: number): Hi
     lsystemProgress: s.lsystemProgress,
     height: s.height,
     waterStatus: s.waterStatus,
-    weather: s.weather,
+    weather: t && t.weather,
+    growth: t && t.growth,
+    limiting: t && t.limiting,
     phenology: s.phenology,
   }
 }
@@ -139,10 +213,11 @@ export function createPlantSession(origin: PlantOrigin, grid?: SoilGrid): PlantS
     soil: plot[0].soil,
     steps: 0,
     history: [] as HistoryRecord[],
+    today: NEW_DAY,
     ecosystem: null,
   }
   const run = origin.ecosystem ? setEcosystem(base, true, grid) : base
-  return { ...run, history: [historyRecord(run, 0)] }
+  return { ...run, history: [historyRecord(run, 0, null)] }
 }
 
 /** Turn the bed into an ecosystem (its soil new, its plants as they are), or back into plants that never meet. */
@@ -198,7 +273,13 @@ function setClimate<S extends GardenSnapshot>(s: S, settings: ClimateSettings): 
  * Apply one input. Returns the same object when it changes nothing (focusing the
  * plant already focused, or an id that is not in the bed). Pure.
  */
-export function applyPlantEvent<S extends GardenSnapshot>(s: S, ev: PlantEvent): S {
+export function applyPlantEvent<S extends PlantSession>(s: S, ev: PlantEvent): S {
+  const next = applyToBed(s, ev)
+  const another = next !== s && (ev.kind === 'species' || ev.kind === 'replant' || next.focusId !== s.focusId)
+  return another ? { ...next, today: watchAnother(next.today) } : next
+}
+
+function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent): S {
   switch (ev.kind) {
     case 'weather': {
       // weather set by hand takes over from the generator, which would overwrite it on the next step
@@ -250,7 +331,7 @@ export function applyPlantEvent<S extends GardenSnapshot>(s: S, ev: PlantEvent):
 }
 
 /** Does applying `ev` to `s` change anything? (What the store journals.) */
-export const changes = <S extends GardenSnapshot>(s: S, ev: PlantEvent): boolean => applyPlantEvent(s, ev) !== s
+export const changes = <S extends PlantSession>(s: S, ev: PlantEvent): boolean => applyPlantEvent(s, ev) !== s
 
 /**
  * Write `ev` down at `step`. Two weather (or two climate) inputs at the same step collapse into the
@@ -268,14 +349,16 @@ export function journalEvent(journal: PlantJournal, ev: PlantEvent, step: number
 }
 
 /**
- * One fixed step of the session: the bed (`stepGarden`), the step count, and a
- * history record whenever the count completes a day. Pure.
+ * One fixed step of the session: the bed (`stepGarden`), the step count, the day's tally, and
+ * a history record of it whenever the count completes a day. Pure.
  */
 export function stepSession<S extends PlantSession>(s: S, days: number = PLANT_STEP_DAYS, options?: GardenOptions): S {
   const next = stepGarden(s, days, options)
   const steps = s.steps + 1
-  const history = steps % STEPS_PER_DAY === 0 ? appendHistory(s.history, historyRecord(next, steps / STEPS_PER_DAY)) : s.history
-  return { ...s, ...next, steps, history }
+  // (in an ecosystem the focus moves on by itself when its plant dies)
+  const today = tally(next.focusId === s.focusId ? s.today : watchAnother(s.today), next)
+  if (steps % STEPS_PER_DAY !== 0) return { ...s, ...next, steps, today }
+  return { ...s, ...next, steps, history: appendHistory(s.history, historyRecord(next, steps / STEPS_PER_DAY, today)), today: NEW_DAY }
 }
 
 export interface ReplayProgress {

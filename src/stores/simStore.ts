@@ -9,6 +9,7 @@ import {
   createPlantSession,
   journalEvent,
   stepSession,
+  type DayTally,
   type HistoryRecord,
   type PlantEvent,
   type PlantJournal,
@@ -65,8 +66,10 @@ export interface SimState {
    * Replaying it reproduces the bed bit for bit; it is what a share link carries.
    */
   journal: PlantJournal
-  /** The focused plant at the end of each simulated day (ring buffer of `HISTORY_CAPACITY` days). */
+  /** The focused plant day by day (ring buffer of `HISTORY_CAPACITY` days). */
   history: HistoryRecord[]
+  /** The day in progress, as running means. */
+  today: DayTally
 
   // weather
   weather: WeatherState
@@ -105,7 +108,7 @@ export interface SimState {
   waterStatus: number // 0-1 (wilting to turgid); follows root water uptake from the soil field
   nutrientStatus: number // 0-1 calcium nutrition from the root zone; scales growth
   stomata: number // 0-1 how far the leaves' pores are open; follows weather and leaf water with a lag
-  growthRate: number // current relative growth rate
+  growthRate: number // biomass per day, in the last step (0 every night: readouts use `readoutGrowth`)
 
   // L-system development (for architecture view). `lsystemProgress` is the continuous
   // stage — it advances with the weather-driven growth rate, so branching slows, stalls
@@ -166,6 +169,7 @@ export function snapshotOf(s: SimState): PlantSession {
     soil: s.soil,
     steps: s.steps,
     history: s.history,
+    today: s.today,
     ecosystem: s.ecosystem,
   }
 }

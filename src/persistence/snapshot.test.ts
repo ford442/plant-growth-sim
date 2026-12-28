@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useSimStore, type SimState } from '../stores/simStore'
+import { snapshotOf, useSimStore, type SimState } from '../stores/simStore'
+import { NEW_DAY, STEPS_PER_DAY, stepSession } from '../simulation/plantSession'
 import { useGemStore, type GemState } from '../stores/gemStore'
 import { useModeStore } from '../stores/modeStore'
 import { useTimeStore } from '../stores/timeStore'
@@ -198,6 +199,40 @@ describe('versions and migrations', () => {
     expect((out['plot'] as Record<string, unknown>[]).map((p) => p['stomata'])).toEqual(plot.map(() => 0.5))
     expect(() => applySnapshot(readSnapshot(JSON.stringify(file)))).not.toThrow()
     expect(useSimStore.getState().stomata).toBe(0.5)
+  })
+
+  it('upgrades a v3 file: its days keep the plant and lose the midnight weather', () => {
+    run(31)
+    const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
+    const plant = (file['sections'] as Record<string, Record<string, unknown>>)['plant']
+    const history = plant['history'] as Record<string, unknown>[]
+    expect(history.length).toBeGreaterThan(5)
+    delete plant['today']
+    for (const h of history) {
+      delete h['growth']
+      delete h['limiting']
+      h['weather'] = { temperature: 9, humidity: 0.8, light: 0, precipitation: 0, wind: 1 }
+    }
+    file['version'] = 3
+    expect(() => prepareSnapshot(readSnapshot(JSON.stringify(file), { current: 3, migrations: {} }))).toThrow(SnapshotError)
+
+    applySnapshot(readSnapshot(JSON.stringify(file)))
+    const s = useSimStore.getState()
+    expect(s.history).toEqual(history.map((h) => ({ ...h, weather: null, growth: null, limiting: null })))
+    // the day that was under way is counted from here
+    expect(s.today).toEqual(NEW_DAY)
+    expect(s.steps % STEPS_PER_DAY).toBeGreaterThan(0)
+    while (useSimStore.getState().steps % STEPS_PER_DAY !== 0) useSimStore.setState(stepSession(snapshotOf(useSimStore.getState())))
+    const last = useSimStore.getState().history.at(-1)!
+    expect(last.growth).toBeGreaterThan(0)
+    expect(last.weather).not.toBeNull()
+  })
+
+  it('refuses a day that has had more steps than the clock', () => {
+    const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
+    const plant = (file['sections'] as Record<string, Record<string, unknown>>)['plant']
+    ;(plant['today'] as { steps: number }).steps = ((plant['steps'] as number) % STEPS_PER_DAY) + 1
+    expect(() => prepareSnapshot(readSnapshot(JSON.stringify(file)))).toThrow(/plant.today/)
   })
 
   it('upgrades a real v1 file: the behavioural layer’s fields get their defaults', async () => {
