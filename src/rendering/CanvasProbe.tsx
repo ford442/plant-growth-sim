@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { setCapture } from './capture'
+import { renderFrame } from './post/frameRenderer'
 import { recordFrame, setIdleProbe, type RenderInfo } from './frameStats'
 
 /** Mount inside a `<Canvas>`: counts its frames, says when its loop sleeps (`frameStats.ts`) and offers it for a PNG (`capture.ts`). */
@@ -12,7 +13,7 @@ export function CanvasProbe() {
       setCapture(() => {
         const { gl, scene, camera } = get()
         // render and read in one task: the buffer is gone once the page composites it
-        gl.render(scene, camera)
+        renderFrame(gl, scene, camera)
         return new Promise((resolve) => gl.domElement.toBlob(resolve, 'image/png'))
       }),
     [get],

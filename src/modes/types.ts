@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { PostSpec } from '../rendering/post/settings'
 import type { SimMode } from '../stores/modeStore'
 
 /** One scale tab: what the header shows and the id the mode's `Scene` receives. */
@@ -83,6 +84,8 @@ export interface ModeDefinition<S extends string = string> {
   background: string
   fog: FogSpec | null
   environment: EnvironmentSpec | null
+  /** Ambient occlusion and bloom that suit a view; null for a flat or a data view. The same object every time for the same scale. */
+  postFor: (scale: S) => PostSpec | null
 
   /** Start fetching this mode's chunk (mode switch hover / focus). A no-op for an eager mode. */
   preload: () => void
