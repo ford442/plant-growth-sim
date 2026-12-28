@@ -42,7 +42,7 @@ const DEFAULT_TODAY = {
   limiting: 'none',
 }
 
-export const SNAPSHOT_VERSION = 4
+export const SNAPSHOT_VERSION = 5
 
 export type SnapshotJson = { [key: string]: Json }
 /** Upgrade a file of version v to version v + 1 (pure; it may return the input changed or a new object). */
@@ -148,8 +148,25 @@ const dayMeans: Migration = (file) => {
   }
 }
 
+/** v4 → v5: a day in the history also keeps the plant's biomass and nutrition. Nothing in a v4 file says what they were. */
+const dayStanding: Migration = (file) => {
+  const sections = file['sections']
+  if (!isRecord(sections)) return file
+  const plant = sections['plant']
+  if (!isRecord(plant)) return file
+  const history = plant['history']
+  if (!Array.isArray(history)) return file
+  return {
+    ...file,
+    sections: {
+      ...sections,
+      plant: { ...plant, history: history.map((h) => (isRecord(h) ? { ...h, biomass: null, nutrientStatus: null } : h)) },
+    },
+  }
+}
+
 /** `MIGRATIONS[v]` upgrades a v file to v + 1. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour, 2: stomata, 3: dayMeans }
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour, 2: stomata, 3: dayMeans, 4: dayStanding }
 
 export interface VersionPolicy {
   /** The version this build reads natively. */

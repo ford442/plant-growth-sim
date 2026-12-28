@@ -241,7 +241,18 @@ export const en = {
     workerStopped: (why: string, fromSave: boolean) => `The simulation worker stopped (${why}). The garden goes on in the page${fromSave ? ', from its last save' : ''}.`,
     dismiss: 'Dismiss',
     regrowing: 'Re-growing the shared plant bed from its seeds…',
+    regrowingOther: 'Growing the other garden from the same seeds…',
     regrowDay: (done: number, total: number) => `day ${done} of ${total}`,
+  },
+  growthData: {
+    label: 'Download growth data',
+    history: 'History',
+    historyTitle: 'CSV: the focused plant day by day, up to a year back: height, biomass, growth, what limited it, water, nutrition and the weather',
+    census: 'Census',
+    censusTitle: 'CSV: plants of each species standing in the garden, every ten days (needs shared soil and light)',
+    json: 'JSON',
+    jsonTitle: 'Both tables in one JSON file',
+    failed: (why: string) => `The data could not be exported: ${why}`,
   },
   species: { sunflower: 'Sunflower', oak: 'Oak', rose: 'Rose', fern: 'Fern', bamboo: 'Bamboo', ivy: 'Ivy' },
   weather: {

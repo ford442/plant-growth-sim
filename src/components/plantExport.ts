@@ -3,7 +3,7 @@ import { useSimStore, type SimState } from '../stores/simStore'
 import { SPECIES_LSYSTEMS } from '../simulation/LSystem'
 import { morphFactor, stageOf } from '../simulation/LSystemMorph'
 import { focusSeed } from '../simulation/plot'
-import type { HistoryRecord } from '../simulation/plantSession'
+import { currentRun, type HistoryRecord } from '../simulation/plantSession'
 import { disposeExportScene, downloadBuffer, exportSceneGLB } from './glb'
 import { heroScale } from './plant/heroScale'
 import { branchDetail } from './plant/branchMatrix'
@@ -315,15 +315,7 @@ export const TIMELAPSE_FRAME_SECONDS = 0.25
  * most `maxFrames`, first and last day kept.
  */
 export function timeLapseRecords(history: readonly HistoryRecord[], maxFrames = TIMELAPSE_MAX_FRAMES): HistoryRecord[] {
-  if (history.length === 0) return []
-  const last = history[history.length - 1]
-  let start = history.length - 1
-  while (start > 0) {
-    const h = history[start - 1]
-    if (h.id !== last.id || h.seed !== last.seed || h.species !== last.species || h.lsystemProgress > history[start].lsystemProgress) break
-    start--
-  }
-  const run = history.slice(start)
+  const run = currentRun(history)
   if (run.length <= maxFrames) return run
   const frames = Math.max(2, maxFrames)
   const out: HistoryRecord[] = []

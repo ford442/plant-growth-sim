@@ -14,8 +14,8 @@
  * The session also keeps a per-day **history** of the focused plant
  * ({@link HistoryRecord}, a ring buffer of {@link HISTORY_CAPACITY} days). It is
  * written inside the step ({@link stepSession}), keyed to the step count rather than
- * to frames, so a replay rebuilds the same history too. The timeline scrubber and the
- * GLB time-lapse read it; nothing in the simulation does.
+ * to frames, so a replay rebuilds the same history too. The timeline scrubber, the growth
+ * charts, the data export and the GLB time-lapse read it; nothing in the simulation does.
  *
  * What a record says of the day itself (growth, weather, what held growth back) is averaged
  * over the day's steps in a {@link DayTally}: a day completes at midnight, when it is always dark
@@ -53,6 +53,9 @@ export interface HistoryRecord {
   lsystemProgress: number
   height: number
   waterStatus: number
+  /** As it stood when the day ended, like `height`. Null for days saved before format v5. */
+  biomass: number | null
+  nutrientStatus: number | null
   /**
    * The day's mean weather (`precipitation` is mm/h, so × 24 is the day's rain). Null, like the two
    * below, where there is no day to speak of: day 0, and days saved before format v4.
@@ -178,6 +181,8 @@ export function historyRecord(s: PlantSession | GardenSnapshot, day: number, t: 
     lsystemProgress: s.lsystemProgress,
     height: s.height,
     waterStatus: s.waterStatus,
+    biomass: s.biomass,
+    nutrientStatus: s.nutrientStatus,
     weather: t && t.weather,
     growth: t && t.growth,
     limiting: t && t.limiting,
@@ -190,6 +195,21 @@ export function appendHistory(history: readonly HistoryRecord[], record: History
   const keep = history.length >= capacity ? history.slice(history.length - capacity + 1) : history.slice()
   keep.push(record)
   return keep
+}
+
+/**
+ * The focused plant's own run at the end of the history: from where it was last focused or
+ * planted (another plant's days come before that) to the newest record.
+ */
+export function currentRun(history: readonly HistoryRecord[]): HistoryRecord[] {
+  let start = history.length - 1
+  const last = history[start]
+  while (start > 0) {
+    const h = history[start - 1]
+    if (h.id !== last.id || h.seed !== last.seed || h.species !== last.species || h.lsystemProgress > history[start].lsystemProgress) break
+    start--
+  }
+  return history.slice(Math.max(0, start))
 }
 
 /**

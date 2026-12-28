@@ -354,6 +354,8 @@ describe('GLB time-lapse from the focused plant\'s history', () => {
         height: 0.1 + d * 0.02,
         waterStatus: d > days / 3 && d < (2 * days) / 3 ? 0.2 : 1,
         weather: WEATHER,
+        biomass: 1 + d * 0.03,
+        nutrientStatus: 1,
         growth: 0.03,
         limiting: 'none',
       })

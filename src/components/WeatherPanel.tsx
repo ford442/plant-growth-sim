@@ -6,6 +6,7 @@ import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { leafReading } from './leaf/reading'
 import { Term } from './learn/Term'
+import { OFFSET_INPUTS, WEATHER_INPUTS } from './weatherInputs'
 import { m } from '../i18n'
 
 /**
@@ -56,18 +57,10 @@ function Slider({ anchor, label, value, min, max, step, text, onChange }: Slider
 function ManualWeather() {
   const weather = useSimStore((s) => s.weather)
   const setWeather = useSimStore((s) => s.setWeather)
-  return (
-    <>
-      <Slider anchor="temperature" label={m.weather.temperature} min={-5} max={40} step={0.5} value={weather.temperature} text={`${weather.temperature.toFixed(0)}°C`} onChange={(temperature) => setWeather({ temperature })} />
-      <Slider anchor="light" label={m.weather.light} min={0} max={1} step={0.01} value={weather.light} text={`${(weather.light * 100).toFixed(0)}%`} onChange={(light) => setWeather({ light })} />
-      <Slider anchor="humidity" label={m.weather.humidity} min={0.1} max={1} step={0.01} value={weather.humidity} text={`${(weather.humidity * 100).toFixed(0)}%`} onChange={(humidity) => setWeather({ humidity })} />
-      <Slider anchor="rain" label={m.weather.rain} min={0} max={20} step={0.5} value={weather.precipitation} text={`${weather.precipitation.toFixed(1)} mm/h`} onChange={(precipitation) => setWeather({ precipitation })} />
-      <Slider anchor="wind" label={m.weather.wind} min={0} max={15} step={0.2} value={weather.wind} text={`${weather.wind.toFixed(1)} m/s`} onChange={(wind) => setWeather({ wind })} />
-    </>
-  )
+  return WEATHER_INPUTS.map(({ key, text, ...slider }) => (
+    <Slider key={key} anchor={key === 'precipitation' ? 'rain' : key} {...slider} value={weather[key]} text={text(weather[key])} onChange={(v) => setWeather({ [key]: v })} />
+  ))
 }
-
-const signed = (x: number, digits = 0) => (x === 0 ? '±0' : `${x > 0 ? '+' : '−'}${Math.abs(x).toFixed(digits)}`)
 
 function Climate() {
   const preset = useSimStore((s) => s.climate.preset)
@@ -93,11 +86,9 @@ function Climate() {
           {m.weather.asItIs}
         </button>
       </div>
-      <Slider label={m.weather.warmer} min={-10} max={10} step={0.5} value={offsets.temperature} text={`${signed(offsets.temperature, 1)} °C`} onChange={(temperature) => push({ temperature })} />
-      <Slider label={m.weather.rain} min={0} max={3} step={0.1} value={offsets.precipitation} text={`× ${offsets.precipitation.toFixed(1)}`} onChange={(precipitation) => push({ precipitation })} />
-      <Slider label={m.weather.light} min={0} max={1.5} step={0.05} value={offsets.light} text={`× ${offsets.light.toFixed(2)}`} onChange={(light) => push({ light })} />
-      <Slider label={m.weather.humidity} min={-0.4} max={0.4} step={0.02} value={offsets.humidity} text={`${signed(offsets.humidity * 100)} %`} onChange={(humidity) => push({ humidity })} />
-      <Slider label={m.weather.wind} min={0} max={3} step={0.1} value={offsets.wind} text={`× ${offsets.wind.toFixed(1)}`} onChange={(wind) => push({ wind })} />
+      {OFFSET_INPUTS.map(({ key, text, ...slider }) => (
+        <Slider key={key} {...slider} value={offsets[key]} text={text(offsets[key])} onChange={(v) => push({ [key]: v })} />
+      ))}
     </>
   )
 }

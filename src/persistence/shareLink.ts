@@ -19,7 +19,7 @@ import { base64UrlToBytes, bytesToBase64Url } from './codec'
 import { int, literal, obj, SnapshotError } from './guard'
 import { readSnapshot, serializeSnapshot, toSnapshot, MAX_SNAPSHOT_BYTES, type WorldSnapshot } from './snapshot'
 import { journal as journalGuard } from './schemas'
-import { useSimStore } from '../stores/simStore'
+import { useSimStore, type PlantRun } from '../stores/simStore'
 import type { SimClient } from '../worker/simClient'
 import { replayPlantSteps, STEPS_PER_DAY, type PlantJournal, type ReplayProgress } from '../simulation/plantSession'
 
@@ -157,28 +157,26 @@ export interface ReplayOptions {
   worker?: Pick<SimClient, 'replay'> | null
 }
 
-/**
- * Re-simulate a recipe's bed and put it in the plant store. Runs in chunks of a few
- * simulated days, yielding between them so a progress bar can draw. The store is
- * written once, at the end; an abort leaves it untouched.
- */
+/** Re-simulate a recipe's bed and put it in the plant store, once, at the end: an abort leaves it untouched. */
 export async function replayRecipe(recipe: ShareRecipe, opts: ReplayOptions = {}): Promise<void> {
-  if (opts.worker) {
-    opts.onProgress?.({ done: 0, total: recipe.steps })
-    const run = await opts.worker.replay(recipe.journal, recipe.steps, opts.onProgress, opts.signal)
-    useSimStore.getState().load(run)
-    return
-  }
+  useSimStore.getState().load(await regrow(recipe.journal, recipe.steps, opts))
+}
+
+/**
+ * Grow the bed of `journal` for `steps` steps, touching no store. Runs in chunks of a few
+ * simulated days, yielding between them so a progress bar can draw.
+ */
+export async function regrow(journal: PlantJournal, steps: number, opts: ReplayOptions = {}): Promise<PlantRun> {
+  opts.onProgress?.({ done: 0, total: steps })
+  if (opts.worker) return opts.worker.replay(journal, steps, opts.onProgress, opts.signal)
   const yieldToHost = opts.yieldToHost ?? (() => new Promise<void>((r) => setTimeout(r, 0)))
   // (a day of an ecosystem takes the page's js soil kernel about as long as five days without one)
-  const it = replayPlantSteps(recipe.journal, recipe.steps, recipe.journal.origin.ecosystem ? STEPS_PER_DAY : undefined)
-  opts.onProgress?.({ done: 0, total: recipe.steps })
+  const it = replayPlantSteps(journal, steps, journal.origin.ecosystem ? STEPS_PER_DAY : undefined)
   for (;;) {
     const r = it.next()
     if (r.done) {
-      useSimStore.getState().load({ ...r.value, journal: recipe.journal, clockAccumulator: 0 })
-      opts.onProgress?.({ done: recipe.steps, total: recipe.steps })
-      return
+      opts.onProgress?.({ done: steps, total: steps })
+      return { ...r.value, journal, clockAccumulator: 0 }
     }
     if (opts.signal?.aborted) throw new SnapshotError('replay cancelled')
     opts.onProgress?.(r.value)

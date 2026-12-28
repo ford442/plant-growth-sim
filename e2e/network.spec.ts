@@ -39,6 +39,8 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
   for (const extra of ['icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest']) requested.delete(extra)
   expect([...requested].sort()).toEqual([
     '/',
+    // the growth charts, after the first paint
+    'assets/GrowthPanel.js',
     'assets/index.css',
     'assets/index.js',
     // Rolldown's module helpers: it always gives them a chunk of their own when there are manual groups

@@ -2,7 +2,7 @@ import { STEPS_PER_DAY } from '../simulation/plantSession'
 import { useSessionStore } from '../stores/sessionStore'
 import { m } from '../i18n'
 
-/** The progress bar while a share link's plant bed is re-simulated (`persistence/shareLink.ts`). */
+/** The progress bar while a share link's plant bed is re-simulated (`persistence/shareLink.ts`), or one to compare with. */
 export function ReplayOverlay() {
   const replay = useSessionStore((s) => s.replay)
   if (!replay) return null
@@ -10,7 +10,7 @@ export function ReplayOverlay() {
   return (
     <div className="replay-overlay" role="progressbar" aria-valuemin={0} aria-valuemax={replay.total} aria-valuenow={replay.done}>
       <div className="replay-card">
-        <div>{m.session.regrowing}</div>
+        <div>{replay.comparison ? m.session.regrowingOther : m.session.regrowing}</div>
         <div className="replay-bar">
           <div className="replay-fill" style={{ width: `${(fraction * 100).toFixed(1)}%` }} />
         </div>

@@ -329,6 +329,8 @@ export const historyRecord = obj<HistoryRecord>({
   lsystemProgress: range(0, 1000),
   height: num,
   waterStatus: num,
+  biomass: nullable(num),
+  nutrientStatus: nullable(num),
   weather: nullable(weather),
   growth: nullable(num),
   limiting: nullable(limitingFactor),

@@ -465,7 +465,8 @@
   .app .footer-btn,
   .app .bed-row,
   .app .ability,
-  .app .objective-select {
+  .app .objective-select,
+  .app .compare select {
     min-height: 44px;
   }
   .app .species-btn,

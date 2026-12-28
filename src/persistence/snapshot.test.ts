@@ -211,6 +211,8 @@ describe('versions and migrations', () => {
     for (const h of history) {
       delete h['growth']
       delete h['limiting']
+      delete h['biomass']
+      delete h['nutrientStatus']
       h['weather'] = { temperature: 9, humidity: 0.8, light: 0, precipitation: 0, wind: 1 }
     }
     file['version'] = 3
@@ -218,7 +220,7 @@ describe('versions and migrations', () => {
 
     applySnapshot(readSnapshot(JSON.stringify(file)))
     const s = useSimStore.getState()
-    expect(s.history).toEqual(history.map((h) => ({ ...h, weather: null, growth: null, limiting: null })))
+    expect(s.history).toEqual(history.map((h) => ({ ...h, weather: null, growth: null, limiting: null, biomass: null, nutrientStatus: null })))
     // the day that was under way is counted from here
     expect(s.today).toEqual(NEW_DAY)
     expect(s.steps % STEPS_PER_DAY).toBeGreaterThan(0)
@@ -226,6 +228,27 @@ describe('versions and migrations', () => {
     const last = useSimStore.getState().history.at(-1)!
     expect(last.growth).toBeGreaterThan(0)
     expect(last.weather).not.toBeNull()
+  })
+
+  it('upgrades a v4 file: its days say nothing of biomass and nutrition, the next one does', () => {
+    run(31)
+    const file = JSON.parse(serializeSnapshot(toSnapshot())) as SnapshotJson
+    const plant = (file['sections'] as Record<string, Record<string, unknown>>)['plant']
+    const history = plant['history'] as Record<string, unknown>[]
+    for (const h of history) {
+      delete h['biomass']
+      delete h['nutrientStatus']
+    }
+    file['version'] = 4
+    expect(() => prepareSnapshot(readSnapshot(JSON.stringify(file), { current: 4, migrations: {} }))).toThrow(SnapshotError)
+
+    applySnapshot(readSnapshot(JSON.stringify(file)))
+    expect(useSimStore.getState().history).toEqual(history.map((h) => ({ ...h, biomass: null, nutrientStatus: null })))
+    run(10)
+    const s = useSimStore.getState()
+    expect(s.history.length).toBeGreaterThan(history.length)
+    expect(s.history.at(-1)!.biomass).toBeGreaterThan(0)
+    expect(s.history.at(-1)!.nutrientStatus).toBeGreaterThan(0)
   })
 
   it('refuses a day that has had more steps than the clock', () => {
