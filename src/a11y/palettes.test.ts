@@ -40,6 +40,15 @@ describe('tissue colours', () => {
     }
   })
 
+  it('keeps what a leaf section is read by apart with any vision', () => {
+    // neighbours in the picture: guard cells in the skin, the two gases, the green layers and the vein between them
+    const PAIRS = [['guard', 'leafSkin'], ['guard', 'pore'], ['carbon', 'vapour'], ['carbon', 'palisade'], ['palisade', 'spongy'], ['spongy', 'sheath'], ['spongy', 'leafSkin'], ['guard', 'spongy']] as const
+    const safe = { ...HEX, ...SAFE_HEX }
+    for (const vision of VISIONS) {
+      for (const [a, b] of PAIRS) expect(difference(safe[a], safe[b], vision), `${vision} ${a} ${b}`).toBeGreaterThan(15)
+    }
+  })
+
   it('switches the colours in use, and back', () => {
     const before = HEX.fibreWall
     useDisplayStore.getState().setColourSafe(true)

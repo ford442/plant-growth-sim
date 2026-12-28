@@ -72,7 +72,7 @@ const report: Record<string, number> = {}
 describe('cost of one step', () => {
   it('stepSoil (24 × 16 cells), one plant step', () => {
     let soil: SoilState = createSoilState('loam', 'sunflower')
-    const plant = { species: 'sunflower' as const, biomass: 1, growth: 0.5, activity: 0.5 }
+    const plant = { species: 'sunflower' as const, biomass: 1, growth: 0.5, activity: 0.5, transpiration: 0.5 }
     report['stepSoil (384 cells)'] = msPerCall(() => {
       soil = stepSoil(soil, 'loam', WEATHER, plant, PLANT_STEP_DAYS)
     })

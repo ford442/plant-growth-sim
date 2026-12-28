@@ -3,7 +3,7 @@ import { SOIL_COLS, SOIL_DEPTH, createSoilState, stepSoil, type SoilPlant, type 
 import { createWettingFront, readWettingFront } from './wettingFront'
 
 const WEATHER = { temperature: 18, light: 0.6, humidity: 0.6, wind: 1 }
-const PLANT: SoilPlant = { species: 'sunflower', biomass: 0.3, growth: 0.5, activity: 0.7 }
+const PLANT: SoilPlant = { species: 'sunflower', biomass: 0.3, growth: 0.5, activity: 0.7, transpiration: 0.3 }
 const run = (s: SoilState, rain: number, days: number) => {
   for (let i = 0; i < Math.round(days * 48); i++) s = stepSoil(s, 'loam', { ...WEATHER, precipitation: rain }, PLANT, 1 / 48)
   return s

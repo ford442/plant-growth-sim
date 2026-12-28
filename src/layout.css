@@ -306,6 +306,10 @@
   .app .tissue-label {
     font-size: 8.5px;
   }
+  /* …and the leaf view's two titles would run into the date */
+  .app .leaf-title {
+    display: none;
+  }
   .app .organelle-label {
     zoom: 0.7;
   }

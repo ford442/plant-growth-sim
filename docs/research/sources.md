@@ -20,6 +20,9 @@ are documented next to the code and in `toxoplasma-gondii-parameters.md`.
 | monsiSaeki1953 | Monsi, M. & Saeki, T. (1953; English translation 2005). On the factor light in plant communities and its importance for matter production. *Annals of Botany* 95, 549–567. doi 10.1093/aob/mci052 |
 | larson1994 | Larson, P. R. (1994). *The Vascular Cambium: Development and Structure*. Springer. doi 10.1007/978-3-642-78466-8 |
 | dixonJoly1895 | Dixon, H. H. & Joly, J. (1895). On the ascent of sap. *Philosophical Transactions of the Royal Society of London B* 186, 563–576. doi 10.1098/rstb.1895.0012 |
+| farquharSharkey1982 | Farquhar, G. D. & Sharkey, T. D. (1982). Stomatal conductance and photosynthesis. *Annual Review of Plant Physiology* 33, 317–345. doi 10.1146/annurev.pp.33.060182.001533 |
+| leuning1995 | Leuning, R. (1995). A critical appraisal of a combined stomatal-photosynthesis model for C3 plants. *Plant, Cell & Environment* 18, 339–355. doi 10.1111/j.1365-3040.1995.tb00370.x |
+| grossiord2020 | Grossiord, C. et al. (2020). Plant responses to rising vapor pressure deficit. *New Phytologist* 226, 1550–1566. doi 10.1111/nph.16485 |
 | klappa1980 | Klappa, C. F. (1980). Rhizoliths in terrestrial carbonates: classification, recognition, genesis and significance. *Sedimentology* 27, 613–629. doi 10.1111/j.1365-3091.1980.tb01651.x |
 
 ## Gems

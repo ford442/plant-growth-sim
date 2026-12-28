@@ -5,11 +5,12 @@ import { PLANT_TABS } from './tabs'
 import type { PostSpec } from '../../rendering/post/settings'
 import { m } from '../../i18n'
 
-/** Stems meet the ground, leaves meet stems. The section and the soil slice are drawings: nothing in them is shaded. */
+/** Stems meet the ground, leaves meet stems. The sections and the soil slice are drawings: nothing in them is shaded. */
 const POST: Record<ViewScale, PostSpec | null> = {
   macro: { ao: { radius: 0.2, strength: 0.45 } },
   garden: { ao: { radius: 0.2, strength: 0.45 } },
   architecture: { ao: { radius: 0.25, strength: 0.4 } },
+  leaf: null,
   cellular: null,
   roots: null,
 }

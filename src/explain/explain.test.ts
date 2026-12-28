@@ -24,13 +24,22 @@ describe('explainPlant', () => {
   it('names drought by what the roots supply', () => {
     expect(first({ waterStatus: 0.5, soil: { supply: 0.34 } })).toEqual([
       'Growth is limited by drought: roots supply 34% of what the leaves transpire.',
+      expect.stringMatching(/^Its stomata have closed to \d+% to save water/),
       'Add rain, or raise the humidity.',
     ])
   })
 
-  it('tells a plant still drinking from dry soil and from dry air', () => {
+  it('tells a plant still drinking from one in dry soil', () => {
     expect(first({ waterStatus: 0.6 })[0]).toContain('only 60% rehydrated')
-    expect(first({}, { humidity: 0.1 })[0]).toContain('dry air: humidity is 10%')
+  })
+
+  it('says how far the stomata are open, and which of air, soil and stem shut them', () => {
+    const dry = first({}, { humidity: 0.1, light: 1, wind: 5 })
+    expect(dry[0]).toMatch(/^Stomata are \d+% open: the air is dry and the leaves lose water faster than the stem can bring it, so growth is limited by water, not light\.$/)
+    expect(dry[1]).toContain('more rain will not help')
+    const both = first({ waterStatus: 0.85, soil: { supply: 0.8 } }, { humidity: 0.1, light: 1 })
+    expect(both[0]).toMatch(/^Stomata are \d+% open: the air is dry and the soil cannot keep up, so growth is limited by water, not light\.$/)
+    expect(both[1]).toBe('Add rain, or raise the humidity.')
   })
 
   it.each([

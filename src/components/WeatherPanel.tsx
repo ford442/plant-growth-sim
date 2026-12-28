@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { CLIMATE_PRESETS, CLIMATE_PRESET_IDS, NO_OFFSETS, type ClimateOffsets } from '../simulation/climate'
+import { GLOSSARY } from '../content/glossary'
 import { today } from '../stores/dayWeather'
 import { useSimStore } from '../stores/simStore'
+import { useTimeStore } from '../stores/timeStore'
+import { leafReading } from './leaf/reading'
+import { Term } from './learn/Term'
 import { m } from '../i18n'
 
 /**
@@ -128,6 +132,8 @@ function PlantStatus() {
   // rounded so the panel re-renders when a figure changes, not every tick
   const waterStatus = useSimStore((s) => Math.round(s.waterStatus * 100) / 100)
   const nutrientStatus = useSimStore((s) => Math.round(s.nutrientStatus * 100) / 100)
+  const speed = useTimeStore((s) => s.speed)
+  const stomata = useSimStore((s) => Math.round(leafReading(s, speed).stomata * 100))
   return (
     <div className="status-bar">
       <div className="status-label">{m.weather.waterStatus}</div>
@@ -135,6 +141,13 @@ function PlantStatus() {
         <div className="bar-fill" style={{ width: `${waterStatus * 100}%`, background: waterStatus > 0.6 ? '#4ade80' : waterStatus > 0.3 ? '#fbbf24' : '#f87171' }} />
       </div>
       <div className="status-val">{(waterStatus * 100).toFixed(0)}%</div>
+      <div className="status-label">
+        <Term term={GLOSSARY.stomata}>{m.weather.stomata}</Term> <span className="muted">{m.weather.stomataOpen}</span>
+      </div>
+      <div className="bar-track" data-lesson="stomata">
+        <div className="bar-fill" style={{ width: `${stomata}%`, background: '#7fd07a' }} />
+      </div>
+      <div className="status-val">{stomata}%</div>
       <div className="status-label">
         {m.weather.calcium} <span className="muted">{m.weather.fromSoil}</span>
       </div>

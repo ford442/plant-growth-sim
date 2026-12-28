@@ -104,6 +104,7 @@ export interface SimState {
   biomass: number // relative
   waterStatus: number // 0-1 (wilting to turgid); follows root water uptake from the soil field
   nutrientStatus: number // 0-1 calcium nutrition from the root zone; scales growth
+  stomata: number // 0-1 how far the leaves' pores are open; follows weather and leaf water with a lag
   growthRate: number // current relative growth rate
 
   // L-system development (for architecture view). `lsystemProgress` is the continuous
@@ -156,6 +157,7 @@ export function snapshotOf(s: SimState): PlantSession {
     biomass: s.biomass,
     waterStatus: s.waterStatus,
     nutrientStatus: s.nutrientStatus,
+    stomata: s.stomata,
     growthRate: s.growthRate,
     lsystemProgress: s.lsystemProgress,
     lsystemIterations: s.lsystemIterations,

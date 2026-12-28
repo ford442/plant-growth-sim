@@ -77,6 +77,17 @@ export class MorphedPlant {
   /** The leaves whose shoots flower first: the plant's tip, then the oldest shoots (`flowers.ts`). */
   readonly flowerSites: Int32Array
 
+  /** Start and end (x, y, z, x, y, z) of each segment in the current pose, plant units. Read only. */
+  readonly segmentPose: Float32Array
+  /** Segment each one grows from (−1 for the base); always a lower id. */
+  readonly segmentParent: Int32Array
+  /** Position, unit direction and size ({@link LEAF_STRIDE} floats) of each leaf in the current pose. Read only. */
+  readonly leafPose: Float32Array
+  /** The segment each leaf hangs on. */
+  readonly leafSegment: Int32Array
+  /** Who each leaf is, from one stage to the next (`LSystemMorph.leafKey`). */
+  readonly leafKey: Uint32Array
+
   readonly clusters: PlantClusters
   /** Box of each cluster in the current pose, branches and leaves: min x, y, z, max x, y, z. */
   readonly clusterBounds: Float32Array
@@ -97,10 +108,8 @@ export class MorphedPlant {
 
   private readonly def: LSystemDef
   private readonly morph: LSystemMorph
-  private readonly segmentPose: Float32Array
   private readonly thicknessPose: Float32Array
   private readonly endThicknessPose: Float32Array
-  private readonly leafPose: Float32Array
   private lastT = NaN
 
   constructor(key: string, seed: number, morph: LSystemMorph, def: LSystemDef) {
@@ -118,6 +127,9 @@ export class MorphedPlant {
     this.branchSides = detail.radialSegments
     this.branchMatrices = new THREE.InstancedBufferAttribute(new Float32Array(morph.segmentCount * 16), 16)
     this.segmentPose = new Float32Array(morph.segmentsTo.length)
+    this.segmentParent = morph.segmentParent
+    this.leafSegment = morph.leafSegment
+    this.leafKey = morph.leafKey
     this.thicknessPose = new Float32Array(morph.segmentCount)
     this.endThicknessPose = new Float32Array(morph.segmentCount)
     this.tapers = new Float32Array(morph.segmentCount)

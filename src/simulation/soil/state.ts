@@ -80,8 +80,11 @@ export interface SoilPlant {
   growth: number
   /** Respiration activity 0–1 (warmth × turgor); drives rhizosphere CO₂. */
   activity: number
-  /** Working leaf area 0–1 (default 1): a bare or withered plant transpires next to nothing. */
-  canopy?: number
+  /**
+   * What its leaves let out, 0 to about 1 (`transpiration` in `physiology.ts`): stomata × the pull
+   * of the air × working leaf area. The only thing the soil knows of the leaves.
+   */
+  transpiration: number
 }
 
 export function createSoilState(

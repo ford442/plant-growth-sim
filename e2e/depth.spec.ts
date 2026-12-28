@@ -10,7 +10,7 @@ async function withoutClipControl(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const { getExtension, getSupportedExtensions } = WebGL2RenderingContext.prototype
     WebGL2RenderingContext.prototype.getExtension = function (this: WebGL2RenderingContext, name: string) {
-      return name === 'EXT_clip_control' ? null : getExtension.call(this, name)
+      return name === 'EXT_clip_control' ? null : (getExtension as (name: string) => unknown).call(this, name)
     } as typeof getExtension
     WebGL2RenderingContext.prototype.getSupportedExtensions = function () {
       return getSupportedExtensions.call(this)?.filter((name) => name !== 'EXT_clip_control') ?? null

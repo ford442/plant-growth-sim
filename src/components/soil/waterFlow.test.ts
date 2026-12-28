@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { openLeaves } from '../../testing/openLeaves'
 import {
   CELL_W,
   cellIndex,
@@ -12,20 +13,22 @@ import {
   type SoilWeather,
 } from '../../simulation/SoilField'
 import { poseRoots, rootSkeleton } from './rootSkeleton'
-import { FLOW, PHASE_FREE, PHASE_ROOT, PHASE_SOIL, PHASE_STEM, WaterFlow } from './waterFlow'
+import { FLOW, PHASE_FREE, PHASE_ROOT, PHASE_SOIL, PHASE_STEM, PHASE_VAPOUR, WaterFlow, type Shoot } from './waterFlow'
 
 const def = rootSystem('sunflower')
 const skeleton = rootSkeleton(def, 'sunflower'.length)
 const fullFront = () => ({ rootDepth: def.maxDepth, rootFront: new Float64Array(SOIL_COLS).fill(def.maxDepth) })
 const posed = poseRoots(skeleton, def, fullFront())
 const STEM_TOP = 1
+/** A bare stick with one leaf at its tip. */
+const STICK: Shoot = { pick: () => 0, length: () => STEM_TOP, at: (_leaf, d, out) => out.set([0, d, 0]) }
 
 const field = (fn: (col: number, row: number) => number) =>
   Array.from({ length: SOIL_CELLS }, (_, i) => fn(i % SOIL_COLS, Math.floor(i / SOIL_COLS)))
 const uniform = field((col, row) => (row < 8 && Math.abs(col - SOIL_COLS / 2 + 0.5) < 5 ? 0.5 : 0))
 
 function run(flow: WaterFlow, seconds: number, dt = 1 / 30) {
-  for (let t = 0; t < seconds; t += dt) flow.step(dt, posed, STEM_TOP)
+  for (let t = 0; t < seconds; t += dt) flow.step(dt, posed, STICK)
 }
 
 describe('WaterFlow', () => {
@@ -53,17 +56,17 @@ describe('WaterFlow', () => {
     expect(seen).toBeGreaterThan(0)
   })
 
-  it('carries water soil → root → stem and hands it off at the top', () => {
+  it('carries water soil → root → stem → air', () => {
     const f = new WaterFlow(skeleton)
     f.setSources(posed, uniform)
     const phases = new Set<number>()
     for (let t = 0; t < 12; t += 1 / 30) {
-      f.step(1 / 30, posed, STEM_TOP)
+      f.step(1 / 30, posed, STICK)
       for (let i = 0; i < f.capacity; i++) phases.add(f.phase[i])
     }
-    expect([...phases].sort()).toEqual([PHASE_FREE, PHASE_SOIL, PHASE_ROOT, PHASE_STEM])
+    expect([...phases].sort()).toEqual([PHASE_FREE, PHASE_SOIL, PHASE_ROOT, PHASE_STEM, PHASE_VAPOUR])
     expect(f.delivered).toBeGreaterThan(0)
-    // …and every parcel that has been delivered has either risen to the top (and left) or is still in the stem
+    // …and every parcel that has been delivered has either gone out of the leaf or is still in the stem
     expect(f.delivered).toBeLessThanOrEqual(f.spawned)
     let inStem = 0
     for (let i = 0; i < f.capacity; i++) {
@@ -73,6 +76,63 @@ describe('WaterFlow', () => {
       if (f.y[i] > FLOW.collar) expect(Math.abs(f.x[i])).toBeLessThan(1e-3) // up the stem axis
     }
     expect(inStem).toBeGreaterThan(0)
+    expect(f.delivered).toBe(f.transpired + inStem)
+  })
+
+  it('lets out as much as the roots take up, and thins with it: density is flux at the leaf too', () => {
+    const haze = (share: number) => {
+      const f = new WaterFlow(skeleton)
+      f.setSources(posed, uniform.map((v) => v * share))
+      run(f, 8) // the pipeline fills
+      const before = f.transpired
+      run(f, 6)
+      let air = 0
+      for (let i = 0; i < f.capacity; i++) if (f.phase[i] === PHASE_VAPOUR) air++
+      return { rate: f.rate, out: (f.transpired - before) / 6, air }
+    }
+    const full = haze(1)
+    const third = haze(1 / 3)
+    expect(full.out / full.rate).toBeCloseTo(1, 1)
+    expect(third.out / third.rate).toBeCloseTo(1, 1)
+    expect(full.air / third.air).toBeGreaterThan(2.3)
+    expect(full.air / third.air).toBeLessThan(3.9)
+  })
+
+  it('vapour rises off the leaf, goes with the wind and is gone in a couple of seconds', () => {
+    const drifted = (wind: readonly [number, number]) => {
+      const f = new WaterFlow(skeleton)
+      f.setSources(posed, uniform)
+      for (let t = 0; t < 8; t += 1 / 30) f.step(1 / 30, posed, STICK, wind)
+      let [n, x, y] = [0, 0, 0]
+      for (let i = 0; i < f.capacity; i++) {
+        if (f.phase[i] !== PHASE_VAPOUR) continue
+        n++
+        x += f.x[i]
+        y += f.y[i]
+      }
+      return { x: x / n, y: y / n }
+    }
+    expect(drifted([0, 0]).y).toBeGreaterThan(STEM_TOP)
+    expect(Math.abs(drifted([0, 0]).x)).toBeLessThan(0.05)
+    expect(drifted([5, 0]).x).toBeGreaterThan(0.15)
+  })
+
+  it('has nowhere to send water without leaves, and follows them when they are renumbered', () => {
+    const f = new WaterFlow(skeleton)
+    f.setSources(posed, uniform)
+    for (let t = 0; t < 4; t += 1 / 30) f.step(1 / 30, posed, { ...STICK, pick: () => -1 })
+    expect(f.delivered).toBeGreaterThan(0)
+    expect(f.transpired).toBe(0)
+    expect(f.phase.includes(PHASE_STEM)).toBe(false)
+
+    const inStem = () => f.phase.filter((p) => p === PHASE_STEM).length
+    run(f, 3)
+    const n = inStem()
+    expect(n).toBeGreaterThan(0)
+    f.reroute((leaf) => leaf + 5)
+    expect(inStem()).toBe(n)
+    f.reroute(() => -1)
+    expect(inStem()).toBe(0)
   })
 
   it('moves a root parcel up toward the stem, never down it', () => {
@@ -96,7 +156,7 @@ describe('WaterFlow', () => {
     expect(i).toBeDefined()
     let last = dist(i)
     for (let n = 0; n < 20 && f.phase[i] === PHASE_ROOT; n++) {
-      f.step(1 / 30, posed, STEM_TOP)
+      f.step(1 / 30, posed, STICK)
       if (f.phase[i] !== PHASE_ROOT) break
       const d = dist(i)
       expect(d).toBeLessThan(last)
@@ -159,7 +219,7 @@ describe('WaterFlow', () => {
     f.setSources(posed, uniform)
     run(f, 2)
     const before = { x: f.x.slice(), y: f.y.slice(), phase: f.phase.slice(), spawned: f.spawned }
-    for (let n = 0; n < 30; n++) f.step(0, posed, STEM_TOP)
+    for (let n = 0; n < 30; n++) f.step(0, posed, STICK)
     expect(f.spawned).toBe(before.spawned)
     expect(f.x).toEqual(before.x)
     expect(f.y).toEqual(before.y)
@@ -173,7 +233,7 @@ describe('WaterFlow', () => {
     expect(f.alive).toBeGreaterThan(0)
     const seedling = poseRoots(skeleton, def, { rootDepth: 0.01, rootFront: new Float64Array(SOIL_COLS).fill(0.01) })
     f.setSources(seedling, new Array<number>(SOIL_CELLS).fill(0))
-    for (let t = 0; t < 8; t += 1 / 30) f.step(1 / 30, seedling, STEM_TOP)
+    for (let t = 0; t < 8; t += 1 / 30) f.step(1 / 30, seedling, STICK)
     expect(f.alive).toBe(0)
   })
 
@@ -193,13 +253,13 @@ describe('WaterFlow', () => {
     const f = new WaterFlow(skeleton)
     f.setSources(posed, uniform)
     for (let t = 0; t < 10; t += 1 / 30) {
-      f.step(1 / 30, posed, STEM_TOP)
+      f.step(1 / 30, posed, STICK)
       for (let i = 0; i < f.capacity; i++) {
         if (f.phase[i] === PHASE_FREE) continue
         expect(Number.isFinite(f.x[i] + f.y[i] + f.fade[i])).toBe(true)
         expect(f.fade[i]).toBeGreaterThanOrEqual(0)
         expect(f.fade[i]).toBeLessThanOrEqual(1)
-        expect(f.y[i]).toBeLessThanOrEqual(STEM_TOP + 1e-6)
+        expect(f.y[i]).toBeLessThanOrEqual(STEM_TOP + (f.phase[i] === PHASE_VAPOUR ? FLOW.vapourTime * FLOW.vapourRise * 2 : 1e-6))
       }
     }
   })
@@ -214,7 +274,7 @@ describe('WaterFlow on a live soil', () => {
       let water = 0.85
       let biomass = 0.1
       for (let d = 0; d < days; d += 0.1) {
-        soil = stepSoil(soil, 'loam', weather, { species: 'sunflower', biomass, growth: 0.85 * water, activity: water }, 0.1)
+        soil = stepSoil(soil, 'loam', weather, { species: 'sunflower', biomass, growth: 0.85 * water, activity: water, transpiration: openLeaves(soil, weather, 0.1) }, 0.1)
         water += (soil.supply - water) * (1 - Math.exp(-0.1))
         biomass += 0.1 * 0.08 * 0.85 * water
       }

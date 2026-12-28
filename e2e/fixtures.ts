@@ -52,7 +52,7 @@ export interface ModeUnderTest {
 
 /** Every mode and scale: `smoke.spec.ts` opens them on a desktop, `responsive.spec.ts` on a phone and a tablet. */
 export const MODES: ModeUnderTest[] = [
-  { id: 'plant', button: 'Plant', scales: { macro: 'Macro', garden: 'Garden', architecture: 'Architecture', cellular: 'Cellular', roots: 'Roots' }, nodeReady: true },
+  { id: 'plant', button: 'Plant', scales: { macro: 'Macro', garden: 'Garden', architecture: 'Architecture', leaf: 'Leaf', cellular: 'Cellular', roots: 'Roots' }, nodeReady: true },
   { id: 'gem', button: 'Gem', scales: { formation: 'Formation', crystal: 'Crystal', cut: 'Cut', lattice: 'Lattice' }, nodeReady: true },
   {
     id: 'parasite',

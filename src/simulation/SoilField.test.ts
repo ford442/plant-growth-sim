@@ -18,14 +18,20 @@ import {
   SOIL_PROFILE_IDS,
   SOIL_ROWS,
   soilMetrics,
-  stepSoil,
-  type SoilPlant,
+  stepSoil as stepSoilKernel,
+  type SoilPlant as FullSoilPlant,
   type SoilProfileId,
   type SoilState,
   type SoilWeather,
 } from './SoilField'
 import { GEMSTONE_PRESETS, GEOLOGY_RANGES } from './GemstonePresets'
 import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
+import { openLeaves } from '../testing/openLeaves'
+
+/** The plant without its leaves' answer: {@link stepSoil} works that out from the weather unless a test says. */
+type SoilPlant = Omit<FullSoilPlant, 'transpiration'> & { transpiration?: number }
+const stepSoil = (s: SoilState, profile: SoilProfileId, w: SoilWeather, plant: SoilPlant, days: number) =>
+  stepSoilKernel(s, profile, w, { transpiration: openLeaves(s, w, days), ...plant }, days)
 
 const DRY: SoilWeather = { temperature: 22, humidity: 0.6, light: 0.85, precipitation: 0, wind: 1.2 }
 const RAIN: SoilWeather = { ...DRY, precipitation: 4 }
@@ -177,16 +183,24 @@ describe('water', () => {
     expect(rained.supply).toBe(1)
   })
 
-  it('no light, no transpiration demand', () => {
-    const s = stepSoil(createSoilState('loam', 'oak'), 'loam', { ...DRY, light: 0 }, {
+  it('no transpiration, no demand, however dry and bright the weather', () => {
+    const s = stepSoil(createSoilState('loam', 'oak'), 'loam', DRY, {
       species: 'oak',
       biomass: 2,
       growth: 0,
       activity: 1,
+      transpiration: 0,
     }, 1)
     expect(s.demand).toBe(0)
     expect(s.uptake).toBe(0)
     expect(s.supply).toBe(1)
+  })
+
+  it('asks for water in proportion to what the leaves let out', () => {
+    const s0 = createSoilState('loam', 'sunflower')
+    const asked = (transpiration: number) => stepSoil(s0, 'loam', DRY, { species: 'sunflower', biomass: 1, growth: 0, activity: 1, transpiration }, 0.05).demand
+    expect(asked(0.3)).toBeGreaterThan(0)
+    expect(asked(0.6)).toBeCloseTo(2 * asked(0.3), 9)
   })
 
   it('rain drains through and leaches solutes out of the bottom', () => {

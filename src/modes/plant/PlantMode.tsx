@@ -8,6 +8,7 @@ import { LessonsPanel } from '../../components/learn/LessonsPanel'
 import { StatusAnnouncer } from '../../components/learn/StatusAnnouncer'
 import { BedPanel } from '../../components/BedPanel'
 import { GardenPanel } from '../../components/garden/GardenPanel'
+import { LeafHud, LeafPanel } from '../../components/LeafPanel'
 import { RendererPanel } from '../../components/RendererPanel'
 import { SeasonHud } from '../../components/SeasonHud'
 import { SoilPanel } from '../../components/SoilPanel'
@@ -38,8 +39,8 @@ export function Scene({ scale }: ScaleProps<ViewScale>) {
   const soilFlow = usePlantViewStore((s) => s.soilFlow)
   return (
     <>
-      {/* first: it sets the light everything below reads. The cross-section is a specimen under a lamp. */}
-      {scale !== 'cellular' && <SunRig />}
+      {/* first: it sets the light everything below reads. The cross-sections are specimens under a lamp. */}
+      {scale !== 'cellular' && scale !== 'leaf' && <SunRig />}
       {/* the plants cast onto the ground, in the views that draw one */}
       <KeyLights castShadow={scale === 'architecture' || scale === 'macro' || scale === 'garden'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} sun={sunNow} />
       <PlantViewer scale={scale} soilOverlay={soilOverlay} soilFlow={soilFlow} />
@@ -60,6 +61,7 @@ export function Sidebar({ scale }: ScaleProps<ViewScale>) {
       <BedPanel />
       <WeatherPanel />
       <RendererPanel />
+      {scale === 'leaf' && <LeafPanel />}
       {scale === 'cellular' && <TissuePanel />}
       {scale === 'roots' && <SoilPanel overlay={soilOverlay} onOverlay={setSoilOverlay} flow={soilFlow} onFlow={setSoilFlow} />}
     </>
@@ -70,10 +72,11 @@ export function ViewportOverlay({ scale }: ScaleProps<ViewScale>) {
   return (
     <>
       <StatusAnnouncer read={announcePlant} />
+      {scale === 'leaf' && <LeafHud />}
       {scale === 'cellular' && <TissueHud />}
       <PlantHud scale={scale} />
-      {/* the cross-section reaches up to where the dial would hang */}
-      <SeasonHud compact={scale === 'cellular'} />
+      {/* the cross-sections reach up to where the dial would hang */}
+      <SeasonHud compact={scale === 'cellular' || scale === 'leaf'} />
       {(scale === 'architecture' || scale === 'roots') && <HistoryBadge />}
     </>
   )

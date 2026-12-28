@@ -240,6 +240,7 @@ export const individual = obj<SavedIndividual>({
   biomass: num,
   waterStatus: num,
   nutrientStatus: num,
+  stomata: range(0, 1),
   growthRate: num,
   lsystemProgress: range(0, 1000),
   phenology: defaulted(phenologyState, IN_LEAF),

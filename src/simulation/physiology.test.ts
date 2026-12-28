@@ -8,7 +8,6 @@ import {
   createPhysiology,
   followSoil,
   growthFactors,
-  humidityResponse,
   iterationCeiling,
   lightResponse,
   stepPhysiology,
@@ -30,8 +29,8 @@ const ideal = (s: SpeciesId): PhysiologyWeather => ({
   wind: 0,
 })
 
-/** A seedling held at full turgor and nutrition (as under steady rain). */
-const wetSeedling = (s: SpeciesId): PhysiologyState => ({ ...createPhysiology(s), waterStatus: 1 })
+/** A seedling held at full turgor and nutrition (as under steady rain), its stomata wide open. */
+const wetSeedling = (s: SpeciesId): PhysiologyState => ({ ...createPhysiology(s), waterStatus: 1, stomata: 1 })
 
 /** `n` kernel steps of `days` each, water held where it is. */
 function run(from: PhysiologyState, weather: PhysiologyWeather, n: number, days = 1 / 30): PhysiologyState {
@@ -73,7 +72,7 @@ describe('the species table', () => {
     expect(P.oak.heightRate).toBeLessThan(P.sunflower.heightRate)
     expect(P.bamboo.heightRate).toBeGreaterThan(P.sunflower.heightRate)
     expect(P.fern.lightSaturation).toBeLessThan(P.sunflower.lightSaturation)
-    expect(P.fern.humidityNeed).toBeGreaterThan(P.sunflower.humidityNeed)
+    expect(P.fern.stomata.vpdComfort).toBeLessThan(P.sunflower.stomata.vpdComfort)
     expect(P.fern.tOpt).toBeLessThan(P.sunflower.tOpt)
     expect(P.rose.windLodging).toBeGreaterThan(P.ivy.windLodging)
   })
@@ -121,14 +120,12 @@ describe('responses', () => {
     expect(lightResponse(dim, SPECIES_PHYSIOLOGY.sunflower)).toBeLessThan(0.8)
   })
 
-  it('water and humidity: zero at the floor / dry air, one when satisfied', () => {
+  it('water: zero at the floor, one when satisfied', () => {
     for (const s of SPECIES) {
       const p = SPECIES_PHYSIOLOGY[s]
       expect(waterResponse(p.droughtFloor, p), s).toBe(0)
       expect(waterResponse(1, p), s).toBe(1)
       expect(waterResponse(0, p), s).toBe(0)
-      expect(humidityResponse(p.humidityNeed, p), s).toBe(1)
-      expect(humidityResponse(0, p), s).toBe(0)
     }
   })
 
@@ -234,7 +231,9 @@ describe('limits', () => {
   it('a thirsty sunflower stops at a water status an oak still grows at', () => {
     const w = 0.3
     expect(growthFactors('sunflower', ideal('sunflower'), w, 1).rate).toBe(0)
-    expect(growthFactors('oak', ideal('oak'), w, 1).rate).toBeGreaterThan(0.2)
+    const oak = growthFactors('oak', ideal('oak'), w, 1)
+    expect(oak.water).toBeGreaterThan(0.2)
+    expect(oak.rate).toBeGreaterThan(0.1) // its stomata are partly shut as well
   })
 
   it('dry air slows a fern more than an oak', () => {
@@ -252,7 +251,7 @@ describe('limits', () => {
     expect(at({ temperature: p.tOpt + 10 })).toBe('heat')
     expect(at({ light: 0.2 })).toBe('dark')
     expect(at({}, 0.45)).toBe('drought')
-    expect(at({ humidity: 0.1 })).toBe('drought')
+    expect(at({ humidity: 0.1 })).toBe('stomatal')
     expect(at({ wind: 15 })).toBe('wind') // 35 % loss
     expect(at({}, 1, 0.5)).toBe('nutrient')
     // the *weakest* of several wins

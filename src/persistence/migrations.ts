@@ -22,11 +22,20 @@ import { SnapshotError } from './guard'
  */
 const DEFAULT_ATTRACTION_DAYS = 60
 
-export const SNAPSHOT_VERSION = 2
+/**
+ * The v3 aperture for plants saved without one: half open, as a new seedling's
+ * (`STOMATA_START` when v3 was written). Within simulated hours it is wherever the
+ * weather puts it, so the guess leaves no trace.
+ */
+const DEFAULT_STOMATA = 0.5
+
+export const SNAPSHOT_VERSION = 3
 
 export type SnapshotJson = { [key: string]: Json }
 /** Upgrade a file of version v to version v + 1 (pure; it may return the input changed or a new object). */
 export type Migration = (file: SnapshotJson) => SnapshotJson
+
+const isRecord = (v: Json | undefined): v is SnapshotJson => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /**
  * v1 → v2: the behavioural layer (issue #76) added four required fields to the
@@ -81,8 +90,28 @@ const parasiteBehaviour: Migration = (file) => {
   }
 }
 
+/** v2 → v3: every plant carries how far its stomata are open (`stomata`), the focused one's copy included. */
+const stomata: Migration = (file) => {
+  const sections = file['sections']
+  if (!isRecord(sections)) return file
+  const plant = sections['plant']
+  if (!isRecord(plant)) return file
+  const plot = plant['plot']
+  return {
+    ...file,
+    sections: {
+      ...sections,
+      plant: {
+        ...plant,
+        stomata: DEFAULT_STOMATA,
+        ...(Array.isArray(plot) ? { plot: plot.map((p) => (isRecord(p) ? { ...p, stomata: DEFAULT_STOMATA } : p)) } : {}),
+      },
+    },
+  }
+}
+
 /** `MIGRATIONS[v]` upgrades a v file to v + 1. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour }
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour, 2: stomata }
 
 export interface VersionPolicy {
   /** The version this build reads natively. */

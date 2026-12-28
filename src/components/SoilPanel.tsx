@@ -227,8 +227,8 @@ export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
             <span className="swatch round soil-water-dot" />
             <span>
               <b>Water</b> — each dot is water a root is drawing right now: it leaves the soil where the uptake is, runs up the roots
-              (laterals merge into the main root) and rises up the stem to the canopy. A thicker stream means a higher flux — it thins
-              out as the soil dries, in the dark, or behind a hardpan.
+              (laterals merge into the main root), stem and branches to a leaf, and drifts off as vapour through the stomata. A thicker stream
+              means a higher flux — it thins out as the soil dries, when the stomata shut, in the dark, or behind a hardpan.
             </span>
           </div>
         )}

@@ -8,8 +8,9 @@ import { PLANT_STEP_DAYS } from './clock'
 import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
 const sim = () => useSimStore.getState()
-const DRY = { temperature: 22, humidity: 0.5, light: 0.9, precipitation: 0, wind: 1 }
-const WET = { ...DRY, precipitation: 6 }
+/** A drying wind: in calmer, moister air the stomata eke the soil's water out for months. */
+const DRY = { temperature: 24, humidity: 0.35, light: 0.9, precipitation: 0, wind: 4 }
+const WET = { temperature: 22, humidity: 0.5, light: 0.9, precipitation: 6, wind: 1 }
 
 beforeEach(() => {
   useTimeStore.getState().play()

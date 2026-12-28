@@ -21,7 +21,7 @@ const plain = (mode: SimMode, scales: string[]): View[] => scales.map((scale) =>
 
 /** In this order: the heavy variants come last in their mode, because they change its state. */
 const VIEWS: View[] = [
-  ...plain('plant', ['macro', 'garden', 'architecture', 'cellular', 'roots']),
+  ...plain('plant', ['macro', 'garden', 'architecture', 'leaf', 'cellular', 'roots']),
   { name: 'plant/garden, 32 plants', mode: 'plant', scale: 'garden', prepare: (p) => p.fillGarden(32) },
   ...plain('gem', ['formation', 'crystal', 'cut', 'lattice']),
   { name: 'gem/cut, ruby', mode: 'gem', scale: 'cut', prepare: (p, lab) => (p.setGem('ruby'), lab.run(30)) },
