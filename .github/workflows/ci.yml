@@ -35,11 +35,12 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # the built app in a real browser: every view on both renderers, what it fetches, and screenshots
+  # the built app in a real browser: every view on both renderers, what it fetches, screenshots, and
+  # (the `phone` and `tablet` projects) every view again on small touch screens
   e2e:
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

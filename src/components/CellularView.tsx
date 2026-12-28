@@ -14,6 +14,14 @@ const CAMERA_LIFT = 0
 const CAMERA_MARGIN = 1.08
 /** Fallback height of the status strip (TissueHud) along the foot of the viewport, in CSS px. */
 const HUD_RESERVE_PX = 124
+/** Below this width (CSS px) the HUD and date along the top reach into the scene, which then leaves them room. */
+const SMALL_VIEW_PX = 600
+/** What the HUD, and the date under it, take along the top of a small view; a short one has them side by side. */
+const TOP_RESERVE_PX = 100
+const SHORT_VIEW_PX = 300
+const SHORT_TOP_RESERVE_PX = 48
+/** 3D captions are a fixed size in pixels: a small view needs more air at the sides for them. */
+const SMALL_VIEW_MARGIN = 1.3
 
 /**
  * Frames the shared camera square-on to the cross-section, and puts it back
@@ -43,14 +51,17 @@ function CellularCameraRig() {
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
     const halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
-    // fit the scene into the part of the viewport above the status strip (measured: it grows when the window narrows)
-    const hud = dom.parentElement?.querySelector<HTMLElement>('.tissue-hud')
+    // fit the scene into the part of the viewport above the status strip. A wide view reserves a fixed
+    // height; a small one measures the strip, and keeps clear of the HUD along the top as well
+    const small = size.width < SMALL_VIEW_PX
+    const hud = small ? dom.closest('.viewport')?.querySelector<HTMLElement>('.tissue-hud') : null
     const reserve = hud ? hud.offsetHeight + 28 : HUD_RESERVE_PX
-    const free = Math.max(0.3, 1 - reserve / Math.max(1, size.height))
+    const above = !small ? 0 : size.height < SHORT_VIEW_PX ? SHORT_TOP_RESERVE_PX : TOP_RESERVE_PX
+    const free = Math.max(0.3, 1 - (reserve + above) / Math.max(1, size.height))
     const dist =
-      Math.max(SCENE_HEIGHT / (2 * halfV * free), SCENE_WIDTH / (2 * halfV * aspect)) * CAMERA_MARGIN
-    // …and slide the camera down so the scene sits in the middle of that free part
-    const shift = (reserve / 2) * ((2 * halfV * dist) / Math.max(1, size.height))
+      Math.max(SCENE_HEIGHT / (2 * halfV * free), SCENE_WIDTH / (2 * halfV * aspect)) * (small ? SMALL_VIEW_MARGIN : CAMERA_MARGIN)
+    // …and slide the camera so the scene sits in the middle of that free part
+    const shift = ((reserve - above) / 2) * ((2 * halfV * dist) / Math.max(1, size.height))
     camera.position.set(0, CAMERA_LIFT - shift, dist)
     camera.updateProjectionMatrix()
     controls?.target.set(0, -shift, 0)

@@ -89,7 +89,7 @@ function PlantHud({ scale }: ScaleProps<ViewScale>) {
         <span className="label">{m.hud.species}</span>
         <span className="value">{m.explain.plant.name[species]}</span>
       </div>
-      <div className="hud-item">
+      <div className="hud-item hud-view">
         <span className="label">{m.hud.view}</span>
         <span className="value">{m.views.plant[scale].label.toLowerCase()}</span>
       </div>

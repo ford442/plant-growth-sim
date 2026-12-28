@@ -18,6 +18,8 @@
 .term-tip {
   position: fixed;
   z-index: 70;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -38,10 +40,6 @@
 
 .term-tip[hidden] {
   display: none;
-}
-
-.term-tip.above {
-  transform: translateY(-100%);
 }
 
 .term-source {

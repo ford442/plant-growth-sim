@@ -26,7 +26,7 @@ export function ParasiteHud({ scale }: { scale: ParasiteViewScale }) {
         <span className="label">{pm.hud.compartment}</span>
         <span className="value">{COMPARTMENT_LABEL[compartment]}</span>
       </div>
-      <div className="hud-item">
+      <div className="hud-item hud-view">
         <span className="label">{pm.hud.view}</span>
         <span className="value">{pm.hud.scale[scale]}</span>
       </div>
@@ -59,7 +59,7 @@ export function LyticHud() {
   const settled = useLyticStore((s) => lyticSettled(s.lytic))
   return (
     <div className="hud">
-      <div className="hud-item">
+      <div className="hud-item hud-view">
         <span className="label">{pm.hud.view}</span>
         <span className="value">{pm.hud.lyticView}</span>
       </div>

@@ -25,6 +25,8 @@ import { useModeStore } from './stores/modeStore'
 import { useQualityStore } from './stores/qualityStore'
 import { useRendererStore } from './stores/rendererStore'
 import './App.css'
+// after App.css: it overrides it at each breakpoint
+import './layout.css'
 
 /** `?debug=1`: frame statistics over the viewport (and, in parasite mode, its tuning panel). */
 const DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
