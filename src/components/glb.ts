@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { downloadBlob } from '../persistence/download'
 
 /** Writing GLB files: what the plant export (`plantExport.ts`) and the cut stone's (`gem/cut/cutExport.ts`) share. */
 
@@ -20,12 +21,5 @@ export function disposeExportScene(root: THREE.Object3D): void {
 
 /** Hand a file to the browser as a download. */
 export function downloadBuffer(buf: ArrayBuffer, filename: string) {
-  const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadBlob(new Blob([buf], { type: 'model/gltf-binary' }), filename)
 }

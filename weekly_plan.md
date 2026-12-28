@@ -33,6 +33,7 @@ Shared rules (from `AGENTS.md`):
 | [#71](https://github.com/ford442/plant-growth-sim/issues/71) | Ecosystem | Sim in a Web Worker, `SoilKernel` backends (JS / WASM / WebGPU), shared soil, canopy light, reproduction | Open (the `SoilKernel` interface is in with #74) |
 | [#75](https://github.com/ford442/plant-growth-sim/issues/75) | Gem | Lapidary: facet a cut inside the grown rough, ray-traced light return, clarity grading | In review |
 | [#76](https://github.com/ford442/plant-growth-sim/issues/76) | Parasite | Emergent host behaviour + objective campaign (plugs into `parasite/systems/`) | In review — the arena, two objectives and the campaign are in; see the design lock §7 for the conditions |
+| [#92](https://github.com/ford442/plant-growth-sim/issues/92) | Plant | Growth curves, CSV / JSON export, A/B runs from one seed (`components/charts/`, `modes/plant/growth/`) | In review — the second run is grown on demand and only the six founders can be compared |
 | [#77](https://github.com/ford442/plant-growth-sim/issues/77) | App | Guided lessons, glossary, accessibility, typed i18n, offline PWA | In review — English only; research prose, preset names and sim log text are not in the catalogue yet |
 
 ---

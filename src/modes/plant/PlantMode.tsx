@@ -3,6 +3,7 @@
  * Imported statically by `./index.ts` (plant mode is the first paint); gem and parasite
  * have the same four exports behind a dynamic import.
  */
+import { lazy, Suspense } from 'react'
 import { PlantViewer } from '../../components/PlantViewer'
 import { LessonsPanel } from '../../components/learn/LessonsPanel'
 import { StatusAnnouncer } from '../../components/learn/StatusAnnouncer'
@@ -32,6 +33,9 @@ import { m } from '../../i18n'
 
 export { SpeciesSelector as Selector } from '../../components/SpeciesSelector'
 
+/** The charts are below the fold: a small file of their own, asked for after the first paint. */
+const GrowthPanel = lazy(() => import('./growth/GrowthPanel').then((module) => ({ default: module.GrowthPanel })))
+
 const sunNow = () => plantSun.current
 
 export function Scene({ scale }: ScaleProps<ViewScale>) {
@@ -60,6 +64,9 @@ export function Sidebar({ scale }: ScaleProps<ViewScale>) {
       {scale === 'garden' && <GardenPanel />}
       <BedPanel />
       <WeatherPanel />
+      <Suspense fallback={<div className="panel growth-wait" />}>
+        <GrowthPanel />
+      </Suspense>
       <RendererPanel />
       {scale === 'leaf' && <LeafPanel />}
       {scale === 'cellular' && <TissuePanel />}

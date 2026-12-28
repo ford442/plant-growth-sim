@@ -10,6 +10,8 @@ interface Props {
   actions?: ReactNode
   /** Lines under the buttons (an export note or error). */
   notes?: ReactNode
+  /** Buttons for the mode's data files, among the session's. */
+  data?: ReactNode
   /** The mode's readout, under the speed slider. */
   children?: ReactNode
 }
@@ -19,7 +21,7 @@ interface Props {
  * slider, and the session's save / load / share / reset (`SessionControls`, every mode at once). What Reset does, any extra buttons and the readout are the mode's own, passed in
  * (`modes/<mode>/*Controls.tsx`), so this knows no mode and imports no mode's simulation.
  */
-export function SimControls({ onReset, actions, notes, children }: Props) {
+export function SimControls({ onReset, actions, notes, data, children }: Props) {
   const isPlaying = useTimeStore((s) => s.isPlaying)
   const contextLost = useTimeStore((s) => s.contextLost)
   const play = useTimeStore((s) => s.play)
@@ -60,7 +62,7 @@ export function SimControls({ onReset, actions, notes, children }: Props) {
 
       {children}
 
-      <SessionControls />
+      <SessionControls data={data} />
     </div>
   )
 }

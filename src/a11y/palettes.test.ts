@@ -1,5 +1,6 @@
 /** The overlay ramps and tissue colours, checked under simulated colour-vision deficiency. */
 import { describe, expect, it } from 'vitest'
+import { CHART_COLOURS } from '../components/charts/chartMath'
 import { HEX, SAFE_HEX } from '../components/cellular/palette'
 import { OVERLAYS, SAFE_STOPS, SOIL_OVERLAY_IDS } from '../components/soil/palette'
 import { rampColor } from '../simulation/color'
@@ -55,5 +56,14 @@ describe('tissue colours', () => {
     expect(HEX.fibreWall).toBe(SAFE_HEX.fibreWall)
     useDisplayStore.getState().setColourSafe(false)
     expect(HEX.fibreWall).toBe(before)
+  })
+})
+
+describe('chart colours', () => {
+  it('keeps two runs in one chart apart with any vision, and both off the panel', () => {
+    for (const vision of VISIONS) {
+      expect(difference(CHART_COLOURS.main, CHART_COLOURS.other, vision), vision).toBeGreaterThan(25)
+      for (const c of Object.values(CHART_COLOURS)) expect(difference(c, '#101810', vision), vision).toBeGreaterThan(25)
+    }
   })
 })

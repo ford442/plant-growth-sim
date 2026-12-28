@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { copyShareLink, downloadSnapshot, importSnapshotFile, resetSession, restoreBackup, savePng } from '../persistence/session'
 import { useSessionStore } from '../stores/sessionStore'
 import { m } from '../i18n'
@@ -6,9 +6,9 @@ import { m } from '../i18n'
 /**
  * Save / load / share / reset the whole session (every mode at once; `persistence/`).
  * Part of `SimControls`, so every mode's sidebar has it. The session also autosaves to
- * this browser every few seconds.
+ * this browser every few seconds. `data` is the mode's own: buttons for its data files.
  */
-export function SessionControls() {
+export function SessionControls({ data }: { data?: ReactNode }) {
   const file = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const hasBackup = useSessionStore((s) => s.hasBackup)
@@ -62,6 +62,7 @@ export function SessionControls() {
           {m.session.reset}
         </button>
       </div>
+      {data}
       <div className="muted small export-note">{m.session.autosaved}</div>
     </div>
   )

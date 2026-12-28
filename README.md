@@ -25,6 +25,7 @@ A beautiful, educational, and scientifically grounded web app that lets you:
 - Let a **garden** find its own composition: plants compete for light and water in shared soil, set seed, come up and die over simulated years
 - Control weather and watch the plant respond (drought stress, optimal growth, cold dormancy, etc.)
 - Switch between species with different growth habits (trees, flowers, vines, grasses)
+- Read, compare and export the **growth curves**: what the plant became day by day, what held it back, and what it would have become in another climate, soil or species
 - Export models / growth data
 
 ### Core Tech Stack (planned)
@@ -69,6 +70,13 @@ how anything grows.
 - **Offline:** the app is installable, and plant mode works with no network after one visit. A mode's own code is kept the first time you open it
 - **Phones and tablets:** on a narrow screen the view sits on top and the controls in a sheet under it, the pickers scroll sideways, and the sliders and buttons are sized for a thumb
 - The interface text is a typed catalogue (`src/i18n/`), English only so far
+
+## Growth curves
+
+The **Growth curves** panel in the plant sidebar draws the focused plant's last 365 days: height, biomass, water, calcium nutrition and growth, and under them a lane for each factor that held growth back, marked on the days it did. Point at a day, or move with the arrow keys, to read every curve at once; **Table** has the same numbers.
+
+- **What if…** grows the same garden again from the same seeds with one thing changed from the first day (climate, soil, the plant's species or one weather slider) and draws both runs together. The second run is grown when you press **Compare**, to the day the first is on; a year of a full garden takes a while and can be cancelled. Only the six plants a garden starts with can be compared, because what comes up later is different in every run.
+- **Download growth data**, under Save and Share: the plant's history as CSV (a row per day), the garden's census as CSV (plants per species every ten days), or both as JSON. Numbers are not rounded, and units are in the column names. Height, biomass, water and nutrition are as they stood at the end of the day; growth and weather are the day's means.
 
 ## Leaf view
 

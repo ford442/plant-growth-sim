@@ -1535,25 +1535,50 @@
 .garden-log { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.68rem; color: #a8c8a8; }
 .garden-log li { display: flex; justify-content: space-between; gap: 0.5rem; }
 
-.population { padding-top: 0.5rem; border-top: 1px solid #1a2a1a; font-size: 0.68rem; color: #8aaa8a; }
-.population-head { display: flex; justify-content: space-between; margin-bottom: 0.25rem; }
-.population-head span:last-child { font-variant-numeric: tabular-nums; }
-.population-rows { border-radius: 4px; }
-.population-rows:focus-visible { outline: 1px solid #6fbf6f; outline-offset: 2px; }
-.population-row { display: grid; grid-template-columns: 4.6rem 1fr 1.4rem; align-items: center; gap: 0.4rem; }
-.population-row b { color: #d4ecd4; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-.population-row svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
-.population-name { text-transform: capitalize; }
-.population-line { fill: none; stroke: #4caf6e; stroke-width: 1.6; stroke-linejoin: round; }
-.population-base { stroke: #22362a; stroke-width: 1; }
-.population-hair { stroke: #6f9a6f; stroke-width: 0.8; }
-.population-dot { fill: #4caf6e; stroke: #101810; stroke-width: 1.2; }
-.population-table { margin-top: 0.3rem; }
-.population-table summary { cursor: pointer; color: #6f9a6f; }
-.population-table[open] { max-height: 12rem; overflow: auto; }
-.population-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.population-table th, .population-table td { text-align: right; padding: 0.1rem 0.2rem; font-weight: 400; }
-.population-table thead th { text-transform: capitalize; color: #6f9a6f; }
+.population { padding-top: 0.5rem; border-top: 1px solid #1a2a1a; }
+
+/* ------------------------------------------------------------------------ */
+/* Small multiples (components/charts)                                      */
+/* ------------------------------------------------------------------------ */
+.chart { font-size: 0.68rem; color: #8aaa8a; }
+.chart-head { display: flex; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem; }
+.chart-head span:last-child { font-variant-numeric: tabular-nums; }
+.chart-rows { border-radius: 4px; }
+.chart-rows:focus-visible { outline: 1px solid #6fbf6f; outline-offset: 2px; }
+.chart-row { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) var(--chart-value, 1.4rem); align-items: center; gap: 0.4rem; }
+.chart-row svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart-value { display: flex; flex-direction: column; text-align: right; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.chart-value b { color: #d4ecd4; font-weight: 600; }
+.chart-name { text-transform: capitalize; line-height: 1.2; }
+.chart-name.on { color: #d4ecd4; font-weight: 600; }
+.chart-name small { display: block; font-size: 0.58rem; text-transform: none; color: #6f9a6f; }
+.chart-line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.chart-base { stroke: #22362a; stroke-width: 1; }
+.chart-hair { stroke: #6f9a6f; stroke-width: 0.8; }
+.chart-dot { stroke: #101810; stroke-width: 1.2; }
+.chart-lanes { margin-top: 0.2rem; }
+.chart-lanes .chart-name { text-transform: none; font-size: 0.62rem; }
+.chart-ends > span:last-child { display: flex; justify-content: space-between; font-size: 0.58rem; color: #6f9a6f; font-variant-numeric: tabular-nums; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.1rem 0.8rem; margin-bottom: 0.35rem; font-size: 0.68rem; color: #a8c8a8; }
+.chart-legend i { display: inline-block; width: 12px; height: 2px; margin-right: 0.35rem; vertical-align: middle; }
+.chart-table { margin-top: 0.3rem; }
+.chart-table summary { cursor: pointer; color: #6f9a6f; }
+.chart-table[open] { max-height: 12rem; overflow: auto; }
+.chart-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.chart-table th, .chart-table td { text-align: right; padding: 0.1rem 0.2rem; font-weight: 400; }
+.chart-table th, .chart-table td { white-space: nowrap; }
+.chart-table th:first-child { position: sticky; left: 0; background: #101810; }
+.chart-table thead th { text-transform: capitalize; color: #6f9a6f; }
+
+/* The plant's growth charts (modes/plant/growth) */
+.growth-panel { --chart-value: 3.1rem; }
+.growth-panel .chart-table thead th { text-transform: none; }
+.growth-data .btn-row { margin-top: 0.25rem; }
+.growth-wait { min-height: 15rem; }
+.compare { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid #1a2a1a; }
+.compare-pick { display: flex; gap: 0.4rem; margin: 0.35rem 0 0.5rem; }
+.compare select { flex: 1; min-width: 0; padding: 0.3rem; border: 1px solid #2a4a2a; border-radius: 6px; background: #142214; color: #c0dcc0; font: inherit; font-size: 0.72rem; }
+.compare .btn-row { margin: 0.5rem 0 0.35rem; }
 
 /* ---------------------------------------------------------------------------
    Field view (parasite mode): the arena's panel and HUD.

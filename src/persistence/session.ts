@@ -21,6 +21,7 @@
  * (`plantlab.session.broken`) with an error toast, and the app starts fresh.
  */
 import { SnapshotError, applySnapshot, importSnapshot, messageOf, readSnapshot, serializeSnapshot, sessionText } from './snapshot'
+import { downloadBlob, fileStamp } from './download'
 import { buildShareParam, readShareParam, replayRecipe, shareUrl } from './shareLink'
 import { STEPS_PER_DAY } from '../simulation/plantSession'
 import { openLessonLink } from '../lessons/link'
@@ -252,19 +253,6 @@ export async function openShareParam(param: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // User actions
 // ---------------------------------------------------------------------------
-
-const fileStamp = (now: Date) => now.toISOString().slice(0, 19).replace(/[:T]/g, '-')
-
-function downloadBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 /** Download the session as `.plantlab.json`. */
 export async function downloadSnapshot(now = new Date()): Promise<void> {

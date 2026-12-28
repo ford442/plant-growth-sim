@@ -11,6 +11,7 @@ import { Term } from '../../components/learn/Term'
 import { GLOSSARY } from '../../content/glossary'
 import { explainPlantNow, plantFactors } from '../../explain/plantNow'
 import { HistoryScrubber } from './HistoryScrubber'
+import { GrowthExport } from './growth/GrowthExport'
 import { SPECIES_PHYSIOLOGY } from '../../simulation/physiology'
 import { m } from '../../i18n'
 
@@ -45,6 +46,7 @@ export function PlantControls() {
   return (
     <SimControls
       onReset={reset}
+      data={<GrowthExport />}
       actions={
         <button className="btn" onClick={exportGLB} disabled={exporting} title={m.plantPanel.exportNote}>
           {m.plantPanel.exportGlb}
