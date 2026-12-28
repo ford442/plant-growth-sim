@@ -10,11 +10,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useParasiteStore } from '../stores/parasiteStore'
-import type { ParasiteViewScale } from '../simulation/scales'
-import { NICHE_DEFS } from '../simulation/parasite/hostImmunity'
-import { STAGE_DEFS, type AgentStage } from '../simulation/parasite/stages'
-import { tractionForce } from '../simulation/parasite/glideosome'
+import { useParasiteStore } from '../../stores/parasiteStore'
+import type { ParasiteViewScale } from '../../simulation/scales'
+import { NICHE_DEFS } from '../../simulation/parasite/hostImmunity'
+import { STAGE_DEFS, type AgentStage } from '../../simulation/parasite/stages'
+import { tractionForce } from '../../simulation/parasite/glideosome'
 import {
   MAX_AGENTS,
   MAX_CYSTS,
@@ -23,12 +23,12 @@ import {
   type Agent,
   type HostCell,
   type ParasiteWorld,
-} from '../simulation/parasite/world'
-import { crescentGeometry, hideInstance, orientInstance } from './parasite/bodyGeometry'
-import { OrganelleView } from './parasite/OrganelleView'
-import { CellSandboxView } from './parasite/CellSandboxView'
-import { TissueSliceView } from './parasite/TissueSliceView'
-import { FieldView } from './parasite/FieldView'
+} from '../../simulation/parasite/world'
+import { crescentGeometry, hideInstance, orientInstance } from './bodyGeometry'
+import { OrganelleView } from './OrganelleView'
+import { CellSandboxView } from './CellSandboxView'
+import { TissueSliceView } from './TissueSliceView'
+import { FieldView } from './FieldView'
 
 /** World units per micrometre, per view. */
 const UNIT: Record<ParasiteViewScale, number> = {

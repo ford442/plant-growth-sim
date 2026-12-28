@@ -1,8 +1,8 @@
-import { useParasiteStore } from '../stores/parasiteStore'
+import { useParasiteStore } from '../../stores/parasiteStore'
 import {
   PARASITE_SPECIES,
   PARASITE_SPECIES_IDS,
-} from '../simulation/parasite/modifiers'
+} from '../../simulation/parasite/modifiers'
 
 const ICONS: Record<string, string> = {
   tgondii: '🐈',

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { CONTEXT_FLAGS, KEY_LIGHT_SHADOW, OUTPUT, configureOutput, describeRenderer } from './createRenderer'
 import { attachGpuLossHandlers } from './gpuLossRecovery'
 import { useSimStore } from '../stores/simStore'
-import { WALL_FRAGMENT, WALL_VERTEX } from '../components/parasite/slice/wallShader'
+import { WALL_FRAGMENT, WALL_VERTEX } from '../modes/parasite/slice/wallShader'
 import {
   NODE_READY_MODES,
   backendForMode,

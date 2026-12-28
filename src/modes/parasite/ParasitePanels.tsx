@@ -6,31 +6,31 @@
  * objective, and one for reference material about what is on screen.
  */
 
-import { useParasiteStore } from '../stores/parasiteStore'
+import { useParasiteStore } from '../../stores/parasiteStore'
 import {
   leverToPh,
   NICHES,
   NICHE_DEFS,
   type EffectorFlags,
-} from '../simulation/parasite/hostImmunity'
-import { bfdPhase, effectiveImmunity } from '../simulation/parasite/bfdSwitch'
-import { EGRESS_PHASE_LABEL } from '../simulation/parasite/egress'
-import { MJ_PHASE_DEFS } from '../simulation/parasite/invasion'
-import { MODIFIER_DEFS, PARASITE_SPECIES } from '../simulation/parasite/modifiers'
-import { LIFE_CYCLE } from '../simulation/parasite/lifeCycleGraph'
+} from '../../simulation/parasite/hostImmunity'
+import { bfdPhase, effectiveImmunity } from '../../simulation/parasite/bfdSwitch'
+import { EGRESS_PHASE_LABEL } from '../../simulation/parasite/egress'
+import { MJ_PHASE_DEFS } from '../../simulation/parasite/invasion'
+import { MODIFIER_DEFS, PARASITE_SPECIES } from '../../simulation/parasite/modifiers'
+import { LIFE_CYCLE } from '../../simulation/parasite/lifeCycleGraph'
 import {
   OBJECTIVE_IDS,
   OBJECTIVES,
   objectiveBlocked,
   type ObjectiveId,
-} from '../simulation/parasite/objectives'
-import { COMPARTMENT_LABEL, STAGE_DEFS } from '../simulation/parasite/stages'
-import { availablePassage, MATURE_CYST_BRADYZOITES } from '../simulation/parasite/world'
-import { useSliceViewStore } from '../stores/sliceViewStore'
-import type { ParasiteViewScale } from '../simulation/scales'
-import { PARASITE_GLOSSARY } from '../content/glossary.parasite'
-import { Term } from './learn/Term'
-import { pm } from '../i18n/parasite'
+} from '../../simulation/parasite/objectives'
+import { COMPARTMENT_LABEL, STAGE_DEFS } from '../../simulation/parasite/stages'
+import { availablePassage, MATURE_CYST_BRADYZOITES } from '../../simulation/parasite/world'
+import { useSliceViewStore } from '../../stores/sliceViewStore'
+import type { ParasiteViewScale } from '../../simulation/scales'
+import { PARASITE_GLOSSARY } from '../../content/glossary.parasite'
+import { Term } from '../../components/learn/Term'
+import { pm } from '../../i18n/parasite'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 

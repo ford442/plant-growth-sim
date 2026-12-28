@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { lodFromSearch, type LodTier } from '../rendering/lod/adaptiveLod'
 import type { NicheId } from '../simulation/parasite/hostImmunity'
-import type { ScaleBar } from '../components/parasite/slice/scaleBar'
-import { CYST_CAPACITY } from '../components/parasite/slice/sliceLayout'
-import { DEFAULT_LOD_TIER } from '../components/parasite/slice/sliceLod'
+import type { ScaleBar } from '../modes/parasite/slice/scaleBar'
+import { CYST_CAPACITY } from '../modes/parasite/slice/sliceLayout'
+import { DEFAULT_LOD_TIER } from '../modes/parasite/slice/sliceLod'
 import { useParasiteStore } from './parasiteStore'
 
 /**

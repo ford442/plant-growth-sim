@@ -15,7 +15,7 @@ import { useFieldViewStore } from '../../stores/fieldViewStore'
 import { useParasiteStore } from '../../stores/parasiteStore'
 import { DRAW_SCALE, FIELD_PALETTE } from './field/palette'
 import { PARASITE_GLOSSARY } from '../../content/glossary.parasite'
-import { Term } from '../learn/Term'
+import { Term } from '../../components/learn/Term'
 import { pm } from '../../i18n/parasite'
 
 const KEY: { color: string; label: string }[] = [

@@ -7,14 +7,14 @@ import { lazy, Suspense } from 'react'
 import { LessonsPanel } from '../../components/learn/LessonsPanel'
 import { StatusAnnouncer } from '../../components/learn/StatusAnnouncer'
 import { announceParasite } from '../../explain/parasiteNow'
-import { HostPanel, ObjectivePanel, ParasiteInfoPanel, ParasiteViewportHint } from '../../components/ParasitePanels'
-import { ParasiteCameraRig, ParasiteLights, ParasiteViewer } from '../../components/ParasiteViewer'
-import { CampaignPanel } from '../../components/parasite/CampaignPanel'
-import { FieldHud } from '../../components/parasite/FieldHud'
-import { FieldPanel } from '../../components/parasite/FieldPanel'
-import { GameHud, ObjectiveModal } from '../../components/parasite/GameHud'
-import { LyticPanel, LyticTimeline } from '../../components/parasite/LyticPanels'
-import { SliceOverlay, SlicePanel } from '../../components/parasite/SlicePanels'
+import { HostPanel, ObjectivePanel, ParasiteInfoPanel, ParasiteViewportHint } from './ParasitePanels'
+import { ParasiteCameraRig, ParasiteLights, ParasiteViewer } from './ParasiteViewer'
+import { CampaignPanel } from './CampaignPanel'
+import { FieldHud } from './FieldHud'
+import { FieldPanel } from './FieldPanel'
+import { GameHud, ObjectiveModal } from './GameHud'
+import { LyticPanel, LyticTimeline } from './LyticPanels'
+import { SliceOverlay, SlicePanel } from './SlicePanels'
 import type { ParasiteViewScale } from '../../simulation/scales'
 import type { ScaleProps } from '../types'
 import { LyticHud, ParasiteHud } from './Hud'
@@ -22,13 +22,13 @@ import { PARASITE_LESSON_LIST } from './lessons'
 import { ParasiteControls } from './ParasiteControls'
 import './runtime'
 
-export { ParasiteSelector as Selector } from '../../components/ParasiteSelector'
+export { ParasiteSelector as Selector } from './ParasiteSelector'
 
 /**
  * `?debug=1` adds a Leva panel for the objective thresholds. Lazy, so `leva`
  * is fetched only when the switch is on and stays out of the default bundle.
  */
-const TuningPanel = lazy(() => import('../../components/parasite/TuningPanel'))
+const TuningPanel = lazy(() => import('./TuningPanel'))
 const DEBUG_TUNING =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
 

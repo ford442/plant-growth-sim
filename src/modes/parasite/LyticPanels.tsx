@@ -18,7 +18,7 @@ import {
   type LyticState,
 } from '../../simulation/parasite/lytic/sandbox'
 import { PARASITE_GLOSSARY } from '../../content/glossary.parasite'
-import { Term } from '../learn/Term'
+import { Term } from '../../components/learn/Term'
 import { pm } from '../../i18n/parasite'
 
 function useLyticSnapshot(): LyticState {

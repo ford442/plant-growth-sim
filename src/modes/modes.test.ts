@@ -173,15 +173,15 @@ describe('the first load (static imports from main.tsx)', () => {
     for (const f of [
       'src/modes/parasite/ParasiteMode.tsx',
       'src/modes/parasite/runtime.ts',
-      'src/components/ParasiteViewer.tsx',
-      'src/components/ParasitePanels.tsx',
+      'src/modes/parasite/ParasiteViewer.tsx',
+      'src/modes/parasite/ParasitePanels.tsx',
       'src/stores/parasiteStore.ts',
       'src/stores/lyticStore.ts',
       // the behavioural layer and the Field view (issue #76)
-      'src/components/parasite/FieldView.tsx',
-      'src/components/parasite/FieldHud.tsx',
-      'src/components/parasite/FieldPanel.tsx',
-      'src/components/parasite/CampaignPanel.tsx',
+      'src/modes/parasite/FieldView.tsx',
+      'src/modes/parasite/FieldHud.tsx',
+      'src/modes/parasite/FieldPanel.tsx',
+      'src/modes/parasite/CampaignPanel.tsx',
       'src/stores/fieldViewStore.ts',
       'src/simulation/parasite/campaign.ts',
       'src/simulation/parasite/systems/behaviour.ts',
@@ -190,8 +190,9 @@ describe('the first load (static imports from main.tsx)', () => {
     }
     expect(has('src/simulation/parasite/')).toBe(false)
     expect(has('src/simulation/parasite/behaviour/')).toBe(false)
-    expect(has('src/components/parasite/')).toBe(false)
-    expect(has('src/components/parasite/field/')).toBe(false)
+    // of its folder, only the definition and the tab list are in the first load
+    expect(firstLoad.filter((f) => f.startsWith('src/modes/parasite/')).sort()).toEqual(['src/modes/parasite/index.ts', 'src/modes/parasite/tabs.ts'])
+    expect(has('src/modes/parasite/field/')).toBe(false)
   })
 
   it.each([
@@ -205,7 +206,7 @@ describe('the first load (static imports from main.tsx)', () => {
   it('reaches each lazy mode only through its one dynamic import, which has the mode’s views behind it', () => {
     for (const [mode, entry, mustHave] of [
       ['gem', 'src/modes/gem/GemMode.tsx', 'src/modes/gem/CrystalViewer.tsx'],
-      ['parasite', 'src/modes/parasite/ParasiteMode.tsx', 'src/components/ParasiteViewer.tsx'],
+      ['parasite', 'src/modes/parasite/ParasiteMode.tsx', 'src/modes/parasite/ParasiteViewer.tsx'],
     ] as const) {
       const index = read(at(`src/modes/${mode}/index.ts`))
       expect(index).toMatch(new RegExp(`import\\('\\./${entry.split('/').pop()!.replace('.tsx', '')}'\\)`))
@@ -219,6 +220,6 @@ describe('the first load (static imports from main.tsx)', () => {
     expect(app).not.toMatch(/\bisGem\b|\bisParasite\b|\bisPlant\b/)
     expect(app).not.toMatch(/mode\s*[!=]==?\s*['"]/) // no `mode === 'gem'`
     expect(app).not.toMatch(/['"](plant|gem|parasite)['"]/) // no mode id named at all
-    expect(app).not.toMatch(/components\/(Crystal|Parasite|Lattice|Gem|Geology|Plant|Soil|Tissue|Bed|Weather|Species)/)
+    expect(app).not.toMatch(/modes\/(plant|gem|parasite|shared)\//)
   })
 })
