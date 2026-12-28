@@ -111,7 +111,7 @@ that can set headers gets it with no change to the app.
 
 **Decided (issue #88): the service worker does not add the headers.** The app's own worker is the
 only one that could, since one worker owns a scope (`coi-serviceworker` beside it is not possible),
-so it would mean replacing `generateSW` with `injectManifest` and a hand-written `sw.ts`. That
+so it would mean replacing `generateSW` with `injectManifest` and a hand-written service worker. That
 buys about 0.05 ms a frame (what receiving a transferred answer costs), only from the second
 visit, and in exchange the precache and runtime-cache rules become ours to maintain and every
 response on the site goes through our code. Look again if a frame grows enough for the copy to
