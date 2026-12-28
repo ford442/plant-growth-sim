@@ -70,8 +70,8 @@ describe('context flags', () => {
     const gl = { toneMapping: THREE.NoToneMapping, toneMappingExposure: 3, outputColorSpace: 'srgb-linear' }
     configureOutput(gl)
     expect(gl.toneMapping).toBe(OUTPUT.toneMapping)
-    expect(gl.toneMapping).toBe(THREE.ACESFilmicToneMapping)
-    expect(gl.toneMappingExposure).toBe(1)
+    expect(gl.toneMapping).toBe(THREE.NeutralToneMapping)
+    expect(gl.toneMappingExposure).toBe(1.3)
     expect(gl.outputColorSpace).toBe(THREE.SRGBColorSpace)
   })
 

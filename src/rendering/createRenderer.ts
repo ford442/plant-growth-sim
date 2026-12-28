@@ -58,13 +58,18 @@ export const CONTEXT_FLAGS = {
 } as const
 
 /**
- * Output pipeline, named rather than inherited. R3F would pick ACES filmic and
- * sRGB anyway (R3F 9 / three r186 defaults); stating them keeps `Environment`
- * lighting and every mode's look independent of a library default changing.
+ * Output pipeline, chosen rather than inherited (R3F would pick ACES filmic).
+ *
+ * Khronos Neutral, because colour carries information here: a leaf's colour is its season and
+ * its water, a stone's is its dopant. Over the authored leaf and gem colours, from half to four
+ * times their brightness, it moves the hue by 2.2° on average (ACES 6.5°, AgX 3.8°) and keeps
+ * 91 % of the saturation (ACES 85 %, AgX 62 %). The exposure is the one at which the lit views
+ * have the mid-tones they had under ACES, whose curve carries a 1/0.6 of its own.
+ * Pictures and method: `docs/design/rendering-pipeline.md`.
  */
 export const OUTPUT = {
-  toneMapping: THREE.ACESFilmicToneMapping,
-  toneMappingExposure: 1,
+  toneMapping: THREE.NeutralToneMapping,
+  toneMappingExposure: 1.3,
   outputColorSpace: THREE.SRGBColorSpace,
 } as const
 
