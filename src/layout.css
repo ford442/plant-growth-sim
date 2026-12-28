@@ -12,7 +12,9 @@
  *   pointer: coarse   touch     44 px hit targets, at any size
  *
  * Imported after App.css. Selectors start with `.app` where they must beat a mode's theme or a
- * lazy chunk's stylesheet (lesson.css, term.css), which load later.
+ * lazy chunk's stylesheet (lesson.css, gem.css, parasite.css), which load later: a tie in
+ * specificity goes to the later sheet, so a rule here has to outrank the one it overrides
+ * (`.app .main .sidebar` over a theme's `.mode-gem .sidebar`). `modes.test.ts` checks it.
  */
 
 /* ------------------------------------------------------------------------ */
@@ -43,13 +45,13 @@
 }
 
 @media (max-width: 700px) {
-  .lytic-steps {
+  .app .lytic-steps {
     flex-wrap: wrap;
   }
-  .lytic-step {
+  .app .lytic-step {
     flex: 0 0 calc(25% - 0.2rem);
   }
-  .lytic-detail {
+  .app .lytic-detail {
     flex-direction: column;
     gap: 0.15rem;
   }
@@ -137,7 +139,7 @@
     flex: 3 1 0;
     min-height: 0;
   }
-  .app .sidebar {
+  .app .main .sidebar {
     flex: 2 1 0;
     width: auto;
     min-height: 0;
@@ -229,7 +231,7 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  .app .sidebar {
+  .app .main .sidebar {
     display: flex;
     flex: 0 0 260px;
     width: 260px;
@@ -517,8 +519,9 @@
     min-height: 44px;
     touch-action: pan-y;
   }
-  /* the same 4 px track inside a 44 px target (the borders are part of what can be touched) */
-  .app .control input[type='range'] {
+  /* the same 4 px track inside a 44 px target (the borders are part of what can be touched). `.main`:
+     a theme's `background` shorthand would otherwise reset `background-clip` and fill the target */
+  .app .main .control input[type='range'] {
     height: 44px;
     border: solid transparent;
     border-width: 20px 0;
