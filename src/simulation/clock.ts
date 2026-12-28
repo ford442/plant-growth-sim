@@ -41,7 +41,7 @@ import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from '.
 import { createTissueState, stepTissue, tissueSeason, type TissueState } from './TissueGrowth'
 // type-only (erased at build time): the species / weather vocabulary lives with the store
 import type { SpeciesId } from './species'
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from './weather'
 import { seasonOf, type ClimateState, type SeasonInput } from './climate'
 import { leafArea, type PhenologyState } from './phenology'
 

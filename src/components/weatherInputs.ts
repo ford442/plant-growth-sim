@@ -1,6 +1,6 @@
 /** The weather sliders: what each is called, its range and how its value reads. The weather panel and the comparison share them. */
 import type { ClimateOffsets } from '../simulation/climate'
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from '../simulation/weather'
 import { m } from '../i18n'
 
 export interface WeatherInput<K extends string> {

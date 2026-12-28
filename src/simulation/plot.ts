@@ -18,7 +18,7 @@ import { followSoil, growthFactors, stepPhysiology, transpiration } from './phys
 import { rootField, rootSystem, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
 import { stepTissue, tissueSeason, type TissueInputs } from './TissueGrowth'
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from './weather'
 import { climateWeather, seasonOf, stepClimate, type SeasonInput } from './climate'
 import { leafArea } from './phenology'
 import { createIndividual, type Individual } from './individual'

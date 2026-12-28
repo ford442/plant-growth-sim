@@ -24,7 +24,7 @@ import { followSoil, growBy, growthFactors, SPECIES_PHYSIOLOGY, transpiration } 
 import { solarPosition, sunVector } from '../solar'
 import type { SoilProfileId } from '../SoilField'
 import { SPECIES_IDS, type SpeciesId } from '../species'
-import type { WeatherState } from '../../stores/simStore'
+import type { WeatherState } from '../weather'
 import { canopyField, type CanopyField, type CanopyPlant } from './canopy'
 import { createJsKernel } from './kernels/js'
 import { createMember, deepenRoots, stepReserve, type EcoPlant } from './member'

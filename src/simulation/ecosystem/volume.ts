@@ -32,7 +32,7 @@ import {
 import { clamp01, smoothstep } from '../color'
 import { hash01 } from '../LSystem'
 import type { SpeciesId } from '../species'
-import type { WeatherState } from '../../stores/simStore'
+import type { WeatherState } from '../weather'
 import { MAX_SOIL_PLANTS, createRoots, gridCells, type SoilFields, type SoilGrid, type SoilRoots, type SoilStepParams } from './soilKernel'
 
 /** Width of the square of ground the volume and the canopy grid cover, m. The bed's disk is inside it. */

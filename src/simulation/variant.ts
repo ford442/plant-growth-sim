@@ -14,7 +14,7 @@ import { STEPS_PER_DAY, type JournalEntry, type PlantJournal } from './plantSess
 import type { SoilProfileId } from './SoilField'
 import type { SpeciesId } from './species'
 // type-only (erased at build time)
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from './weather'
 
 export type RunChange =
   | { input: 'climate'; preset: ClimatePresetId }

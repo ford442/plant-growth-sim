@@ -1,6 +1,7 @@
 import { daySummary, type ClimateState, type DaySummary } from '../simulation/climate'
 import { STEPS_PER_DAY } from '../simulation/plantSession'
-import type { SimState, WeatherState } from './simStore'
+import type { SimState } from './simStore'
+import type { WeatherState } from '../simulation/weather'
 
 let held: { key: string; climate: Pick<ClimateState, 'offsets'>; day: DaySummary } | null = null
 

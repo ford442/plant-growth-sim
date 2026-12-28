@@ -42,7 +42,7 @@ import type {
   TissueSeason,
   TissueState,
 } from '../simulation/TissueGrowth'
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from '../simulation/weather'
 import {
   arr,
   bool,

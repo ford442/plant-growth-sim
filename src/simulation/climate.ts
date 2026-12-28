@@ -24,7 +24,7 @@ import { clamp01, smoothstep } from './color'
 import { hash01 } from './LSystem'
 import { DAYS_PER_YEAR, dayLength, dayOfYear, hourOfDay, solarPosition } from './solar'
 // type-only (erased at build time)
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from './weather'
 
 export type ClimatePresetId = 'temperate' | 'mediterranean' | 'tropical' | 'continental'
 
