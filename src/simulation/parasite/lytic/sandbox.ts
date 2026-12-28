@@ -3,7 +3,7 @@
  *
  *   glide → attach → invade → PV → endodyogeny → egress → lysis
  *
- * This is the v0 acceptance loop of `weekly_plan.md` played at single-cell
+ * This is parasite mode's v0 acceptance loop (#4) played at single-cell
  * scale, with no player input. It composes the existing pure pieces rather than
  * re-implementing them:
  *

@@ -1,5 +1,5 @@
-import { gemGlow } from '../../components/gem/gemGlow'
-import { GemLightformers } from '../../components/gem/GemLightformers'
+import { gemGlow } from './gemGlow'
+import { GemLightformers } from './GemLightformers'
 import { GEM_SCALE_CAMERA, type GemViewScale } from '../../simulation/scales'
 import { lazyViews } from '../lazyViews'
 import { defineMode } from '../types'

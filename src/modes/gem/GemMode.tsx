@@ -6,10 +6,10 @@
 import { LessonsPanel } from '../../components/learn/LessonsPanel'
 import { StatusAnnouncer } from '../../components/learn/StatusAnnouncer'
 import { announceGem } from '../../explain/gemNow'
-import { CrystalViewer } from '../../components/CrystalViewer'
-import { CutPanel } from '../../components/gem/cut/CutPanel'
-import { GemInfoPanel } from '../../components/GemInfoPanel'
-import { GeologyPanel } from '../../components/GeologyPanel'
+import { CrystalViewer } from './CrystalViewer'
+import { CutPanel } from './cut/CutPanel'
+import { GemInfoPanel } from './GemInfoPanel'
+import { GeologyPanel } from './GeologyPanel'
 import { RendererPanel } from '../../components/RendererPanel'
 import { GEMSTONE_PRESETS } from '../../simulation/GemstonePresets'
 import type { GemViewScale } from '../../simulation/scales'
@@ -22,10 +22,11 @@ import type { ScaleProps } from '../types'
 import { GemControls } from './GemControls'
 import { GEM_LESSON_LIST } from './lessons'
 import './runtime'
+import './gem.css'
 import { m } from '../../i18n'
 import { gm } from '../../i18n/gem'
 
-export { GemstoneSelector as Selector } from '../../components/GemstoneSelector'
+export { GemstoneSelector as Selector } from './GemstoneSelector'
 
 export function Scene({ scale }: ScaleProps<GemViewScale>) {
   const options = useGemViewStore((s) => s.options)

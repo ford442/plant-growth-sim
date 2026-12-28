@@ -94,10 +94,10 @@ export default defineConfig({
   },
   build: {
     target: 'esnext', // Intentional bundle target, independent of TypeScript's ES2022 target.
-    // Deliberately above Vite's 500 kB default. `vendor-three` (~750 kB) and the opt-in
-    // `three.webgpu` (~715 kB) are one three.js build each and cannot be split further; they are
+    // Deliberately above Vite's 500 kB default. `vendor-three` (~755 kB) and the opt-in
+    // `three.webgpu` (~655 kB) are one three.js build each and cannot be split further; they are
     // cached across deploys (see VENDOR_CHUNKS). Every other chunk is well under 500 kB (entry
-    // ~350 kB), so the limit still catches a mode or a dependency that grows into a monolith.
+    // ~405 kB), so the limit still catches a mode or a dependency that grows into a monolith.
     chunkSizeWarningLimit: 800,
     rolldownOptions: {
       output: {

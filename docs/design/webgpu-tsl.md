@@ -8,7 +8,7 @@ still defaults to the classic `WebGLRenderer`; nothing changes unless you ask.
 - Try it: open the app with **`?renderer=webgpu`**, or use the **Renderer** panel in
   the plant sidebar (WebGL / WebGPU · TSL). The URL follows the toggle.
 - What you get: plant leaves are shaded by a TSL node material
-  (`src/components/plant/tsl/leafNodeMaterial.ts`) — veins, chlorophyll loss,
+  (`src/modes/plant/drawing/tsl/leafNodeMaterial.ts`) — veins, chlorophyll loss,
   back-scattered light, rain wetness and wind flutter, all driven by the weather.
 - It never *requires* WebGPU. No adapter → `WebGPURenderer` runs on its WebGL2
   backend (TSL compiles to GLSL). Module fails to load → plain `WebGLRenderer`.
@@ -16,7 +16,7 @@ still defaults to the classic `WebGLRenderer`; nothing changes unless you ask.
 - Plant and gem modes honour the opt-in. Parasite always stays on WebGL
   (`NODE_READY_MODES` in `src/rendering/rendererPreference.ts`; why: `rendering-pipeline.md` §6).
 - Gem mode (#15): gems are shaded by a TSL `MeshPhysicalNodeMaterial`
-  (`src/components/gem/tsl/gemNodeMaterial.ts`) — see §4b.
+  (`src/modes/gem/tsl/gemNodeMaterial.ts`) — see §4b.
 
 ## 2. Audit (this repo, `package.json` / lockfile)
 
@@ -53,7 +53,7 @@ useLeafNodeMaterial()            if describeRenderer !== 'webgl': import('./tsl/
 
 Files: `src/rendering/{probeGraphicsCapability,createRenderer,rendererPreference,RendererLifecycle}`,
 `src/stores/rendererStore.ts`, `src/components/RendererPanel.tsx`,
-`src/components/plant/{leafAppearance,useLeafNodeMaterial}.ts`, `src/components/plant/tsl/leafNodeMaterial.ts`.
+`src/modes/plant/drawing/{leafAppearance,useLeafNodeMaterial}.ts`, `src/modes/plant/drawing/tsl/leafNodeMaterial.ts`.
 
 `ActiveRenderer` is what is *really* running, which can differ from what was
 asked for: `webgl` (classic), `webgpu` (native device), `webgl2-nodes`
@@ -133,7 +133,7 @@ the formation view's fluid shimmer is now an instanced basic-material mesh.
 
 ## 4c. The bark material (#69)
 
-`components/plant/tsl/barkNodeMaterial.ts`, loaded by `useBarkMaterial.ts` through a
+`modes/plant/drawing/tsl/barkNodeMaterial.ts`, loaded by `useBarkMaterial.ts` through a
 dynamic `import()`. The classic fallback is `barkMaterial.ts`.
 
 | Effect | TSL | Classic |

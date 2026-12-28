@@ -1,5 +1,5 @@
 /** What a comparison can change, and how each is called. */
-import { OFFSET_INPUTS, WEATHER_INPUTS, type WeatherInput } from '../../../components/weatherInputs'
+import { OFFSET_INPUTS, WEATHER_INPUTS, type WeatherInput } from '../weatherInputs'
 import { growthText as t } from '../../../i18n/growth'
 import { m } from '../../../i18n'
 import { CLIMATE_PRESETS, CLIMATE_PRESET_IDS } from '../../../simulation/climate'

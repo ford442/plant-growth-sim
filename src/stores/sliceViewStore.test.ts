@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { CYST_CAPACITY } from '../components/parasite/slice/sliceLayout'
-import { DEFAULT_LOD_TIER } from '../components/parasite/slice/sliceLod'
+import { CYST_CAPACITY } from '../modes/parasite/slice/sliceLayout'
+import { DEFAULT_LOD_TIER } from '../modes/parasite/slice/sliceLod'
 import { parseSliceParams, useSliceViewStore } from './sliceViewStore'
 
 describe('parseSliceParams', () => {

@@ -40,7 +40,7 @@ import {
   type StomatalSpec,
 } from './stomata'
 // type-only (erased at build time): the weather vocabulary lives with the store
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from './weather'
 
 export interface SpeciesPhysiology {
   id: SpeciesId

@@ -10,7 +10,7 @@
  * is pure so the rules are unit-tested without a GPU.
  *
  * What a tier *means* (instance budgets, geometry detail) is up to each view —
- * see `components/parasite/slice/sliceLod.ts`. Tiers only change how much is
+ * see `modes/parasite/slice/sliceLod.ts`. Tiers only change how much is
  * drawn, never simulation state.
  */
 

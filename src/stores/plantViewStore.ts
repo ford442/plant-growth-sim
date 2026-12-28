@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { lodFromSearch, type LodTier } from '../rendering/lod/adaptiveLod'
-import { DEFAULT_PLANT_TIER } from '../components/plant/plantLod'
-import type { SoilOverlay } from '../components/soil/palette'
+import { DEFAULT_PLANT_TIER } from '../modes/plant/drawing/plantLod'
+import type { SoilOverlay } from '../modes/plant/soil/palette'
 import type { GardenOverlay } from '../simulation/ecosystem/overlay'
 
 /**
@@ -26,7 +26,7 @@ export interface PlantViewState {
    */
   historyDay: number | null
   setHistoryDay: (day: number | null) => void
-  /** How much of a plant is drawn (`components/plant/plantLod.ts`). */
+  /** How much of a plant is drawn (`modes/plant/drawing/plantLod.ts`). */
   lodTier: LodTier
   /** Step the tier from the measured frame rate; off when `?lod=` pins one. */
   lodAuto: boolean

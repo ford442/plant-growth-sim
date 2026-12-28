@@ -25,7 +25,8 @@ import type { DayTally, HistoryRecord, PlantJournal } from '../simulation/plantS
 import { focusFields, syncFocus } from '../simulation/plot'
 import { SOIL_CELLS, SOIL_COLS, type SoilNodule, type SoilProfileId, type SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
-import type { PlantRun, WeatherState } from '../stores/simStore'
+import type { PlantRun } from '../stores/simStore'
+import type { WeatherState } from '../simulation/weather'
 
 // ---------------------------------------------------------------------------
 // The frame's layout: lists of the numeric fields, in order

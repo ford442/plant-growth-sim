@@ -1,8 +1,8 @@
 /** The overlay ramps and tissue colours, checked under simulated colour-vision deficiency. */
 import { describe, expect, it } from 'vitest'
 import { CHART_COLOURS } from '../components/charts/chartMath'
-import { HEX, SAFE_HEX } from '../components/cellular/palette'
-import { OVERLAYS, SAFE_STOPS, SOIL_OVERLAY_IDS } from '../components/soil/palette'
+import { HEX, SAFE_HEX } from '../modes/plant/cellular/palette'
+import { OVERLAYS, SAFE_STOPS, SOIL_OVERLAY_IDS } from '../modes/plant/soil/palette'
 import { rampColor } from '../simulation/color'
 import { useDisplayStore } from '../stores/displayStore'
 import { difference, labOf, VISIONS } from './cvd'

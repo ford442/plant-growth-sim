@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { GemViewOptions } from '../components/CrystalViewer'
+import type { GemViewOptions } from '../modes/gem/CrystalViewer'
 
 /** Gem-mode view options (face indexing, phantom zones): set in the info panel, read by the viewer. View state only. */
 export interface GemViewState {

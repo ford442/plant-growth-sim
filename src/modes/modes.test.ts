@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { NODE_READY_MODES } from '../rendering/rendererPreference'
+import { lostTies, parseCss, specificity } from '../testing/cssRules'
 import { MODE_LIST, MODES } from './registry'
 
 // `ts.sys` is the file system here, as in toolchain.test.ts: the project has no @types/node
@@ -79,9 +80,12 @@ describe('the mode registry', () => {
 
 const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx']
 
+const besides = (from: string, specifier: string) =>
+  ts.sys.resolvePath(`${from.slice(0, from.lastIndexOf('/'))}/${specifier}`).split('\\').join('/')
+
 function resolveLocal(from: string, specifier: string): string | null {
   if (!specifier.startsWith('.')) return null // a package
-  const base = ts.sys.resolvePath(`${from.slice(0, from.lastIndexOf('/'))}/${specifier}`).split('\\').join('/')
+  const base = besides(from, specifier)
   for (const ext of ['', ...EXTENSIONS]) {
     const candidate = base + ext
     if (/\.(ts|tsx)$/.test(candidate) && exists(candidate)) return candidate
@@ -113,6 +117,10 @@ function specifiers(file: string): string[] {
   return out
 }
 
+/** The stylesheets `file` imports, from the root of the repository. */
+const stylesheets = (file: string): string[] =>
+  specifiers(file).filter((s) => s.endsWith('.css') && s.startsWith('.')).map((s) => rel(besides(file, s)))
+
 function reachable(entry: string): Set<string> {
   const seen = new Set<string>()
   const queue = [entry]
@@ -135,7 +143,7 @@ describe('the first load (static imports from main.tsx)', () => {
       'src/App.tsx',
       'src/modes/registry.ts',
       'src/modes/plant/PlantMode.tsx',
-      'src/components/PlantViewer.tsx',
+      'src/modes/plant/PlantViewer.tsx',
       'src/components/SimClock.tsx',
       'src/stores/clockDriver.ts',
       'src/stores/gemStore.ts', // the crystal ticks on the shared clock in every mode
@@ -144,27 +152,40 @@ describe('the first load (static imports from main.tsx)', () => {
     }
   })
 
+  /** A file that is not there is not reached either, and would prove nothing. */
+  const notReached = (f: string) => {
+    expect(exists(at(f)), `${f} exists`).toBe(true)
+    expect(firstLoad, f).not.toContain(f)
+  }
+
   it('does not reach gem mode’s views', () => {
     for (const f of [
       'src/modes/gem/GemMode.tsx',
-      'src/components/CrystalViewer.tsx',
-      'src/components/LatticeView.tsx',
-      'src/components/GemInfoPanel.tsx',
-      'src/components/GeologyPanel.tsx',
+      'src/modes/gem/CrystalViewer.tsx',
+      'src/modes/gem/LatticeView.tsx',
+      'src/modes/gem/GemInfoPanel.tsx',
+      'src/modes/gem/GeologyPanel.tsx',
     ]) {
-      expect(firstLoad, f).not.toContain(f)
+      notReached(f)
     }
+    // of its folder: the definition, the tab list, and the studio lights its environment bakes in
+    expect(firstLoad.filter((f) => f.startsWith('src/modes/gem/')).sort()).toEqual([
+      'src/modes/gem/GemLightformers.tsx',
+      'src/modes/gem/gemGlow.ts',
+      'src/modes/gem/index.ts',
+      'src/modes/gem/tabs.ts',
+    ])
   })
 
   it('does not reach the lapidary: its simulation, its store, its view, or three-mesh-bvh', () => {
     expect(has('src/simulation/lapidary/')).toBe(false)
-    expect(has('src/components/gem/cut/')).toBe(false)
+    expect(has('src/modes/gem/cut/')).toBe(false)
     expect(firstLoad).not.toContain('src/stores/lapidaryStore.ts')
     const tracing = (file: string) => specifiers(file).filter((s) => /three-mesh-bvh|MeshRefractionMaterial/.test(s))
     for (const file of first) expect(tracing(file), rel(file)).toEqual([])
     // but gem mode does, and brings both with it
     const gem = [...reachable(at('src/modes/gem/GemMode.tsx'))]
-    expect(gem.map(rel)).toContain('src/components/gem/cut/CutView.tsx')
+    expect(gem.map(rel)).toContain('src/modes/gem/cut/CutView.tsx')
     expect(gem.map(rel)).toContain('src/simulation/lapidary/fit.ts')
     expect(gem.flatMap(tracing)).toContain('three-mesh-bvh')
   })
@@ -173,25 +194,29 @@ describe('the first load (static imports from main.tsx)', () => {
     for (const f of [
       'src/modes/parasite/ParasiteMode.tsx',
       'src/modes/parasite/runtime.ts',
-      'src/components/ParasiteViewer.tsx',
-      'src/components/ParasitePanels.tsx',
+      'src/modes/parasite/ParasiteViewer.tsx',
+      'src/modes/parasite/HostPanel.tsx',
+      'src/modes/parasite/ObjectivePanel.tsx',
+      'src/modes/parasite/ParasiteInfoPanel.tsx',
+      'src/modes/parasite/ViewportHint.tsx',
       'src/stores/parasiteStore.ts',
       'src/stores/lyticStore.ts',
       // the behavioural layer and the Field view (issue #76)
-      'src/components/parasite/FieldView.tsx',
-      'src/components/parasite/FieldHud.tsx',
-      'src/components/parasite/FieldPanel.tsx',
-      'src/components/parasite/CampaignPanel.tsx',
+      'src/modes/parasite/FieldView.tsx',
+      'src/modes/parasite/FieldHud.tsx',
+      'src/modes/parasite/FieldPanel.tsx',
+      'src/modes/parasite/CampaignPanel.tsx',
       'src/stores/fieldViewStore.ts',
       'src/simulation/parasite/campaign.ts',
       'src/simulation/parasite/systems/behaviour.ts',
     ]) {
-      expect(firstLoad, f).not.toContain(f)
+      notReached(f)
     }
     expect(has('src/simulation/parasite/')).toBe(false)
     expect(has('src/simulation/parasite/behaviour/')).toBe(false)
-    expect(has('src/components/parasite/')).toBe(false)
-    expect(has('src/components/parasite/field/')).toBe(false)
+    // of its folder, only the definition and the tab list are in the first load
+    expect(firstLoad.filter((f) => f.startsWith('src/modes/parasite/')).sort()).toEqual(['src/modes/parasite/index.ts', 'src/modes/parasite/tabs.ts'])
+    expect(has('src/modes/parasite/field/')).toBe(false)
   })
 
   it.each([
@@ -204,8 +229,8 @@ describe('the first load (static imports from main.tsx)', () => {
 
   it('reaches each lazy mode only through its one dynamic import, which has the mode’s views behind it', () => {
     for (const [mode, entry, mustHave] of [
-      ['gem', 'src/modes/gem/GemMode.tsx', 'src/components/CrystalViewer.tsx'],
-      ['parasite', 'src/modes/parasite/ParasiteMode.tsx', 'src/components/ParasiteViewer.tsx'],
+      ['gem', 'src/modes/gem/GemMode.tsx', 'src/modes/gem/CrystalViewer.tsx'],
+      ['parasite', 'src/modes/parasite/ParasiteMode.tsx', 'src/modes/parasite/ParasiteViewer.tsx'],
     ] as const) {
       const index = read(at(`src/modes/${mode}/index.ts`))
       expect(index).toMatch(new RegExp(`import\\('\\./${entry.split('/').pop()!.replace('.tsx', '')}'\\)`))
@@ -219,6 +244,49 @@ describe('the first load (static imports from main.tsx)', () => {
     expect(app).not.toMatch(/\bisGem\b|\bisParasite\b|\bisPlant\b/)
     expect(app).not.toMatch(/mode\s*[!=]==?\s*['"]/) // no `mode === 'gem'`
     expect(app).not.toMatch(/['"](plant|gem|parasite)['"]/) // no mode id named at all
-    expect(app).not.toMatch(/components\/(Crystal|Parasite|Lattice|Gem|Geology|Plant|Soil|Tissue|Bed|Weather|Species)/)
+    expect(app).not.toMatch(/modes\/(plant|gem|parasite|shared)\//)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Stylesheets
+// ---------------------------------------------------------------------------
+
+describe('stylesheets', () => {
+  const sources = ts.sys.readDirectory(at('src'), ['.ts', '.tsx']).map((f) => f.split('\\').join('/'))
+  const importers = (css: string) => sources.filter((f) => stylesheets(f).includes(css)).map(rel)
+  const sheet = (path: string) => parseCss(read(at(path)))
+  const MODE_SHEETS = [
+    ['src/modes/gem/gem.css', 'src/modes/gem/GemMode.tsx'],
+    ['src/modes/parasite/parasite.css', 'src/modes/parasite/ParasiteMode.tsx'],
+  ] as const
+
+  it('the first load has the shell’s sheets and no mode’s', () => {
+    const first = [...reachable(at('src/main.tsx'))].flatMap(stylesheets)
+    expect([...new Set(first)].sort()).toEqual(['src/App.css', 'src/components/learn/term.css', 'src/index.css', 'src/layout.css'])
+  })
+
+  it.each(MODE_SHEETS)('%s arrives with its mode’s chunk: only the lazy entry imports it', (css, entry) => {
+    expect(importers(css)).toEqual([entry])
+  })
+
+  // a lazy sheet is appended after layout.css, so on a tie it would win: see the head of layout.css
+  it.each(MODE_SHEETS)('layout.css still wins over %s, which loads after it', (css) => {
+    const layout = sheet('src/layout.css')
+    const mode = sheet(css)
+    expect(layout.length).toBeGreaterThan(50)
+    expect(mode.length).toBeGreaterThan(20)
+    expect(lostTies(layout, mode)).toEqual([])
+  })
+
+  it('the cascade check sees a tie, a shorthand’s reset and a heavier rule that settles it', () => {
+    expect(specificity(".app .control input[type='range']")).toBe(301)
+    expect(specificity('.app .viewport:has(.game-hud) .slice-scalebar')).toBe(400)
+    const later = parseCss('.mode-x .track { background: red }')
+    expect(lostTies(parseCss('@media (pointer: coarse) { .app .track { background-clip: padding-box } }'), later)).toHaveLength(1)
+    expect(lostTies(parseCss('.app .main .track { background-clip: padding-box }'), later)).toEqual([])
+    expect(lostTies(parseCss('.lytic-step { flex: 0 0 25% }'), parseCss('.lytic-step { flex: 1 }'))).toHaveLength(1)
+    const heavier = '.app .hud-item { min-width: 0 } .app .field-hud .hud-item { min-width: 8rem }'
+    expect(lostTies(parseCss(heavier), parseCss('.field-hud .hud-item { min-width: 11rem }'))).toEqual([])
   })
 })

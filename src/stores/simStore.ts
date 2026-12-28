@@ -18,20 +18,13 @@ import {
 } from '../simulation/plantSession'
 import type { SoilProfileId, SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
+import type { WeatherState } from '../simulation/weather'
 import { useTimeStore } from './timeStore'
 
 export type { SoilProfileId }
 
 export type { SpeciesId } from '../simulation/species'
 import type { SpeciesId } from '../simulation/species'
-
-export interface WeatherState {
-  temperature: number // °C
-  humidity: number // 0-1
-  light: number // PAR relative 0-1
-  precipitation: number // mm/h
-  wind: number // m/s
-}
 
 export interface SimState {
   // identity

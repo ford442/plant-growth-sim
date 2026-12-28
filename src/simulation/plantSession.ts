@@ -34,7 +34,7 @@ import { climateWeather, MANUAL_CLIMATE, seasonOf, type ClimateSettings, type Cl
 import { IN_LEAF, plantedPhenology, type PhenologyState } from './phenology'
 import { growthFactors, SPECIES_PHYSIOLOGY, type LimitingFactor } from './physiology'
 // type-only (erased at build time)
-import type { WeatherState } from '../stores/simStore'
+import type { WeatherState } from './weather'
 
 /** Fixed steps per simulated day (48: the step is half an hour). */
 export const STEPS_PER_DAY = Math.round(1 / PLANT_STEP_DAYS)

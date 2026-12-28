@@ -5,7 +5,7 @@
  * small to see: the two share its hysteresis but not their targets. Like it, a tier only
  * changes how much is *drawn*, never simulation state.
  */
-import type { PlantDetail } from '../components/plant/PlantLayers'
+import type { PlantDetail } from '../modes/plant/drawing/PlantLayers'
 import { KEY_LIGHT_SHADOW } from './createRenderer'
 
 export type QualityTier = 'low' | 'medium' | 'high'

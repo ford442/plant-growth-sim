@@ -2,7 +2,7 @@
  * Plant mode's lessons. Loaded when one is started. Setups and predicates read and write the
  * stores they are handed and nothing else; `lessons.test.ts` runs each one against the pure sim.
  */
-import { leafReading } from '../../components/leaf/reading'
+import { leafReading } from './leaf/reading'
 import { plantFactors } from '../../explain/plantNow'
 import { m } from '../../i18n'
 import { defineLesson, type Lesson, type LessonStepSpec } from '../../lessons/types'
@@ -12,7 +12,8 @@ import type { LimitingFactor } from '../../simulation/physiology'
 import type { SpeciesId } from '../../simulation/species'
 import { useModeStore } from '../../stores/modeStore'
 import { usePlantViewStore } from '../../stores/plantViewStore'
-import { useSimStore, type WeatherState } from '../../stores/simStore'
+import { useSimStore } from '../../stores/simStore'
+import type { WeatherState } from '../../simulation/weather'
 import { useTimeStore } from '../../stores/timeStore'
 import type { PlantLessonId } from './lessonList'
 

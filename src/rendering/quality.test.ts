@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BED_DETAIL, HERO_DETAIL } from '../components/plant/PlantLayers'
+import { BED_DETAIL, HERO_DETAIL } from '../modes/plant/drawing/PlantLayers'
 import { MAX_DROPS, useQualityStore } from '../stores/qualityStore'
 import { DOWNGRADE_AFTER, UPGRADE_AFTER } from './lod/adaptiveLod'
 import { QUALITY, QUALITY_TIERS, qualityDetail, qualityFromSearch } from './quality'

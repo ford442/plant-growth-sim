@@ -1,0 +1,135 @@
+/*
+ * Gem mode only: imported by GemMode.tsx, so it travels in that mode's chunk and loads after App.css
+ * and layout.css. The mode's accent colours and the classes it shares with parasite mode are in App.css,
+ * and every rule with a breakpoint is in layout.css, whose selectors have to outrank these.
+ */
+
+/* Faceted gem glyph for the gemstone selector */
+.gem-glyph {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%);
+  box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.6);
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.25));
+}
+
+.mode-gem .header {
+  background: linear-gradient(180deg, #13111c 0%, #0d0c14 100%);
+  border-bottom-color: #231f33;
+}
+.mode-gem .logo h1 { color: #f4f0ff; }
+.mode-gem .subtitle { color: #8a80a6; }
+.mode-gem .mode-switch { background: #0e0d16; border-color: #2a2540; }
+.mode-gem .mode-btn { color: #857ca3; }
+.mode-gem .mode-btn:hover { color: #d9d0f5; }
+.mode-gem .mode-btn.active { background: #1c1830; }
+.mode-gem .species-btn { background: #12101b; border-color: #262139; color: #a99fcc; }
+.mode-gem .species-btn:hover { background: #1b1828; border-color: #3a3356; color: #e2dcff; }
+.mode-gem .species-btn.active { background: #221d38; color: #f1ecff; }
+.mode-gem .scale-tab { color: #857ca3; }
+.mode-gem .scale-tab:hover { color: #cfc6ee; background: #141221; }
+.mode-gem .scale-tab.active { background: #1a1730; border-color: #3a3356; }
+.mode-gem .viewport { background: #050409; }
+.mode-gem .hud-item { background: rgba(14, 12, 22, 0.75); border-color: #262139; }
+.mode-gem .hud-item .label { color: #7a7098; }
+.mode-gem .hud-item .value { color: #ddd6f5; }
+.mode-gem .sidebar { background: #0d0c14; border-left-color: #1f1b2d; }
+.mode-gem .panel { background: #110f1a; border-color: #262139; }
+.mode-gem .panel h3 { color: #b8aee0; }
+.mode-gem .control label { color: #a99fcc; }
+.mode-gem .control .val { color: #e2dcff; }
+.mode-gem .control input[type='range'] { background: #241f36; }
+.mode-gem .control input[type='range']::-webkit-slider-thumb { border-color: #0e0c16; }
+.mode-gem .btn { background: #1a1728; border-color: #3a3356; color: #cfc6ee; }
+.mode-gem .btn:hover { background: #241f38; color: #f1ecff; }
+.mode-gem .btn.primary { background: #221d38; border-color: var(--accent); color: var(--accent); }
+.mode-gem .stat { background: #0d0b15; }
+.mode-gem .stat-label, .mode-gem .status-label { color: #7a7098; }
+.mode-gem .stat-value { color: #e2dcff; }
+.mode-gem .status-bar { border-top-color: #231f33; }
+.mode-gem .bar-track { background: #231f33; }
+.mode-gem .footer { background: #0a0910; border-top-color: #1f1b2d; color: #5f5880; }
+
+/* ------------------------------------------------------------------------ */
+/* Geology panel                                                            */
+/* ------------------------------------------------------------------------ */
+.phase-diagram {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.2rem 0 0.4rem;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.pd-bg { fill: #0b0a12; stroke: #2a2540; }
+.pd-grid { stroke: #ffffff10; stroke-width: 0.5; }
+.pd-tick { fill: #6f6790; font-size: 7px; font-variant-numeric: tabular-nums; }
+.pd-axis { fill: #8a80a6; font-size: 7.5px; }
+.pd-boundary { fill: none; stroke: #f2f0ff; stroke-width: 1; opacity: 0.75; }
+.pd-label { fill: #f2f0ff; font-size: 7px; opacity: 0.85; }
+.pd-point { fill: var(--accent); stroke: #0b0a12; stroke-width: 1.5; }
+.pd-point-halo { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0.45; }
+
+.gem-mode { font-size: 0.68rem; color: #a99fcc; margin-top: 0.15rem; }
+.reset-conditions { width: 100%; margin-top: 0.6rem; font-size: 0.7rem; }
+
+.habit-bar { height: 5px; background: #231f33; border-radius: 3px; overflow: hidden; }
+.habit-bar span { display: block; height: 100%; border-radius: 3px; transition: width 0.3s ease; }
+.toggle-row { display: flex; gap: 0.9rem; flex-wrap: wrap; padding-top: 0.4rem; border-top: 1px solid #231f33; }
+
+.lattice-legend { border-top: 1px solid #231f33; padding-top: 0.5rem; }
+.legend-items { display: flex; flex-wrap: wrap; gap: 0.35rem 0.7rem; margin: 0.4rem 0 0.6rem; font-size: 0.7rem; color: #cfc6ee; }
+.legend-item { display: flex; align-items: center; gap: 0.3rem; }
+.legend-item .dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.35); }
+.legend-item .dot.ghost { background: transparent; border: 1px dashed #ff5577; box-shadow: none; }
+
+/* ------------------------------------------------------------------------ */
+/* Lapidary: the cut panel and its grading card                              */
+/* ------------------------------------------------------------------------ */
+.cut-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; margin-bottom: 0.6rem; }
+.cut-picker .btn { padding: 0.4rem 0.2rem; font-size: 0.7rem; }
+.cut-panel > .btn-row { margin-bottom: 0.5rem; }
+.cut-wide { width: 100%; font-size: 0.72rem; }
+.cut-wide:disabled { opacity: 0.45; cursor: default; }
+.cut-panel .small { margin-top: 0.35rem; }
+.grading-card {
+  margin-top: 0.8rem;
+  padding: 0.7rem;
+  background: #0d0b15;
+  border: 1px solid #3a3356;
+  border-radius: 8px;
+}
+.grading-title { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; font-size: 0.9rem; font-weight: 600; color: #f1ecff; }
+.grading-title .swatch { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #ffffff30; }
+.grading-title small { display: block; margin-top: 0.1rem; font-size: 0.68rem; font-weight: 400; color: #a99fcc; }
+.grade-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.6rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid #231f33;
+}
+.grade-label { font-size: 0.7rem; color: #a99fcc; }
+.grade-word { font-size: 0.8rem; font-weight: 600; color: #f1ecff; text-align: right; }
+.grade-why { grid-column: 1 / -1; font-size: 0.66rem; line-height: 1.4; color: #8a80a6; }
+.cut-light { padding-top: 0.2rem; }
+
+/* 3D overlay labels (drei <Html>) */
+.face-label {
+  font-size: 10px;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border: 1px solid;
+  border-radius: 4px;
+  background: rgba(8, 7, 13, 0.78);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.axis-label {
+  font-size: 11px;
+  font-style: italic;
+  color: #9aa7ff;
+  pointer-events: none;
+}
