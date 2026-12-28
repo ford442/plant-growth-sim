@@ -14,8 +14,12 @@ import { VitePWA } from 'vite-plugin-pwa'
  * - `vendor-react` is React plus `zustand` (the app's stores and R3F's both need it).
  * - `vendor-r3f` is React Three Fiber, drei and what they bring.
  * - `gem-tracing` is lazy: three-mesh-bvh and drei's ray-traced gem material, which only gem mode
- *   imports. Named here because drei's index mentions both, and a manual chunk takes its modules'
- *   dependencies with it: `vendor-r3f` would otherwise carry them into the first load.
+ *   imports. Named here because drei's index mentions both: without a group of their own they would
+ *   go into `vendor-r3f`, and so into the first load.
+ *
+ * These are Rolldown `codeSplitting` groups. A group takes only the modules its test matches
+ * (`includeDependenciesRecursively: false` below): with the default, `gem-tracing` takes the three
+ * build it imports along with it, and `vendor-three` disappears into a chunk the first load needs.
  */
 const VENDOR_CHUNKS: { chunk: string; test: RegExp }[] = [
   { chunk: 'gem-tracing', test: /\/node_modules\/(three-mesh-bvh\/|@react-three\/drei\/(core|materials)\/MeshRefractionMaterial)/ },
@@ -89,12 +93,21 @@ export default defineConfig({
     target: 'esnext', // Intentional bundle target, independent of TypeScript's ES2022 target.
     // Deliberately above Vite's 500 kB default. `vendor-three` (~750 kB) and the opt-in
     // `three.webgpu` (~715 kB) are one three.js build each and cannot be split further; they are
-    // cached across deploys (see VENDOR_CHUNKS). Every chunk of our own code is well under 500 kB
-    // (entry ~175 kB), so the limit still catches a mode or a dependency that grows into a monolith.
+    // cached across deploys (see VENDOR_CHUNKS). Every other chunk is well under 500 kB (entry
+    // ~350 kB), so the limit still catches a mode or a dependency that grows into a monolith.
     chunkSizeWarningLimit: 800,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: (id) => VENDOR_CHUNKS.find((v) => v.test.test(id))?.chunk,
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            // a module goes to the first group of the highest priority that matches it
+            ...VENDOR_CHUNKS.map(({ chunk, test }) => ({ name: chunk, test, priority: 1 })),
+            // everything else the page starts with, in the entry chunk. Left alone, Rolldown puts each
+            // module that a lazy mode also imports into a small file of its own
+            { name: 'index', tags: ['$initial'] },
+          ],
+        },
       },
     },
   },

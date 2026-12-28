@@ -4,7 +4,7 @@
  * until something in it changes.
  */
 
-import * as crystal from '../CrystalGrowth'
+import { growthLaw as crystalGrowthLaw, rand as crystalRand } from '../CrystalGrowth'
 import * as grid from './grid'
 import type { SoilMineral } from './profiles'
 import * as buffers from './scratch'
@@ -14,7 +14,10 @@ import type { SoilWork } from './work'
 
 // Bound to locals: under a module transform that reads imports as live properties (Vite's, which the
 // tests and benchmarks run on) an import used inside a per-cell loop costs a property read each time.
-const { growthLaw, rand } = crystal
+// Named imports here, not a namespace to destructure: Rolldown keeps every export of a destructured
+// namespace, which put the whole crystal model and the gem presets into the sim worker.
+const growthLaw = crystalGrowthLaw
+const rand = crystalRand
 const { cellIndex, SOIL_COLS } = grid
 const { conc, MINERALS } = solution
 const { scratch } = buffers

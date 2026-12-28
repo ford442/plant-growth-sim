@@ -22,6 +22,8 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
     '/',
     'assets/index.css',
     'assets/index.js',
+    // Rolldown's module helpers: it always gives them a chunk of their own when there are manual groups
+    'assets/rolldown-runtime.js',
     // the plant session runs off the page (issue #71); the soil kernels load after it
     'assets/sim.worker.js',
     ...(WASM_KERNEL ? ['assets/soil_kernel.js'] : []),

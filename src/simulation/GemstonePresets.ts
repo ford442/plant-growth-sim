@@ -549,7 +549,8 @@ export const GEMSTONE_PRESETS: Record<GemstoneId, GemstoneDef> = {
   },
 }
 
-export const GEMSTONE_IDS = Object.keys(GEMSTONE_PRESETS) as GemstoneId[]
+// pure: Rolldown would otherwise keep the call, and the presets it reads, in bundles that use neither
+export const GEMSTONE_IDS = /* @__PURE__ */ Object.keys(GEMSTONE_PRESETS) as GemstoneId[]
 
 /** Slider ranges for the geology panel. */
 export const GEOLOGY_RANGES = {
