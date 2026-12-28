@@ -47,7 +47,9 @@ export function startSimWorker(search: string = window.location.search, create: 
   const soil = parseSoilChoice(params)
   if (params.get('worker') === 'off') return onPage(soil, null)
 
-  // shared memory needs COOP / COEP headers, which GitHub Pages cannot send (docs/design/sim-worker.md)
+  // Shared memory needs a cross-origin isolated page, so COOP / COEP response headers. GitHub Pages
+  // cannot send them: on the published site this is never taken and every frame is transferred. It is
+  // kept for a host that can, and runs only in `simWorker.test.ts` (docs/design/sim-worker.md §3)
   const shared = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' ? createSharedFrames(frameLength(POPULATION_CAP)) : null
   useSimStatusStore.setState({ where: 'starting', shared: shared !== null, note: null })
   started = new Promise((resolve) => (settle = resolve))

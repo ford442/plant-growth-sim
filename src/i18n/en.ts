@@ -65,6 +65,7 @@ export const en = {
     startLabel: (title: string) => `Start lesson: ${title}`,
     starting: 'Starting…',
     failed: 'The lesson could not be loaded.',
+    unknownLink: 'There is no lesson by that name. The list is in the sidebar.',
     step: (n: number, of: number) => `Step ${n} of ${of}`,
     done: '✓ Done',
     waiting: 'Waiting for it to happen…',

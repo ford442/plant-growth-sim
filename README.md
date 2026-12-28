@@ -3,7 +3,16 @@
 **Interactive multi-scale simulation of flower and tree growth**  
 Visualize realistic growth patterns, cellular processes, root water uptake, and environmental interactions (weather, temperature, light, humidity).
 
-Live demo will be at: `https://ford442.github.io/plant-growth-sim` (or custom domain later)
+**Try it: <https://ford442.github.io/plant-growth-sim/>**
+
+- [A shared garden](https://ford442.github.io/plant-growth-sim/?s=r.Zc9NasNADAXgu7y1GsYmDe2covvSxdSWE5X5MSNNQgi-e5lAAyU7IdB7n25YSk3B4LHGkC2G75fKk6wMwpmrSsnwA-GntJpDhL-hVDlK7pOuPAkrPLTlJZYLVxC0SPyoZZHI8IglJBAuHOzEtV8Zp5VrsFYZfhwJp5ZkFrvCu92BEOV4sj6_vRLWu0Ys2F3iCBfJM_ywGzfCFCUF456aQm7dt4SofL9T7m_9tfWHyrIomz4h3D_DQzA81Q-P-o2gzDP86MaD27uBMIcr_LsjHJt2_0bgqehVjRO81cZ9c-bcBZ9fPcF4Vfj9m3PbLw): a share link that re-grows 100 days from their seeds, to a sunflower in flower on 10 July
+- [A guided lesson](https://ford442.github.io/plant-growth-sim/?lesson=liebig): “Liebig’s barrel”, what limits growth
+
+Every push to `main` publishes, after the checks and browser tests pass. On the published site the **Renderer** panel reads:
+
+> Simulation in a worker (transferred frames), soil kernel: wasm.
+
+The simulation runs off the page, its frames are copied rather than shared (GitHub Pages cannot send the headers shared memory needs; see [`docs/design/sim-worker.md`](docs/design/sim-worker.md)), and the soil is stepped by the C++ kernel. With `?renderer=webgpu` on a real GPU the kernel reads `webgpu`.
 
 ## Vision
 
@@ -55,6 +64,7 @@ how anything grows.
 - **Why?** under each readout says what is holding growth back right now, what is happening to the crystal, or what the host and parasite are doing
 - **Glossary and references:** underlined terms define themselves; **References** in the footer lists the sources ([`docs/research/sources.md`](docs/research/sources.md))
 - **Keyboard:** Space plays and pauses, `[` `]` change speed, number keys switch views, `?` lists them all and offers colour-safe palettes. Reduced-motion settings are respected, and a status line reads the state to screen readers
+- **Links:** `?lesson=` with `liebig`, `soilWater`, `rings`, `inclusions`, `latency` or `lytic` opens on that lesson; **🔗 Share** in any sidebar copies a link to the garden as it is
 - **Offline:** the app is installable, and plant mode works with no network after one visit. A mode's own code is kept the first time you open it
 - **Phones and tablets:** on a narrow screen the view sits on top and the controls in a sheet under it, the pickers scroll sideways, and the sliders and buttons are sized for a thumb
 - The interface text is a typed catalogue (`src/i18n/`), English only so far
@@ -257,9 +267,10 @@ npm run dev     # Vite dev server
 npm run lint
 npm test        # pure simulation and app logic, in node
 npm run e2e     # the built app in headless Chromium (first: npx playwright install chromium)
+E2E_BASE_URL=https://ford442.github.io/plant-growth-sim/ npx playwright test network offline publish --project=desktop   # the published site
 ```
 
-Address switches: `?renderer=webgpu`, `?quality=low|medium|high` (pins render quality, which otherwise follows the frame rate), `?lod=low|medium|high|ultra`, `?debug=1` (frame statistics), `?fresh` (a new session). A paused scene stops rendering until you touch it.
+Address switches: `?renderer=webgpu`, `?quality=low|medium|high` (pins render quality, which otherwise follows the frame rate), `?lod=low|medium|high|ultra`, `?debug=1` (frame statistics), `?fresh` (a new session), `?lesson=<id>` (open on a lesson). A paused scene stops rendering until you touch it.
 
 ## Roadmap (high level)
 
