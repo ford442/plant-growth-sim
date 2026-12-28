@@ -1,6 +1,6 @@
 /**
- * What every browser test shares: the page must log no error and ask nothing of another
- * origin (both are checked after each test), and helpers to drive the app.
+ * What every browser test shares: the page must log no error and no three.js deprecation warning,
+ * and ask nothing of another origin (all checked after each test), and helpers to drive the app.
  */
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +19,7 @@ export const test = base.extend<{ clean: void }>({
       context.on('weberror', (e) => problems.push(`pageerror: ${e.error().message}`))
       context.on('console', (message) => {
         if (message.type() === 'error') problems.push(`console.error: ${message.text()}`)
+        if (message.type() === 'warning' && /^THREE\..*deprecat/i.test(message.text())) problems.push(`console.warn: ${message.text()}`)
       })
       await use()
       expect(problems).toEqual([])

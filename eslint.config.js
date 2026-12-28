@@ -25,6 +25,14 @@ export default tseslint.config(
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // its deprecation warning is filtered out (rendering/threeConsole.ts), so lint has to say it
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Clock'], NewExpression[callee.property.name='Clock']",
+          message: 'THREE.Clock is deprecated: use THREE.Timer.',
+        },
+      ],
     },
   },
   {
