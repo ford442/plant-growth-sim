@@ -86,6 +86,26 @@ describe('PlantLayers', () => {
     expect(inside).toBeGreaterThan(0)
   })
 
+  it('culls the same boughs for a camera with reversed depth', () => {
+    const { world, layers, view, look, top, camera } = rig()
+    const count = () => {
+      look([0, top * 0.9, 0.8], [0, top * 0.9, 0])
+      layers.update(view, world, FULL)
+      return layers.branches.count
+    }
+    const usual = count()
+    // what either renderer does to a camera the first time it draws with one
+    ;(camera as unknown as { _reversedDepth: boolean })._reversedDepth = true
+    camera.updateProjectionMatrix()
+    expect(count()).toBe(usual)
+    // and past the far plane there is nothing: read the usual way, a reversed projection has none
+    camera.far = 0.5
+    camera.updateProjectionMatrix()
+    look([0, top / 2, 9], [0, top / 2, 0])
+    layers.update(view, world, FULL)
+    expect(layers.branches.visible).toBe(false)
+  })
+
   it('hides a plant that is behind the camera, shadow and all, and brings it back', () => {
     const { plant, world, layers, view, look, top } = rig()
     look([0, top / 2, 9], [0, top / 2, 20])

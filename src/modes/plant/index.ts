@@ -2,7 +2,17 @@ import { SCALE_CAMERA, type ViewScale } from '../../simulation/scales'
 import { defineMode } from '../types'
 import { Scene, Selector, Sidebar, ViewportOverlay } from './PlantMode'
 import { PLANT_TABS } from './tabs'
+import type { PostSpec } from '../../rendering/post/settings'
 import { m } from '../../i18n'
+
+/** Stems meet the ground, leaves meet stems. The section and the soil slice are drawings: nothing in them is shaded. */
+const POST: Record<ViewScale, PostSpec | null> = {
+  macro: { ao: { radius: 0.2, strength: 0.45 } },
+  garden: { ao: { radius: 0.2, strength: 0.45 } },
+  architecture: { ao: { radius: 0.25, strength: 0.4 } },
+  cellular: null,
+  roots: null,
+}
 
 /** Plant mode: eager. It is what the page opens on, so its components are in the main chunk. */
 export const plantMode = defineMode<ViewScale>({
@@ -28,6 +38,7 @@ export const plantMode = defineMode<ViewScale>({
   background: '#0a0f0a',
   fog: { near: 12, far: 35 },
   environment: { file: 'forest_slope_1k.hdr' },
+  postFor: (scale) => POST[scale],
 
   preload: () => {},
 })

@@ -14,6 +14,8 @@ import { useLapidaryStore, type CutStone } from '../../../stores/lapidaryStore'
 import { useQualityStore } from '../../../stores/qualityStore'
 import { Phantoms } from '../Phantoms'
 import { createStarInputs, orientStar } from '../asterism'
+import { glowLevel } from '../../../simulation/GemOptics'
+import { gemGlow } from '../gemGlow'
 import { useGemMaterial } from '../useGemMaterial'
 import { cutEdges, cutGeometry } from './cutGeometry'
 import { stonePose, type StonePose } from './pose'
@@ -163,6 +165,7 @@ function Stone({ stone, def, phantoms }: { stone: CutStone; def: GemstoneDef; ph
     lampBead.current?.position.copy(CENTRE).addScaledVector(direction, 5)
 
     const { appearance } = grade
+    gemGlow.current = glowLevel(appearance)
     const cubed = (scene.environment as THREE.CubeTexture | null)?.isCubeTexture ? scene.environment : null
     if ((cubed !== null) !== hasEnvironment) setHasEnvironment(cubed !== null)
     const drawn = traced && cubed ? traced.material : physical.material

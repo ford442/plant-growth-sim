@@ -14,7 +14,7 @@ still defaults to the classic `WebGLRenderer`; nothing changes unless you ask.
   backend (TSL compiles to GLSL). Module fails to load → plain `WebGLRenderer`.
   Leaf chunk fails to load → the ordinary `meshStandardMaterial` stays.
 - Plant and gem modes honour the opt-in. Parasite always stays on WebGL
-  (`NODE_READY_MODES` in `src/rendering/rendererPreference.ts`).
+  (`NODE_READY_MODES` in `src/rendering/rendererPreference.ts`; why: `rendering-pipeline.md` §6).
 - Gem mode (#15): gems are shaded by a TSL `MeshPhysicalNodeMaterial`
   (`src/components/gem/tsl/gemNodeMaterial.ts`) — see §4b.
 
@@ -22,8 +22,8 @@ still defaults to the classic `WebGLRenderer`; nothing changes unless you ask.
 
 | Piece | Version | WebGPU / TSL status |
 | --- | --- | --- |
-| `three` | 0.186.1 | `WebGPURenderer` and TSL ship in core as the `three/webgpu` and `three/tsl` subpaths. `MeshSSSNodeMaterial` (translucency) is included. `tslFn` is gone — use `Fn`. |
-| `@types/three` | 0.186.0 | Types the `three/webgpu` and `three/tsl` subpaths; the whole TSL material type-checks under `strict`. |
+| `three` | 0.188.0 | `WebGPURenderer` and TSL ship in core as the `three/webgpu` and `three/tsl` subpaths. `MeshSSSNodeMaterial` (translucency) is included. `tslFn` is gone — use `Fn`. |
+| `@types/three` | 0.188.0 | Types the `three/webgpu` and `three/tsl` subpaths; the whole TSL material type-checks under `strict`. |
 | `@react-three/fiber` | 9.8.2 | `gl` may be an **async factory**; it must `await renderer.init()` before returning (ours does). R3F owns a factory-built renderer and disposes it on unmount, including `WebGPURenderer`'s async `dispose()`. |
 | `@react-three/drei` | 10.7.9 | `<Environment>` works under `WebGPURenderer` on the WebGL2 backend (lit surfaces matched the WebGL render to within 1/255). Not checked on a native WebGPU device. |
 | `vite` | 6.x | `three/webgpu` is already split into a lazy chunk. In **dev**, the first time `three/tsl` is requested Vite re-optimises dependencies and reloads the page once; later loads are clean. |
@@ -204,11 +204,14 @@ native WebGPU backend was never exercised.
 | WebGPU chunk blocked → falls back to `WebGLRenderer` | ✅ renders identically to the default |
 | Leaf chunk blocked → standard leaves stay | ✅ warning logged |
 | Native WebGPU device: WGSL output, UBO-instancing path, device disposal | ❌ **not tested** |
-| Frame-rate cost | ❌ **not measured** (software rasteriser: ~12 vs ~60 FPS says nothing about real GPUs) |
+| Reversed depth on the WebGL2 node backend; log depth without `EXT_clip_control` | ✅ plant and gem views, `e2e/depth.spec.ts` |
+| Post pass (three's SSAO and bloom nodes) on the WebGL2 node backend | ✅ runs without warnings, `e2e/post.spec.ts`; strengths matched to the classic pass by eye |
+| Parasite views | ⚠️ walked: the cyst wall is not drawn, translucent layers differ (`rendering-pipeline.md` §6) |
+| Frame-rate cost | ❌ **not measured** (software rasteriser: ~12 vs ~60 FPS says nothing about real GPUs). `bench/frames.html` times the classic renderer; `rendering-pipeline.md` §5 |
 
 ## 7. Known differences and gotchas
 
-- **Scene background is tone-mapped under `WebGPURenderer`.** R3F's ACES tone
+- **Scene background is tone-mapped under `WebGPURenderer`.** The tone
   mapping makes three render through an intermediate target, and its output pass
   also tone-maps the clear colour, so `#0a0f0a` shows as ~(1,2,1) instead of
   (10,15,10). Objects and fog are unaffected. If it matters, set a background
@@ -239,5 +242,5 @@ native WebGPU backend was never exercised.
 - Better leaf silhouette (alpha-masked from `uv()`) and instanced-leaf meshes (AGENTS.md #2).
 - Rain droplets. ~~A stem/bark material~~ done (§4c); next: wet bark.
 - ~~Gem optical materials (IOR, dispersion — #15)~~ done (§4b). ~~Per-ray pleochroism, asterism~~ done (#75). Next: a traced cut stone on the node renderer; the classic one uses drei's `MeshRefractionMaterial` (GLSL only), so zoning seen through the stone is classic only.
-- The parasite pellicle / cyst wall (#3) is the next TSL consumer; it must first pass §8.
+- The parasite cyst wall is the next TSL consumer: without it the mode cannot pass §8 (`rendering-pipeline.md` §6).
 - Default to WebGPU only after §6's unverified rows are verified on hardware.

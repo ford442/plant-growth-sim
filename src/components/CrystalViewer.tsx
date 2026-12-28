@@ -8,11 +8,12 @@ import { useTimeStore } from '../stores/timeStore'
 import { GEMSTONE_PRESETS, type GemstoneDef, type SubstrateKind } from '../simulation/GemstonePresets'
 import { GEODE_RADIUS, KIMBERLITE_CENTER, KIMBERLITE_RADIUS, PLATE_RADIUS, specimenPolyhedron } from '../simulation/CrystalGrowth'
 import { familyLabelAnchors, polyhedronEdges, polyhedronExtents, type Vec3 } from '../simulation/CrystalHabit'
-import { HABIT_TAU, easeHabit, gemAppearance, relaxFrost, type HabitPose } from '../simulation/GemOptics'
+import { HABIT_TAU, easeHabit, gemAppearance, glowLevel, relaxFrost, type HabitPose } from '../simulation/GemOptics'
 import { lerpColor } from '../simulation/color'
 import { CutView } from './gem/cut/CutView'
 import { HabitGeometry } from './gem/habitGeometry'
 import { Phantoms } from './gem/Phantoms'
+import { gemGlow } from './gem/gemGlow'
 import { useGemMaterial } from './gem/useGemMaterial'
 import { LatticeView } from './LatticeView'
 import { GEM_SCALE_CAMERA, type GemViewScale } from '../simulation/scales'
@@ -52,6 +53,7 @@ function useSpecimen(def: GemstoneDef, axes?: THREE.InstancedBufferAttribute) {
     const target: HabitPose = { h: crystal.h, radius: crystal.nuclei[0].radius, age: crystal.age }
     st.pose = easeHabit(st.pose, target, dt, HABIT_TAU, st.buf)
     const a = gemAppearance(def, crystal, geology)
+    gemGlow.current = faceIndexing ? 0 : glowLevel(a)
     st.frost = relaxFrost(st.frost, a.frostTarget, useTimeStore.getState().isPlaying ? dt : 0)
     // the TSL material works the pleochroism out per ray; the classic one has it in the vertex colours
     habit.update(st.pose.h, st.pose.radius, faceIndexing ? { mode: 'family' } : { mode: 'pleo', alongC: a.alongC, acrossC: a.acrossC })

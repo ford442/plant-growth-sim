@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildPolyhedron, familyPlanes, polyhedronVolume, symmetryOrbit, millerToNormal } from './CrystalHabit'
 import { createCrystalState, specimenPolyhedron, stepCrystal, type CrystalState } from './CrystalGrowth'
 import {
+  glowLevel,
+  incandescenceOf,
   blackbodyColor,
   chroma,
   easeHabit,
@@ -175,6 +177,15 @@ describe('gemAppearance', () => {
     const frozen = JSON.stringify(s)
     gemAppearance(GEMSTONE_PRESETS.amethyst, s, env)
     expect(JSON.stringify(s)).toBe(frozen)
+  })
+})
+
+describe('glowLevel', () => {
+  it('is what a stone gives off, not what it reflects', () => {
+    expect(glowLevel({ fluorescence: 0, incandescence: 0 })).toBe(0)
+    expect(glowLevel({ fluorescence: 0.35, incandescence: 0 })).toBeCloseTo(0.35)
+    expect(glowLevel({ fluorescence: 0, incandescence: incandescenceOf(1600) })).toBeCloseTo(1)
+    expect(glowLevel({ fluorescence: 1, incandescence: incandescenceOf(1600) })).toBe(1)
   })
 })
 

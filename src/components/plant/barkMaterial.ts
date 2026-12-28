@@ -54,6 +54,8 @@ function barkNormalMap(): THREE.DataTexture {
   ridges.magFilter = THREE.LinearFilter
   ridges.minFilter = THREE.LinearMipmapLinearFilter
   ridges.generateMipmaps = true
+  // a trunk is mostly seen at a glancing angle, where trilinear alone blurs the ridges flat
+  ridges.anisotropy = 8 // three lowers it to what the device has
   ridges.needsUpdate = true
   return ridges
 }
@@ -64,6 +66,9 @@ function patch(source: string, chunk: string, replacement: string): string {
   return source.replace(chunk, replacement)
 }
 
+/** The cylinder narrows toward its end before the instance matrix places it. */
+const NARROW = 'transformed.xz *= mix(1.0, taper, position.y);'
+
 /**
  * `MeshStandardMaterial` with three additions: the cylinder narrows by `taper`, the colour
  * ramps from twig to stem by `girth`, and the bark's normal map fades in with it. The map
@@ -71,7 +76,8 @@ function patch(source: string, chunk: string, replacement: string): string {
  * the same size on a trunk as on a bough and carries on across segments.
  *
  * The shadow pass keeps three's own depth material, so a shadow is cast by the untapered
- * cylinder. Only the ground receives it, where the difference is under a shadow texel.
+ * cylinder. While only the ground receives it the difference is under a shadow texel; a plant
+ * that receives its own shadows needs {@link createBarkDepthMaterial}.
  */
 export function createBarkMaterial(colors: PlantColors): BarkMaterial {
   const twig = { value: new THREE.Color(colors.twig) }
@@ -95,7 +101,7 @@ export function createBarkMaterial(colors: PlantColors): BarkMaterial {
       // a cone's side faces up its own slope; the caps (normal ±y) stay flat
       objectNormal.y += (1.0 - taper) * (1.0 - abs(objectNormal.y));`)
     vs = patch(vs, '#include <begin_vertex>', `#include <begin_vertex>
-      transformed.xz *= mix(1.0, taper, position.y);`)
+      ${NARROW}`)
     let fs = patch(shader.fragmentShader, '#include <common>', `#include <common>
       uniform vec3 uTwig;
       varying float vWood;`)
@@ -114,4 +120,21 @@ export function createBarkMaterial(colors: PlantColors): BarkMaterial {
     },
     dispose: () => material.dispose(),
   }
+}
+
+/**
+ * The bark's caster with the taper in it (classic renderer: `mesh.customDepthMaterial`), for a
+ * plant that receives shadows. Without it every narrowing branch stands in the shadow of its own
+ * untapered cylinder. The node renderer casts with the bark's own `positionNode`.
+ */
+export function createBarkDepthMaterial(): THREE.MeshDepthMaterial {
+  const material = new THREE.MeshDepthMaterial({ name: 'bark-shadow' })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = patch(shader.vertexShader, '#include <common>', `#include <common>
+      attribute float taper;`)
+    shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', `#include <begin_vertex>
+      ${NARROW}`)
+  }
+  material.customProgramCacheKey = () => 'plant-bark-shadow'
+  return material
 }

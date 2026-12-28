@@ -20,7 +20,7 @@ export const RENDERER_PARAM = 'renderer'
 export const NODE_READY_MODES: Record<SimMode, boolean> = {
   plant: true,
   gem: true, // walked: formation / crystal / lattice, face indexing, all six gems (webgpu-tsl.md §8)
-  parasite: false, // not yet checked
+  parasite: false, // the cyst wall is a ShaderMaterial, which it cannot draw: docs/design/rendering-pipeline.md §6
 }
 
 export function parseRendererPreference(search: string): RendererBackend {
