@@ -110,7 +110,7 @@ function drawCell(
   // 1 at the clipped edge, 0 once the cell is well inside the lens
   const fade = 1 - smoothstep(left, left + FADE_UM, mid)
 
-  let wallFrac = 0.1
+  let wallFrac: number
   let living = 0
   let round = false
   let nucleusSize = 0 // fraction of the lumen's short side
