@@ -174,7 +174,10 @@ describe('the first load (static imports from main.tsx)', () => {
       'src/modes/parasite/ParasiteMode.tsx',
       'src/modes/parasite/runtime.ts',
       'src/modes/parasite/ParasiteViewer.tsx',
-      'src/modes/parasite/ParasitePanels.tsx',
+      'src/modes/parasite/HostPanel.tsx',
+      'src/modes/parasite/ObjectivePanel.tsx',
+      'src/modes/parasite/ParasiteInfoPanel.tsx',
+      'src/modes/parasite/ViewportHint.tsx',
       'src/stores/parasiteStore.ts',
       'src/stores/lyticStore.ts',
       // the behavioural layer and the Field view (issue #76)
