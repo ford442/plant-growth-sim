@@ -83,8 +83,10 @@ export default defineConfig({
     port: 5173,
     open: true,
   },
-  // the soil kernel's wasm module is loaded inside the sim worker, as its own chunk
-  worker: { format: 'es' },
+  // the soil kernel's wasm module is loaded inside the sim worker, as its own chunk. Vite 8 leaves
+  // `/* @__PURE__ */` notes in a worker's output but not in the page's; dropping them keeps the
+  // kernel chunk the two builds share byte for byte the same file, fetched and precached once
+  worker: { format: 'es', rolldownOptions: { output: { comments: { annotation: false } } } },
   test: {
     // long simulated runs share the cores (the golden garden alone holds one for ~20 s)
     testTimeout: 20_000,
