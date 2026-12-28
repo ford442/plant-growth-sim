@@ -34,6 +34,8 @@ const VERTEX_PATCHES: readonly Patch[] = [
 ]
 
 const FRAGMENT_PATCHES: readonly Patch[] = [
+  // for environments that are not cubes, which this one always is; three dropped the chunk in r188
+  ['#include <cube_uv_reflection_fragment>', ''],
   [
     'float fresnelFunc(',
     /* glsl */ `
@@ -160,10 +162,6 @@ export class TracedGemMaterial {
     m.defines = {
       ENVMAP_TYPE_CUBEM: '',
       CHROMATIC_ABERRATIONS: '',
-      // only read by the chunk drei includes for environments that are not cubes
-      CUBEUV_TEXEL_WIDTH: '1.0',
-      CUBEUV_TEXEL_HEIGHT: '1.0',
-      CUBEUV_MAX_MIP: '1.0',
     }
     m.bvh = this.bvh
     this.material = m
