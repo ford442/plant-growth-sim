@@ -402,7 +402,7 @@ src/simulation/parasite/
   hostImmunity.ts    # IRG, ROS, IL-12, M2 polarization
   lifeCycleGraph.ts  # stage transitions + host types
 src/stores/parasiteStore.ts  # parallel to simStore; pure state
-src/components/ParasiteViewer.tsx  # multi-scale views
+src/modes/parasite/ParasiteViewer.tsx  # multi-scale views
 ```
 
 Keep simulation **pure** (no Three.js in stores), matching plant / gem conventions.

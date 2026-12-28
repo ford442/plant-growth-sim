@@ -1,7 +1,7 @@
 /**
  * The cyst garden's view-layer model: turns `world.cysts` into instance buffers.
  *
- * Like `soil/waterFlow.ts` and `plant/MorphedPlant.ts` it is a *view* model — no
+ * Like `soil/waterFlow.ts` and `modes/plant/drawing/MorphedPlant.ts` it is a *view* model — no
  * simulation state, no clock of its own (feed it the real frame `dt`), and it
  * never writes to what it reads. It owns every typed array the four instanced
  * meshes draw from, so the component only binds them and sets `count`:

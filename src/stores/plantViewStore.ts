@@ -26,7 +26,7 @@ export interface PlantViewState {
    */
   historyDay: number | null
   setHistoryDay: (day: number | null) => void
-  /** How much of a plant is drawn (`components/plant/plantLod.ts`). */
+  /** How much of a plant is drawn (`modes/plant/drawing/plantLod.ts`). */
   lodTier: LodTier
   /** Step the tier from the measured frame rate; off when `?lod=` pins one. */
   lodAuto: boolean

@@ -9,7 +9,7 @@ arguments below are arguments, not measurements.
 | Depth buffer | `src/rendering/depthBuffer.ts`, `DepthRange.tsx` | Reversed where the device can, logarithmic where it cannot; the near plane follows the camera |
 | Output | `OUTPUT` in `src/rendering/createRenderer.ts` | Khronos Neutral at exposure 1.3, sRGB |
 | Post pass | `src/rendering/post/` | Ambient occlusion and bloom, chosen per view, scaled by the quality tier, absent at `low` |
-| Plant shadows | `src/components/plant/plantShadows.ts` | Plants receive shadows only with `?shadows=plants` |
+| Plant shadows | `src/modes/plant/drawing/plantShadows.ts` | Plants receive shadows only with `?shadows=plants` |
 | Frame-cost bench | `bench/frames.html` | Every view × tier, before and after, as Markdown |
 
 URL switches: `?depth=log`, `?post=off`, `?shadows=plants`, `?quality=low|medium|high`.

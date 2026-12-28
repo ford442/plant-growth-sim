@@ -53,7 +53,7 @@ export type LeafShape = 'ovate' | 'heart' | 'lanceolate' | 'lobed' | 'pinnate'
 /**
  * The leaf of a species: how big, what outline, and how it sits on its twig.
  * Shape fields (`shape`, `aspect`, `fold`, `curl`) build the shared blade mesh
- * (`components/plant/leafGeometry.ts`); `size` and `spread` are applied by the
+ * (`modes/plant/drawing/leafGeometry.ts`); `size` and `spread` are applied by the
  * turtle, so they live in the simulation output rather than in the view.
  */
 export interface LeafSpec {
