@@ -1,5 +1,24 @@
 /** What a load fetches. The fixture already fails any test that leaves the origin. */
+import { gzipSync } from 'node:zlib'
 import { WASM_KERNEL, expect, test } from './fixtures'
+
+/**
+ * Most the scripts `index.html` asks for may weigh together, gzipped. Over it, look at what moved
+ * into the first load before raising it: three 0.188 once added 66 kB of WebGPU code this way, and
+ * only a build warning said so.
+ */
+const FIRST_LOAD_KB = 490
+
+test('the scripts of the first load stay within their budget', async ({ request, baseURL }) => {
+  const html = await (await request.get('./')).text()
+  const scripts = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+\.js)"/g)].map((m) => m[1]!)
+  // the entry, three vendor chunks, Rolldown's helpers and the offline cache's registration
+  expect(scripts.length).toBeGreaterThanOrEqual(5)
+  const sizes: Record<string, number> = {}
+  for (const src of scripts) sizes[src] = Math.round(gzipSync(await (await request.get(new URL(src, baseURL).href)).body()).length / 100) / 10
+  const total = Object.values(sizes).reduce((a, b) => a + b, 0)
+  expect(total, `first-load scripts, kB gzip: ${JSON.stringify(sizes)}`).toBeLessThanOrEqual(FIRST_LOAD_KB)
+})
 
 /** `/assets/index-Ab12_-cd.js` → `assets/index.js`, seen from where the app is served (`root`). */
 const normalise = (url: string, root: string) =>
@@ -30,7 +49,7 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
     'assets/vendor-r3f.js',
     'assets/vendor-react.js',
     'assets/vendor-three.js',
-    'env/forest_slope_1k.hdr',
+    'env/forest_slope_256.hdr',
     // registers the offline cache (which this run blocks; see offline.spec.ts)
     'registerSW.js',
   ])

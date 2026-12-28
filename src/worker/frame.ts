@@ -20,7 +20,8 @@ import { readGardenField, type GardenField, type GardenOverlay } from '../simula
 import type { SoilForcing } from '../simulation/ecosystem/volume'
 import { createIndividual, type Individual } from '../simulation/individual'
 import { PHENO_STAGES, type PhenologyState } from '../simulation/phenology'
-import type { HistoryRecord, PlantJournal } from '../simulation/plantSession'
+import { LIMITING_FACTORS } from '../simulation/physiology'
+import type { DayTally, HistoryRecord, PlantJournal } from '../simulation/plantSession'
 import { focusFields, syncFocus } from '../simulation/plot'
 import { SOIL_CELLS, SOIL_COLS, type SoilNodule, type SoilProfileId, type SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
@@ -56,6 +57,7 @@ const ECO = fields<EcoPlant>()({
   flags: ['ripe'],
 })
 const WEATHER = fields<WeatherState>()({ numbers: ['temperature', 'humidity', 'light', 'precipitation', 'wind'], flags: [] })
+const TODAY = fields<DayTally>()({ numbers: ['steps', 'plantSteps', 'growth', 'brightest'], flags: [] })
 const CLIMATE = fields<ClimateState>()({ numbers: ['seed', 'day', 'gust'], flags: ['manual'] })
 const ECOSYSTEM = fields<EcosystemState>()({ numbers: ['seed', 'tick', 'settled', 'nextId', 'shed', 'births', 'deaths'], flags: [] })
 const FORCING = fields<SoilForcing>()({ numbers: ['rain', 'drying', 'temperature'], flags: [] })
@@ -74,7 +76,7 @@ const sizeOf = (f: { numbers: readonly unknown[]; flags: readonly unknown[] }) =
 const HEAD = 6
 const ROW = sizeOf(PLANT) + 1 + sizeOf(PHENOLOGY) + sizeOf(ECO)
 const FIXED =
-  HEAD + sizeOf(WEATHER) + sizeOf(CLIMATE) + sizeOf(ECOSYSTEM) + sizeOf(FORCING) + sizeOf(SOIL) + 1 + SOIL_FIELDS.length * SOIL_CELLS + SOIL_COLUMNS.length * SOIL_COLS
+  HEAD + sizeOf(WEATHER) + sizeOf(TODAY) + 1 + sizeOf(WEATHER) + sizeOf(CLIMATE) + sizeOf(ECOSYSTEM) + sizeOf(FORCING) + sizeOf(SOIL) + 1 + SOIL_FIELDS.length * SOIL_CELLS + SOIL_COLUMNS.length * SOIL_COLS
 
 /** `Float64`s a frame of this many plants takes. */
 export const frameLength = (plants: number) => FIXED + plants * ROW
@@ -239,6 +241,9 @@ export function writeFrame(out: Float64Array, run: PlantRun): void {
   c.put(plot.findIndex((p) => p.id === run.focusId))
   c.put(eco ? 1 : 0)
   c.write(run.weather, WEATHER)
+  c.write(run.today, TODAY)
+  c.put(LIMITING_FACTORS.indexOf(run.today.limiting))
+  c.write(run.today.weather, WEATHER)
   c.write(run.climate, CLIMATE)
   if (eco) {
     c.write(eco, ECOSYSTEM)
@@ -283,6 +288,10 @@ export function readFrame(was: PlantRun, f: Float64Array, side: Side | null): Pl
   const focusAt = c.take()
   const isEco = c.take() === 1
   const weather = c.read(was.weather, WEATHER)
+  let today = c.read(was.today, TODAY)
+  const limiting = LIMITING_FACTORS[c.take()]
+  const soFar = c.read(today.weather, WEATHER)
+  if (limiting !== today.limiting || soFar !== today.weather) today = { ...today, limiting, weather: soFar }
   const climate = c.read(side?.climate ? { ...was.climate, ...side.climate } : was.climate, CLIMATE)
 
   let ecosystem: EcosystemState | null = null
@@ -332,6 +341,7 @@ export function readFrame(was: PlantRun, f: Float64Array, side: Side | null): Pl
     steps,
     clockAccumulator,
     history,
+    today,
     journal: side?.journal ?? was.journal,
     ecosystem,
   }

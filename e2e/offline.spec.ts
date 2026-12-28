@@ -4,7 +4,12 @@ import { expect, test } from './fixtures'
 test.use({ serviceWorkers: 'allow' })
 
 test('plant mode loads and runs offline', async ({ page, context }) => {
+  // this first page is not yet the service worker's to serve: let it fetch what it wants before the network goes
+  const map = page.waitForResponse(/\/env\/.+\.hdr$/)
   await page.goto('./?fresh')
+  await (await map).finished()
+  await expect(page.getByTestId('sim-status')).toHaveAttribute('data-where', 'worker')
+  await page.waitForLoadState('networkidle')
   await expect(page.locator('canvas')).toBeVisible()
   // the worker has installed, which is after the whole precache is in
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))

@@ -10,6 +10,12 @@ const PORT = 4173
  */
 const LIVE = process.env['E2E_BASE_URL']?.replace(/\/?$/, '/')
 
+/**
+ * `E2E_PREBUILT=1` serves the `dist/` that is there instead of building one: CI builds once and
+ * every shard tests, and `deploy` publishes, that same build.
+ */
+const PREBUILT = !!process.env['E2E_PREBUILT']
+
 /** `responsive.spec.ts` is about small screens: it runs on those, and nothing else does. */
 const SMALL_SCREENS = /responsive\.spec\.ts/
 
@@ -44,8 +50,8 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          // always a fresh build: a test of a stale dist/ would pass for the wrong reason
-          command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+          // otherwise always a fresh build: a test of a stale dist/ would pass for the wrong reason
+          command: `${PREBUILT ? '' : 'npm run build && '}npm run preview -- --port ${PORT} --strictPort`,
           url: `http://localhost:${PORT}`,
           reuseExistingServer: false,
           timeout: 180_000,

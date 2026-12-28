@@ -277,6 +277,8 @@ export const en = {
     height: 'Height',
     biomass: 'Biomass',
     growth: 'Growth',
+    growthTitle: 'Biomass gained per day: the mean of the last whole day while the seasons run (nothing grows at night), the rate right now under hand-set weather',
+    perDay: (n: string) => `${n} /d`,
     days: (n: string) => `${n} d`,
     simplified: 'Architecture simplified',
     simplifiedTitle: (iteration: number, segments: number) => `Drawn at iteration ${iteration} (${segments} segments) to stay interactive`,

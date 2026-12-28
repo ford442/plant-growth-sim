@@ -1,0 +1,2 @@
+# (a small one may hold no zero byte near its start, and git would take it for text)
+*.hdr binary

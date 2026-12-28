@@ -29,7 +29,20 @@ const DEFAULT_ATTRACTION_DAYS = 60
  */
 const DEFAULT_STOMATA = 0.5
 
-export const SNAPSHOT_VERSION = 3
+/**
+ * The v4 tally of the day in progress, for a session saved without one: it starts at the load, so
+ * that day's record covers what is left of it. (`NEW_DAY` when v4 was written.)
+ */
+const DEFAULT_TODAY = {
+  steps: 0,
+  weather: { temperature: 0, humidity: 0, light: 0, precipitation: 0, wind: 0 },
+  plantSteps: 0,
+  growth: 0,
+  brightest: -1,
+  limiting: 'none',
+}
+
+export const SNAPSHOT_VERSION = 4
 
 export type SnapshotJson = { [key: string]: Json }
 /** Upgrade a file of version v to version v + 1 (pure; it may return the input changed or a new object). */
@@ -110,8 +123,33 @@ const stomata: Migration = (file) => {
   }
 }
 
+/**
+ * v3 → v4: a day in the history says how it went (`growth`, `limiting`, and `weather` as the day's
+ * mean) and the session tallies the day in progress (`today`). What v3 kept as a day's weather was
+ * a reading at the midnight that ended it, dark in every record, so it is dropped rather than
+ * passed off as the day's.
+ */
+const dayMeans: Migration = (file) => {
+  const sections = file['sections']
+  if (!isRecord(sections)) return file
+  const plant = sections['plant']
+  if (!isRecord(plant)) return file
+  const history = plant['history']
+  return {
+    ...file,
+    sections: {
+      ...sections,
+      plant: {
+        ...plant,
+        today: DEFAULT_TODAY,
+        ...(Array.isArray(history) ? { history: history.map((h) => (isRecord(h) ? { ...h, weather: null, growth: null, limiting: null } : h)) } : {}),
+      },
+    },
+  }
+}
+
 /** `MIGRATIONS[v]` upgrades a v file to v + 1. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour, 2: stomata }
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: parasiteBehaviour, 2: stomata, 3: dayMeans }
 
 export interface VersionPolicy {
   /** The version this build reads natively. */

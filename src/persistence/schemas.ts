@@ -19,8 +19,9 @@ import type { EcoPlant } from '../simulation/ecosystem/member'
 import { MAX_SEED_BANK, type DeathCause, type Seed } from '../simulation/ecosystem/population'
 import { GARDEN_GRID, gridCells, type SoilGrid } from '../simulation/ecosystem/soilKernel'
 import type { SoilForcing } from '../simulation/ecosystem/volume'
-import type { HistoryRecord, JournalEntry, PlantJournal, PlantOrigin } from '../simulation/plantSession'
-import { HISTORY_CAPACITY } from '../simulation/plantSession'
+import type { DayTally, HistoryRecord, JournalEntry, PlantJournal, PlantOrigin } from '../simulation/plantSession'
+import { HISTORY_CAPACITY, STEPS_PER_DAY } from '../simulation/plantSession'
+import type { LimitingFactor } from '../simulation/physiology'
 import {
   SOIL_CELLS,
   SOIL_COLS,
@@ -299,6 +300,27 @@ export const ecosystemState: Guard<SavedEcosystem> = (v, p) => {
   })(v, p)
 }
 
+const limitingFactor = oneOf<LimitingFactor>({
+  cold: true,
+  heat: true,
+  dark: true,
+  drought: true,
+  stomatal: true,
+  wind: true,
+  nutrient: true,
+  dormant: true,
+  none: true,
+})
+
+export const dayTally = obj<DayTally>({
+  steps: int(0, STEPS_PER_DAY - 1),
+  weather,
+  plantSteps: int(0, STEPS_PER_DAY - 1),
+  growth: num,
+  brightest: num,
+  limiting: limitingFactor,
+})
+
 export const historyRecord = obj<HistoryRecord>({
   day: count,
   id: individualId,
@@ -307,7 +329,9 @@ export const historyRecord = obj<HistoryRecord>({
   lsystemProgress: range(0, 1000),
   height: num,
   waterStatus: num,
-  weather,
+  weather: nullable(weather),
+  growth: nullable(num),
+  limiting: nullable(limitingFactor),
   phenology: optional(phenologyState),
 })
 
