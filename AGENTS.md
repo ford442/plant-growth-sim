@@ -10,7 +10,8 @@ Interactive multi-scale browser simulation of plant growth (flowers + trees):
 - Weather (temp, light, humidity, rain, wind) driving growth rates and stress
 
 ## Tech Stack
-- Vite 8 (Rolldown) + React 19 + TypeScript 5.7
+- Vite 8 (Rolldown) + React 19 + TypeScript 7
+- Two TypeScripts are installed on purpose: `tsc` (and `npm run build`) is 7, from `@typescript/native`; the `typescript` package is 6 (`@typescript/typescript6`, binary `tsc6`), because typescript-eslint needs a JS API that 7 does not ship yet. Bump both together
 - React Three Fiber 9 + drei + Three.js ~0.186 (the version `package.json` pins; WebGPU is opt-in, `?renderer=webgpu`)
 - Zustand for sim state
 - L-systems + simple FSPM-style biomass model
