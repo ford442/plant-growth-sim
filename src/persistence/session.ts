@@ -10,6 +10,8 @@
  *   ?fresh      start a new session; the autosave then writes over the old one
  *   otherwise   restore the autosave, if there is one and it reads
  *
+ *   ?lesson=<id> (with either of the last two) open on that lesson (`lessons/link.ts`)
+ *
  * A new session starts on 1 April with the climate running (`simStore.startSeasons`).
  *
  * Autosave writes the whole snapshot to localStorage every {@link AUTOSAVE_MS} of wall
@@ -21,6 +23,7 @@
 import { SnapshotError, applySnapshot, importSnapshot, messageOf, readSnapshot, serializeSnapshot, sessionText } from './snapshot'
 import { buildShareParam, readShareParam, replayRecipe, shareUrl } from './shareLink'
 import { STEPS_PER_DAY } from '../simulation/plantSession'
+import { openLessonLink } from '../lessons/link'
 import { capturePng } from '../rendering/capture'
 import { useModeStore } from '../stores/modeStore'
 import { useSessionStore } from '../stores/sessionStore'
@@ -183,6 +186,12 @@ export function bootSession(location: Pick<Location, 'search'> = window.location
   const store = storage()
   useSessionStore.getState().setHasBackup(!!store?.getItem(BACKUP_KEY))
   const shared = params.get('s')
+  const lesson = params.get('lesson')
+  if (lesson !== null) {
+    dropQueryParam('lesson') // once: a reload does not start it again
+    // a share link is a session of its own, and lands late: it would be written over the lesson's
+    if (!shared) openLessonLink(lesson)
+  }
   if (shared) {
     startSeasons() // what is there if the link does not open
     // the visitor's own session is set aside before the shared one is autosaved over it

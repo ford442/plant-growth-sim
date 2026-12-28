@@ -1,7 +1,8 @@
 /** The sidebar's list of a mode's lessons. Starting one sets the visitor's session aside first. */
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { m } from '../../i18n'
 import type { LessonEntry } from '../../lessons/entry'
+import { takeLinkedLesson } from '../../lessons/link'
 import { keepLessonBackup } from '../../persistence/session'
 import { useLessonStore } from '../../stores/lessonStore'
 import { toastError } from '../../stores/toastStore'
@@ -10,7 +11,7 @@ export function LessonsPanel({ lessons }: { lessons: LessonEntry[] }) {
   const running = useLessonStore((s) => s.lesson?.id)
   const [starting, setStarting] = useState<string | null>(null)
 
-  const start = async (entry: LessonEntry) => {
+  const start = useCallback(async (entry: LessonEntry) => {
     setStarting(entry.id)
     try {
       const lesson = await entry.load()
@@ -21,7 +22,13 @@ export function LessonsPanel({ lessons }: { lessons: LessonEntry[] }) {
     } finally {
       setStarting(null)
     }
-  }
+  }, [])
+
+  // `?lesson=<id>`
+  useEffect(() => {
+    const linked = takeLinkedLesson(lessons)
+    if (linked) void start(linked)
+  }, [lessons, start])
 
   return (
     <section className="panel lessons-panel" id="lessons" aria-labelledby="lessons-heading">

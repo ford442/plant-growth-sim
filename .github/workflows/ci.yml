@@ -9,7 +9,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # a newer push supersedes a branch's run, but `main` is left to finish: it may be publishing
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -58,11 +59,64 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # builds, serves with `vite preview` and runs e2e/ (playwright.config.ts)
       - run: npm run e2e -- --trace retain-on-failure
+      # the very `dist/` the tests just passed on is what `deploy` publishes
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
       - uses: actions/upload-artifact@v4
         # also after a pass: a flaky test's trace is the bug report
         if: ${{ !cancelled() }}
         with:
           name: playwright-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # GitHub Pages (Settings → Pages → Source: "GitHub Actions"). Only from `main`, and only when both
+  # jobs above passed: `needs` skips this one after a failure
+  deploy:
+    needs: [check, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # the published site itself: what a load fetches and costs, offline, and links that someone is sent
+  live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test network offline publish --project=desktop --trace retain-on-failure
+        env:
+          E2E_BASE_URL: ${{ needs.deploy.outputs.url }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: live-results
           path: |
             playwright-report/
             test-results/

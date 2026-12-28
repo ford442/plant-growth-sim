@@ -95,22 +95,27 @@ there (`?software` also accepts a software adapter).
 ### Shared memory or transfer
 
 With `crossOriginIsolated` the answers go through a double buffer in a `SharedArrayBuffer`;
-otherwise as transferred `ArrayBuffer`s that the page hands back for reuse. **Transfer is the
-default in practice**: isolation needs these response headers, which GitHub Pages cannot send.
+otherwise as transferred `ArrayBuffer`s that the page hands back for reuse. Isolation needs these
+response headers:
 
 ```
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-Where the host can set headers, set them. On GitHub Pages the known workaround is
-[`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker), a service worker that adds
-them to every response; it reloads the page on the first visit and sits in front of all requests.
-It is not used here, since receiving a transferred answer costs about 0.05 ms a frame.
+**The published site (GitHub Pages) cannot send them, so there the shared-buffer branch is dead
+code.** `simWorker.test.ts` runs it in node against the transferred path, and it was tried once by
+hand in Chromium with the headers on `vite preview`; no automated test runs it in a browser. It is
+kept, behind the `crossOriginIsolated` check in `worker/start.ts`, because it is small and a host
+that can set headers gets it with no change to the app.
 
-The app ships its own service worker (the offline cache, `vite-plugin-pwa` in `vite.config.ts`),
-and only one can own a scope. So adding those headers would have to happen inside that worker
-(switch `generateSW` to `injectManifest` and set them there), not by registering a second one.
+**Decided (issue #88): the service worker does not add the headers.** The app's own worker is the
+only one that could, since one worker owns a scope (`coi-serviceworker` beside it is not possible),
+so it would mean replacing `generateSW` with `injectManifest` and a hand-written `sw.ts`. That
+buys about 0.05 ms a frame (what receiving a transferred answer costs), only from the second
+visit, and in exchange the precache and runtime-cache rules become ours to maintain and every
+response on the site goes through our code. Look again if a frame grows enough for the copy to
+show in a profile, or if something needs `SharedArrayBuffer` for itself (wasm threads).
 
 ### What falls back to what
 
@@ -118,7 +123,7 @@ and only one can own a scope. So adding those headers would have to happen insid
 | --- | --- |
 | `Worker`, or it does not answer within 8 s, or `?worker=off` | The page steps the session itself, on wasm or js |
 | The worker stops mid-session | The page goes on from the last autosave and says so |
-| `crossOriginIsolated` | Transferred buffers |
+| `crossOriginIsolated` (always, on GitHub Pages) | Transferred buffers |
 | WebGPU, a real adapter, or agreement with js | wasm |
 | The wasm build, or SIMD | js |
 

@@ -1,13 +1,14 @@
 /** What a load fetches. The fixture already fails any test that leaves the origin. */
 import { WASM_KERNEL, expect, test } from './fixtures'
 
-/** `/assets/index-Ab12_-cd.js` → `assets/index.js`. */
-const normalise = (url: string) => new URL(url).pathname.slice(1).replace(/-[\w-]{8}(\.(?:js|css))$/, '$1') || '/'
+/** `/assets/index-Ab12_-cd.js` → `assets/index.js`, seen from where the app is served (`root`). */
+const normalise = (url: string, root: string) =>
+  new URL(url).pathname.slice(new URL(root).pathname.length).replace(/-[\w-]{8}(\.(?:js|css))$/, '$1') || '/'
 
-test('a plant-only load requests the entry, the vendor chunks, the sim worker, the CSS and one environment map', async ({ page }) => {
+test('a plant-only load requests the entry, the vendor chunks, the sim worker, the CSS and one environment map', async ({ page, baseURL }) => {
   const requested = new Set<string>()
-  page.on('request', (r) => requested.add(normalise(r.url())))
-  await page.goto('/?fresh')
+  page.on('request', (r) => requested.add(normalise(r.url(), baseURL!)))
+  await page.goto('./?fresh')
   await expect(page.locator('canvas')).toBeVisible()
   // the worker has loaded its soil kernel
   await expect(page.getByTestId('sim-status')).toHaveAttribute('data-where', 'worker')
@@ -38,7 +39,7 @@ for (const [button, chunk] of [
   ['Parasite', /assets\/ParasiteMode-[\w-]+\.js$/],
 ] as const) {
   test(`hovering the ${button} button preloads its chunk, and the mode then opens`, async ({ page }) => {
-    await page.goto('/?fresh')
+    await page.goto('./?fresh')
     await page.waitForLoadState('networkidle')
     const tab = page.locator('.mode-switch').getByRole('tab', { name: button })
     const fetched = page.waitForResponse(chunk)

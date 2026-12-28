@@ -3,6 +3,13 @@ import { VIEWPORTS } from './e2e/viewports'
 
 const PORT = 4173
 
+/**
+ * `E2E_BASE_URL=https://…` runs the tests against a site that is already up, in place of building
+ * and serving one here: the deploy's own check (`ci.yml`). The specs it runs load the app by a
+ * relative address (`./?…`), so the site may live under a path.
+ */
+const LIVE = process.env['E2E_BASE_URL']?.replace(/\/?$/, '/')
+
 /** `responsive.spec.ts` is about small screens: it runs on those, and nothing else does. */
 const SMALL_SCREENS = /responsive\.spec\.ts/
 
@@ -21,7 +28,7 @@ export default defineConfig({
   // baselines are taken and compared on Linux only, so no platform in the name
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: LIVE ?? `http://localhost:${PORT}`,
     // the offline cache would answer for the server and hide what a load fetches; offline.spec.ts allows it
     serviceWorkers: 'block',
     trace: process.env['CI'] ? 'retain-on-failure' : 'off',
@@ -33,12 +40,16 @@ export default defineConfig({
     { name: 'phone', testMatch: SMALL_SCREENS, use: VIEWPORTS.phone },
     { name: 'tablet', testMatch: SMALL_SCREENS, use: VIEWPORTS.tablet },
   ],
-  webServer: {
-    // always a fresh build: a test of a stale dist/ would pass for the wrong reason
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 180_000,
-    env: { BROWSER: 'none' },
-  },
+  ...(LIVE
+    ? {}
+    : {
+        webServer: {
+          // always a fresh build: a test of a stale dist/ would pass for the wrong reason
+          command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+          url: `http://localhost:${PORT}`,
+          reuseExistingServer: false,
+          timeout: 180_000,
+          env: { BROWSER: 'none' },
+        },
+      }),
 })
