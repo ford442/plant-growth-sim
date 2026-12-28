@@ -4,7 +4,7 @@
 **Source:** Gemini Deep Research synthesis (owner-curated), 2026-08  
 **Taxonomy note:** Standard family name is **Toxoplasmatidae** (Sarcocystidae); colloquial “Toxoplasminidae” in the research title maps to the same cyst-forming coccidian clade.  
 **Primary species:** *Toxoplasma gondii*  
-**Related sim modes:** multi-scale life-stage FSM + host environments (see `weekly_plan.md`, GH epic)
+**Related sim modes:** multi-scale life-stage FSM + host environments (GH epic [#3](https://github.com/ford442/plant-growth-sim/issues/3))
 
 This document is the **parameter bible** for a *T. gondii* simulation mode: morphology, organelles, motility, invasion/egress, stage conversion, immunity subversion, comparative Sarcocystidae, and a translational game-engine mapping.
 
@@ -422,7 +422,6 @@ Keep simulation **pure** (no Three.js in stores), matching plant / gem conventio
 
 ## 14. Cross-links
 
-- Living board: [`weekly_plan.md`](../../weekly_plan.md)  
 - Epic issue: [**#3** — Toxoplasma gondii multi-stage life-cycle sim-game](https://github.com/ford442/plant-growth-sim/issues/3)  
 - Sibling mode: GH **#1** gemstone growth simulation  
 - Plant baseline: `AGENTS.md`, `src/stores/simStore.ts`, `src/simulation/LSystem.ts`  

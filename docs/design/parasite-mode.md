@@ -2,7 +2,7 @@
 
 **Status:** locked, 2026-11-19 · Epic [#3](https://github.com/ford442/plant-growth-sim/issues/3), issue [#9](https://github.com/ford442/plant-growth-sim/issues/9)
 **Parameter bible:** [`../research/toxoplasma-gondii-parameters.md`](../research/toxoplasma-gondii-parameters.md)
-**Board:** [`../../weekly_plan.md`](../../weekly_plan.md) Track C
+**Board:** [GitHub issues](https://github.com/ford442/plant-growth-sim/issues)
 
 This note records the decisions C0 was holding up: tone and framing, how real
 time maps to play time, and which objective v0 ships locked. Everything here is

@@ -17,3 +17,14 @@ Ideas left over from finished work, moved here from `AGENTS.md`. GitHub issues a
 
 - ~~TSL optical materials (IOR/dispersion/colour vs T)~~ (done, #15: `GemOptics.ts` + `gem/tsl/gemNodeMaterial.ts`; gem mode is in `NODE_READY_MODES`). ~~Per-ray pleochroism, zoning seen through the stone, asterism~~ (done, #75; zoning through the stone only in the traced Cut view). Next: tune on a real WebGPU device, trace cut stones on the node renderer
 - ~~Mineral–root co-evolution~~ (done: `SoilField.ts` + Roots view). Next: share the substrate with the parasite oocyst field; ~~carry a soil geode's own conditions into the gem crystal~~ (done, #75)
+
+## Parasite
+
+- The felid gut deserves its own view scale (enterocytes + endopolygeny); it currently reuses the tissue scene
+- Congenital / vertical transmission route (research §1, path 4)
+- TSL materials for the pellicle and cyst wall (the WebGPU path, #19, has landed; parasite is not node-ready yet)
+- Share the soil mineral field (#12 Phase 4, `SoilField.ts`) with the oocyst field: oocysts and geodes in one substrate
+
+## Open questions
+
+- A single repo with several modes for good, or an eventual package split (`@lab/plant`, `@lab/parasite`)?
