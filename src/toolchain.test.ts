@@ -67,4 +67,22 @@ describe('project toolchain', () => {
       expect(rules['react-refresh/only-export-components'][0]).toBe(1)
     }
   })
+
+  it('keeps src/simulation from importing the layers above it, by any kind of import', async () => {
+    const eslint = new ESLint({ cwd: root })
+    const forbidden = [
+      "import type { SimMode } from '../stores/modeStore'\nexport type M = SimMode\n",
+      "export { wake } from '../rendering/renderDemand'\n",
+      "export type A = import('../stores/simStore').SimState\n",
+      "export const load = () => import('../components/glb')\n",
+      "export { MODES } from '../modes/registry'\n",
+    ]
+    for (const code of forbidden) {
+      const [result] = await eslint.lintText(code, { filePath: ts.sys.resolvePath('src/simulation/clock.ts') })
+      expect(result!.messages.map((message) => message.message).join(), code).toContain('src/simulation/ is pure')
+    }
+    // the same line is fine a layer up
+    const [outside] = await eslint.lintText(forbidden[1]!, { filePath: ts.sys.resolvePath('src/worker/start.ts') })
+    expect(outside!.messages).toEqual([])
+  })
 })
