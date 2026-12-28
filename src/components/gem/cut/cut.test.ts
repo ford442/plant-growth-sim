@@ -107,6 +107,14 @@ describe('the traced material', () => {
     traced.dispose()
   })
 
+  it('includes only shader chunks that three still has', () => {
+    const traced = new TracedGemMaterial()
+    const included = `${traced.material.vertexShader}\n${traced.material.fragmentShader}`.matchAll(/^[ \t]*#include +<([\w\d./]+)>/gm)
+    const missing = [...included].map(([, chunk]) => chunk).filter((chunk) => !(chunk in THREE.ShaderChunk))
+    expect(missing).toEqual([])
+    traced.dispose()
+  })
+
   it('a patch without its anchor is an error, not a silent no-op', () => {
     expect(() => patchShader('void main() {}', [['float gone(', '']])).toThrow(/expected exactly one/)
   })

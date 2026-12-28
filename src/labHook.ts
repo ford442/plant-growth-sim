@@ -18,6 +18,7 @@ const FRAME_SECONDS = 1 / 60
 
 const lab: LabHook = {
   renderer: () => useRendererStore.getState().active,
+  depth: () => useRendererStore.getState().depth,
   frames: () => frameStats.frames,
   idle: renderIdle,
   run: (seconds) => {

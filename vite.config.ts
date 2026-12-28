@@ -33,7 +33,7 @@ const VENDOR_CHUNKS: { chunk: string; test: RegExp }[] = [
  * cached when first fetched. Everything is same-origin. A new build takes over once every tab of
  * the old one has closed: nothing reloads under a running simulation.
  */
-const ON_DEMAND = ['GemMode', 'ParasiteMode', 'gem-tracing', 'three.webgpu', 'three.tsl', 'TuningPanel']
+const ON_DEMAND = ['GemMode', 'ParasiteMode', 'gem-tracing', 'three.webgpu', 'three.tsl', 'TuningPanel', 'nodePost']
 
 const pwa = VitePWA({
   registerType: 'prompt', // no `skipWaiting`, so no forced reload

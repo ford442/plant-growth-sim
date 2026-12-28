@@ -2,6 +2,8 @@
 export interface LabHook {
   /** The renderer the canvas really got (`describeRenderer`), null before it exists. */
   renderer: () => string | null
+  /** The depth buffer it got (`describeDepth`), null before it exists. */
+  depth: () => string | null
   /** Frames rendered since the page loaded. */
   frames: () => number
   /** The render loop is asleep: on demand, with no frame queued. */

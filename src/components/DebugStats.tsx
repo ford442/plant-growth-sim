@@ -18,6 +18,7 @@ export function DebugStats() {
   const quality = useQualityStore((s) => s.quality)
   const auto = useQualityStore((s) => s.auto)
   const renderer = useRendererStore((s) => s.active)
+  const depth = useRendererStore((s) => s.depth)
 
   useEffect(() => {
     const timer = setInterval(() => setSamples(([, last]) => [last, read()] as const), SAMPLE_MS)
@@ -34,6 +35,7 @@ export function DebugStats() {
     ['triangles', now.triangles.toLocaleString('en-US')],
     ['quality', `${quality}${auto ? '' : ' (pinned)'}`],
     ['renderer', renderer ?? 'none'],
+    ['depth', depth ?? 'plain'],
   ]
 
   return (

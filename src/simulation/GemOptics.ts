@@ -110,8 +110,15 @@ export function blackbodyColor(tC: number): string {
 
 // --- appearance -----------------------------------------------------------------
 
+/** `incandescence` of the hottest melt. */
+const WHITE_HOT = 0.07
+
 /** Below the Draper point (~525 °C) nothing glows; a 1500 °C melt is bright orange-white. */
-export const incandescenceOf = (tC: number) => 0.07 * smoothstep(650, 1600, tC)
+export const incandescenceOf = (tC: number) => WHITE_HOT * smoothstep(650, 1600, tC)
+
+/** How much of the light from a stone is its own, 0–1: a full fluorescence or a white heat is 1, a stone that only reflects is 0. */
+export const glowLevel = ({ fluorescence, incandescence }: Pick<GemAppearance, 'fluorescence' | 'incandescence'>) =>
+  clamp01(fluorescence + incandescence / WHITE_HOT)
 
 /** Fraction of a zone's volume that grew fast enough to trap inclusions. */
 export const trapping = (saturation: number) => smoothstep(1.15, 2.0, saturation)

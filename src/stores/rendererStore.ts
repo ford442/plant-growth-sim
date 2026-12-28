@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { ActiveRenderer, RendererBackend } from '../rendering/createRenderer'
+import type { DepthMode } from '../rendering/depthBuffer'
 import { parseRendererPreference, withRendererPreference } from '../rendering/rendererPreference'
 
 /**
@@ -11,8 +12,10 @@ import { parseRendererPreference, withRendererPreference } from '../rendering/re
 export interface RendererState {
   preference: RendererBackend
   active: ActiveRenderer | null
+  /** The depth buffer that renderer got (`depthBuffer.ts`). */
+  depth: DepthMode | null
   setPreference: (p: RendererBackend) => void
-  setActive: (a: ActiveRenderer | null) => void
+  setActive: (a: ActiveRenderer | null, depth: DepthMode | null) => void
 }
 
 function initialPreference(): RendererBackend {
@@ -22,6 +25,7 @@ function initialPreference(): RendererBackend {
 export const useRendererStore = create<RendererState>((set) => ({
   preference: initialPreference(),
   active: null,
+  depth: null,
   setPreference: (preference) => {
     // keep the URL in step so a reload (or a shared link) lands on the same renderer
     if (typeof window !== 'undefined') {
@@ -30,5 +34,5 @@ export const useRendererStore = create<RendererState>((set) => ({
     }
     set({ preference })
   },
-  setActive: (active) => set({ active }),
+  setActive: (active, depth) => set({ active, depth }),
 }))

@@ -23,6 +23,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useHideWhileEmpty } from '../../rendering/instancing/useHideWhileEmpty'
 import { useAdaptiveLod } from '../../rendering/lod/useAdaptiveLod'
+import { useOcclusion } from '../../rendering/post/pinned'
 import { STAGE_DEFS } from '../../simulation/parasite/stages'
 import { useParasiteStore } from '../../stores/parasiteStore'
 import { useSliceViewStore } from '../../stores/sliceViewStore'
@@ -50,6 +51,7 @@ function touch(attribute: THREE.BufferAttribute | null | undefined, floats: numb
 export function TissueSliceView() {
   const tier = useSliceViewStore((s) => s.lodTier)
   const lod = SLICE_LOD[tier]
+  const occluded = useOcclusion()
 
   const model = useMemo(() => new SliceModel(), [])
   const crescent = useMemo(() => bradyzoiteGeometry(lod), [lod])
@@ -63,6 +65,7 @@ export function TissueSliceView() {
   const bodies = useRef<THREE.InstancedMesh>(null)
   const shells = useRef<THREE.InstancedMesh>(null)
   const zoites = useRef<THREE.InstancedMesh>(null)
+  const solids = useRef<THREE.InstancedMesh>(null)
 
   const gl = useThree((s) => s.gl)
   const scratch = useMemo(
@@ -136,6 +139,10 @@ export function TissueSliceView() {
       touch(body.instanceColor, frame.cysts * 3)
       touch(shell.instanceColor, frame.cysts * 3)
     }
+    if (solids.current) {
+      solids.current.instanceMatrix = body.instanceMatrix // one buffer, uploaded once
+      solids.current.count = frame.cysts
+    }
     zoite.count = frame.bradyzoites
     if (frame.bradyDirty || frame.matricesDirty) touch(zoite.instanceMatrix, frame.bradyzoites * 16)
 
@@ -207,6 +214,7 @@ export function TissueSliceView() {
   useHideWhileEmpty(bodies)
   useHideWhileEmpty(shells)
   useHideWhileEmpty(zoites)
+  useHideWhileEmpty(solids)
 
   return (
     <group ref={root}>
@@ -252,6 +260,15 @@ export function TissueSliceView() {
           blending={THREE.AdditiveBlending}
         />
       </instancedMesh>
+
+      {/* the bodies once more, into the depth buffer only and after everything translucent: what the
+          ambient occlusion darkens the tissue around (`rendering/post/`). Not drawn without it */}
+      {occluded && (
+        <instancedMesh ref={solids} args={[undefined, undefined, CYST_CAPACITY]} count={0} visible={false} frustumCulled={false} renderOrder={3}>
+          <sphereGeometry args={[1, lod.sphereWidth, lod.sphereHeight]} />
+          <meshBasicMaterial transparent colorWrite={false} />
+        </instancedMesh>
+      )}
 
       {/* bradyzoites: 7 × 1.5 µm crescents, only in cysts wide enough to hold one, count capped by the LOD tier */}
       <instancedMesh

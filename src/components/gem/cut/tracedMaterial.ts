@@ -3,7 +3,8 @@
  * ray through the stone with three-mesh-bvh until it finds a facet it can leave by, and looks up
  * the environment there. What a gem adds to it is patched into its shader (`PATCHES`):
  *
- *  - depth: the renderer's logarithmic depth buffer, or it would not sort with the rest of the scene
+ *  - depth: log depth, where that is what the renderer fell back to (`rendering/depthBuffer.ts`), or
+ *    it would not sort with the rest of the scene. Nothing with a reversed depth buffer
  *  - absorption along the ray's real path, by its direction to the c-axis (pleochroism) and by the
  *    growth zones it crosses (`zoneProfile`): bands and a cloudy rim are seen *through* the stone
  *  - a Fresnel reflection off the outside, and a small moving lamp for the facets to catch
@@ -34,6 +35,8 @@ const VERTEX_PATCHES: readonly Patch[] = [
 ]
 
 const FRAGMENT_PATCHES: readonly Patch[] = [
+  // for environments that are not cubes, which this one always is; three dropped the chunk in r188
+  ['#include <cube_uv_reflection_fragment>', ''],
   [
     'float fresnelFunc(',
     /* glsl */ `
@@ -160,10 +163,6 @@ export class TracedGemMaterial {
     m.defines = {
       ENVMAP_TYPE_CUBEM: '',
       CHROMATIC_ABERRATIONS: '',
-      // only read by the chunk drei includes for environments that are not cubes
-      CUBEUV_TEXEL_WIDTH: '1.0',
-      CUBEUV_TEXEL_HEIGHT: '1.0',
-      CUBEUV_MAX_MIP: '1.0',
     }
     m.bvh = this.bvh
     this.material = m

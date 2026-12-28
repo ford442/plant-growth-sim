@@ -234,7 +234,8 @@ export function createGemNodeMaterial(kind: InclusionKind, { axes, star }: GemNo
   if (kind === 'cleavage') {
     material.iridescenceNode = inc.film
     material.iridescenceIOR = 1.33 // air / fluid film in the crack
-    material.iridescenceThicknessRange = [180, 650]
+    material.iridescenceThicknessMinimum = 180
+    material.iridescenceThicknessMaximum = 650
   }
 
   return {

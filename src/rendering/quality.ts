@@ -35,12 +35,16 @@ export interface QualitySettings {
    * stone is drawn with the plain physical material.
    */
   gemBounces: number
+  /** Samples a pixel of the ambient occlusion takes (`post/`). 0: none. */
+  aoSamples: number
+  /** Light spills from what glows, in the views that have such things. */
+  bloom: boolean
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  low: { maxDpr: 1, shadowMapSize: 512, branchSides: 0.5, leafRows: 0.5, gemBounces: 0 },
-  medium: { maxDpr: 1.25, shadowMapSize: 768, branchSides: 0.7, leafRows: 0.75, gemBounces: 3 },
-  high: { maxDpr: 1.5, shadowMapSize: KEY_LIGHT_SHADOW.mapSize[0], branchSides: 1, leafRows: 1, gemBounces: 6 },
+  low: { maxDpr: 1, shadowMapSize: 512, branchSides: 0.5, leafRows: 0.5, gemBounces: 0, aoSamples: 0, bloom: false },
+  medium: { maxDpr: 1.25, shadowMapSize: 768, branchSides: 0.7, leafRows: 0.75, gemBounces: 3, aoSamples: 7, bloom: true },
+  high: { maxDpr: 1.5, shadowMapSize: KEY_LIGHT_SHADOW.mapSize[0], branchSides: 1, leafRows: 1, gemBounces: 6, aoSamples: 13, bloom: true },
 }
 
 /** The tier the page URL pins (`?quality=low|medium|high`), or null. */

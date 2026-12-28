@@ -19,7 +19,7 @@
     "leva": "^0.10.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "~0.186.1",
+    "three": "~0.188.0",
     "three-mesh-bvh": "^0.8.3",
     "zustand": "^5.0.0"
   },
@@ -29,7 +29,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/three": "~0.186.0",
+    "@types/three": "~0.188.0",
     "@vitejs/plugin-react": "^4.3.4",
     "@webgpu/types": "^0.1.74",
     "eslint": "^9.0.0",

@@ -1,5 +1,6 @@
 export * from './probeGraphicsCapability'
 export * from './createRenderer'
+export * from './depthBuffer'
 export * from './rendererPreference'
 export * from './gpuLossRecovery'
 export * from './useGraphicsCapability'
