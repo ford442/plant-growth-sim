@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sunflower keeps the contract every view reads > pins its size and shape at every stage 1`] = `
+[
+  "0: 6 segments, 3 leaves, 7e1f60c2",
+  "1: 6 segments, 3 leaves, d8d6e100",
+  "2: 19 segments, 8 leaves, 93befcc8",
+  "3: 34 segments, 13 leaves, ae2e9e11",
+  "4: 55 segments, 20 leaves, ba1f15c3",
+  "5: 82 segments, 29 leaves, 7cef4fb1",
+  "6: 82 segments, 29 leaves, 9d37cdfb",
+  "7: 82 segments, 29 leaves, 29ca7300",
+]
+`;

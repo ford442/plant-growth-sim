@@ -42,7 +42,7 @@ export const FLOWERS: Record<SpeciesId, FlowerSpec | null> = {
   sunflower: {
     form: 'daisy',
     count: 1,
-    size: 1.9,
+    size: 0, // its leaves differ tenfold, so the head goes by the plant's height alone
     ofHeight: 0.24,
     petals: [21, 21],
     petalAspect: 3.2,

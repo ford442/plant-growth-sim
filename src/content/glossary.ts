@@ -21,6 +21,12 @@ export const GLOSSARY = defineGlossary(PLANT_REFERENCES, {
     mode: 'plant',
     source: ['lindenmayer1968', 'prusinkiewicz1990'],
   },
+  metamer: {
+    term: 'Metamer',
+    definition: 'The unit a shoot is built from: a length of stem, the node at its end, the leaf there and the bud in its axil. The tip lays down one after another.',
+    mode: 'plant',
+    source: ['barthelemy2007'],
+  },
   pipeModel: {
     term: 'Pipe model',
     definition: 'A branch is as thick as it must be to supply all the twigs above it, so cross-section area is roughly kept at every fork.',

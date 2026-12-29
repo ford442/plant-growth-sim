@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
+import { SPECIES_PLANS } from '../../simulation/architecture/species'
 import { IN_LEAF, type PhenologyState } from '../../simulation/phenology'
 import type { SpeciesId } from '../../simulation/species'
 import { hasFallen, seasonLook } from './drawing/leafAppearance'
@@ -16,7 +16,7 @@ const state = (over: Partial<PhenologyState>): PhenologyState => ({ ...IN_LEAF, 
 function build(species: SpeciesId, phenology: PhenologyState) {
   const plant = getMorphedPlant(species, 3, 11)
   plant.setMorph(0.4, SUN_DIRECTION, true)
-  const scene = buildPlantExportScene(plant, plantColors(SPECIES_LSYSTEMS[species], 1, woodState(phenology)), 1, seasonLook(species, phenology))
+  const scene = buildPlantExportScene(plant, plantColors(SPECIES_PLANS[species], 1, woodState(phenology)), 1, seasonLook(species, phenology))
   const meshes = scene.children.filter((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh)
   return { plant, scene, meshes, autumn: meshes.filter((m) => m.name.startsWith('autumn')), leaves: meshes.filter((m) => /^(autumn|leaves)/.test(m.name)) }
 }
@@ -74,7 +74,7 @@ describe('the wood through the year', () => {
     expect(woodState(IN_LEAF)).toBe('green')
     expect(woodState(state({ stage: 'dormant', leaf: 0 }))).toBe('bare')
     expect(woodState(state({ stage: 'dead' }))).toBe('dead')
-    const def = SPECIES_LSYSTEMS.oak
+    const def = SPECIES_PLANS.oak
     expect(plantColors(def, 1)).toEqual(plantColors(def, 1, 'green'))
     expect(plantColors(def, 1, 'bare').twig).not.toBe(plantColors(def, 1).twig)
     expect(plantColors(def, 1, 'dead').stem).toBe(plantColors(def, 0).stem)

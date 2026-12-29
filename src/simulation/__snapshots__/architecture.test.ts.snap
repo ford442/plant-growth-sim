@@ -42,14 +42,6 @@ exports[`architecture IR is deterministic > pins segment counts and endpoint che
     "checksum": "e67ae672",
     "segments": 6048,
   },
-  "sunflower@2": {
-    "checksum": "49fd11cb",
-    "segments": 10,
-  },
-  "sunflower@7": {
-    "checksum": "78650393",
-    "segments": 4118,
-  },
 }
 `;
 
@@ -89,13 +81,6 @@ exports[`architecture budget > pins the capped iteration and counts per species 
     "segments": 6048,
     "simplified": true,
     "symbols": 25159,
-  },
-  "sunflower": {
-    "iterations": 7,
-    "leaves": 2187,
-    "segments": 4118,
-    "simplified": false,
-    "symbols": 13956,
   },
 }
 `;

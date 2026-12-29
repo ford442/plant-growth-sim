@@ -9,7 +9,8 @@ import {
   leafProfile,
   leafRows,
 } from './leafGeometry'
-import { SPECIES_LSYSTEMS, leafSpec, type LeafShape } from '../../../simulation/LSystem'
+import { SPECIES_PLANS } from '../../../simulation/architecture/species'
+import { leafSpec, type LeafShape } from '../../../simulation/LSystem'
 
 const SHAPES: LeafShape[] = ['ovate', 'heart', 'lanceolate', 'lobed', 'pinnate']
 
@@ -66,7 +67,7 @@ describe('leafRows', () => {
 })
 
 describe('buildLeafBuffers', () => {
-  const spec = leafSpec(SPECIES_LSYSTEMS.oak)
+  const spec = leafSpec(SPECIES_PLANS.oak)
 
   it('is a closed strip: counts, indices in range, UVs spanning the blade', () => {
     for (const rows of [MIN_LEAF_ROWS, 5, MAX_LEAF_ROWS]) {
@@ -142,7 +143,7 @@ describe('buildLeafBuffers', () => {
 
 describe('createLeafGeometry', () => {
   it('produces an indexed geometry with position, uv and unit normals facing the upper side', () => {
-    const g = createLeafGeometry(leafSpec(SPECIES_LSYSTEMS.sunflower), 6)
+    const g = createLeafGeometry(leafSpec(SPECIES_PLANS.sunflower), 6)
     expect(g.getAttribute('position').count).toBe(21)
     expect(g.getAttribute('uv').count).toBe(21)
     expect(g.index!.count).toBe(6 * 4 * 3)

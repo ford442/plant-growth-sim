@@ -16,6 +16,7 @@ are documented next to the code and in `toxoplasma-gondii-parameters.md`.
 | yanHunt1999 | Yan, W. & Hunt, L. A. (1999). An equation for modelling the temperature response of plants using only the cardinal temperatures. *Annals of Botany* 84, 607–614. doi 10.1006/anbo.1999.0955 |
 | lindenmayer1968 | Lindenmayer, A. (1968). Mathematical models for cellular interactions in development I. *Journal of Theoretical Biology* 18, 280–299. doi 10.1016/0022-5193(68)90079-9 |
 | prusinkiewicz1990 | Prusinkiewicz, P. & Lindenmayer, A. (1990). *The Algorithmic Beauty of Plants*. Springer. doi 10.1007/978-1-4613-8476-2 |
+| barthelemy2007 | Barthélémy, D. & Caraglio, Y. (2007). Plant architecture: a dynamic, multilevel and comprehensive approach to plant form, structure and ontogeny. *Annals of Botany* 99, 375–407. doi 10.1093/aob/mcl260 |
 | shinozaki1964 | Shinozaki, K., Yoda, K., Hozumi, K. & Kira, T. (1964). A quantitative analysis of plant form: the pipe model theory. *Japanese Journal of Ecology* 14, 97. doi 10.18960/seitai.14.3_97 |
 | monsiSaeki1953 | Monsi, M. & Saeki, T. (1953; English translation 2005). On the factor light in plant communities and its importance for matter production. *Annals of Botany* 95, 549–567. doi 10.1093/aob/mci052 |
 | larson1994 | Larson, P. R. (1994). *The Vascular Cambium: Development and Structure*. Springer. doi 10.1007/978-3-642-78466-8 |

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSeedling, PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
-import { SPECIES_LSYSTEMS, architectureCap } from './LSystem'
-import { MAX_ITERATIONS, MIN_ITERATIONS, stageOf } from './LSystemMorph'
+import { SPECIES_PLANS, stageCap } from './architecture/species'
+import { MIN_ITERATIONS, stageOf } from './LSystemMorph'
 import {
   LODGING_WIND,
   SPECIES_PHYSIOLOGY,
@@ -41,7 +41,7 @@ function run(from: PhysiologyState, weather: PhysiologyWeather, n: number, days 
 
 describe('the species table', () => {
   it('has a consistent row for every species', () => {
-    expect(Object.keys(SPECIES_PHYSIOLOGY).sort()).toEqual(Object.keys(SPECIES_LSYSTEMS).sort())
+    expect(Object.keys(SPECIES_PHYSIOLOGY).sort()).toEqual(Object.keys(SPECIES_PLANS).sort())
     for (const s of SPECIES) {
       const p = SPECIES_PHYSIOLOGY[s]
       expect(p.id, s).toBe(s)
@@ -79,7 +79,7 @@ describe('the species table', () => {
 
   it('never schedules past the architecture segment budget', () => {
     for (const s of SPECIES) {
-      const cap = architectureCap(SPECIES_LSYSTEMS[s], MAX_ITERATIONS)
+      const cap = stageCap(SPECIES_PLANS[s])
       expect(iterationCeiling(s), s).toBeLessThanOrEqual(cap)
       expect(iterationCeiling(s), s).toBeLessThanOrEqual(SPECIES_PHYSIOLOGY[s].maxIterations)
       expect(iterationCeiling(s), s).toBeGreaterThanOrEqual(MIN_ITERATIONS)

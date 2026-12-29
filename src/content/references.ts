@@ -29,6 +29,13 @@ export const PLANT_REFERENCES = {
     venue: 'Springer',
     doi: '10.1007/978-1-4613-8476-2',
   },
+  barthelemy2007: {
+    authors: 'Barthélémy, D. & Caraglio, Y.',
+    year: 2007,
+    title: 'Plant architecture: a dynamic, multilevel and comprehensive approach to plant form, structure and ontogeny',
+    venue: 'Annals of Botany 99, 375–407',
+    doi: '10.1093/aob/mcl260',
+  },
   shinozaki1964: {
     authors: 'Shinozaki, K., Yoda, K., Hozumi, K. & Kira, T.',
     year: 1964,

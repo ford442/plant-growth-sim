@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { SPECIES_LSYSTEMS } from '../../../simulation/LSystem'
+import { SPECIES_PLANS } from '../../../simulation/architecture/species'
 import { morphFactor, stageOf } from '../../../simulation/LSystemMorph'
 import { SPECIES_PHYSIOLOGY, iterationCeiling } from '../../../simulation/physiology'
 import { slotSeed } from '../../../simulation/plot'
@@ -11,7 +11,7 @@ import { bedMagnification, displayHeight, foliageScale, heroScale } from './hero
 import { LEAF_LENGTH } from './leafGeometry'
 import { getMorphedPlant } from './MorphedPlant'
 
-const SPECIES = Object.keys(SPECIES_LSYSTEMS) as SpeciesId[]
+const SPECIES = Object.keys(SPECIES_PLANS) as SpeciesId[]
 const SEED = slotSeed(0)
 const { position: P, target: T, fov, minDistance, maxDistance } = SCALE_CAMERA.architecture
 const FROM = new THREE.Vector3(P[0] - T[0], P[1] - T[1], P[2] - T[2]).normalize()

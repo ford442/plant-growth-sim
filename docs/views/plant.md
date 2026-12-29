@@ -6,7 +6,7 @@ What each view shows. The controls and lessons are described in the [README](../
 
 1. **Macro** – the bed of six plants with weather effects
 2. **Garden** – the whole population on the block of soil it shares, which can be cut open (see [Garden](#garden))
-3. **Architecture** – the focused plant's L-system branching, growing
+3. **Architecture** – the focused plant's stems, branches and leaves, growing
 4. **Leaf** – a leaf cut across and its underside, with stomata that open and close, water going out and carbon dioxide coming in (see [Leaf view](#leaf-view))
 5. **Cellular** – a stem cross-section showing cambium, xylem/phloem and growth rings, with the cells dividing, enlarging and hardening (see [Cellular view](#cellular-view))
 6. **Roots** – a soil slice under the plant: water, dissolved minerals, cement and nodules, with the root system drawing on it (see [Roots view](#roots-view))
@@ -21,7 +21,7 @@ how anything grows.
 
 | Species | Habit |
 | --- | --- |
-| Sunflower | An annual: a tall stem and large leaves, flowers in summer, seeds and dies |
+| Sunflower | An annual: one green stem, about thirty large leaves in a spiral and a single head, which flowers in summer, nods as it seeds, and dies |
 | Oak | A tree with a strong leader and thickening wood; deciduous |
 | Rose | A branching, flowering shrub; deciduous |
 | Fern | Fronds; evergreen |

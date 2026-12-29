@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SPECIES_LSYSTEMS, architectureCap } from '../../../simulation/LSystem'
-import { MAX_ITERATIONS, createMorphBuilder } from '../../../simulation/LSystemMorph'
+import { SPECIES_PLANS, createPlantMorphs } from '../../../simulation/architecture/species'
+import { MAX_ITERATIONS } from '../../../simulation/LSystemMorph'
 import { createPlot, slotSeed } from '../../../simulation/plot'
 import { getMorphedPlant } from './MorphedPlant'
 
@@ -15,7 +16,7 @@ describe('MorphedPlant.top', () => {
     p.setMorph(1)
     expect(p.top).toBeGreaterThanOrEqual(t0) // growing towards the next stage never lowers the top
     // at t = 1 the pose is exactly the next generation's segment end points
-    const pts = createMorphBuilder(SPECIES_LSYSTEMS.sunflower, SEED).morph(3).segmentsTo
+    const pts = createPlantMorphs(SPECIES_PLANS.sunflower, SEED).morph(3).segmentsTo
     let max = -Infinity
     for (let i = 1; i < pts.length; i += 3) max = Math.max(max, pts[i])
     expect(p.top).toBeCloseTo(Math.max(0, max), 4)
@@ -53,7 +54,7 @@ describe('getMorphedPlant: one interpretation per plant', () => {
     const a = getMorphedPlant('oak', 5, SEED)
     a.setMorph(0.5)
     const leaves = Array.from(a.leafMatrices.array)
-    const again = createMorphBuilder(SPECIES_LSYSTEMS.oak, SEED).morph(5) // a fresh page, no cache
+    const again = createPlantMorphs(SPECIES_PLANS.oak, SEED).morph(5) // a fresh page, no cache
     expect(again.leafCount).toBe(a.leafCount)
     const fresh = getMorphedPlant('oak', 5, SEED)
     fresh.setMorph(0.5)

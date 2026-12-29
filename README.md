@@ -77,6 +77,7 @@ WebGPU is opt-in and never required: with no adapter the same renderer runs on i
 
 | To read about | See |
 | --- | --- |
+| how a plant gets its shape | [`docs/design/architecture.md`](docs/design/architecture.md) |
 | the worker and the soil kernels | [`docs/design/sim-worker.md`](docs/design/sim-worker.md) |
 | the depth buffer, tone mapping and frame cost | [`docs/design/rendering-pipeline.md`](docs/design/rendering-pipeline.md) |
 | WebGPU and TSL | [`docs/design/webgpu-tsl.md`](docs/design/webgpu-tsl.md) |

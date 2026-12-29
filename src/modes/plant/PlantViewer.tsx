@@ -6,7 +6,7 @@ import { motionTime } from '../../rendering/motion'
 import { usePlantViewStore } from '../../stores/plantViewStore'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
-import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
+import { SPECIES_PLANS } from '../../simulation/architecture/species'
 import { morphFactor, stageOf } from '../../simulation/LSystemMorph'
 import { SOIL_WIDTH } from '../../simulation/SoilField'
 import { focusSeed } from '../../simulation/plot'
@@ -62,7 +62,7 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   const waterStatus = viewed?.waterStatus ?? liveWater
   const wood = viewed ? woodState(viewed.phenology) : liveWood
 
-  const def = SPECIES_LSYSTEMS[species] ?? SPECIES_LSYSTEMS.sunflower
+  const def = SPECIES_PLANS[species] ?? SPECIES_PLANS.sunflower
 
   // The expensive part — L-system strings, lineage, geometry — runs once per
   // iteration step and is shared by every plant on screen. Growth *between*
