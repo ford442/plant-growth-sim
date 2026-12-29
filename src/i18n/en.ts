@@ -295,6 +295,7 @@ export const en = {
     simplifiedTitle: (iteration: number, segments: number) => `Drawn at iteration ${iteration} (${segments} segments) to stay interactive`,
     shape: 'Shape:',
     rules: 'rules',
+    byMetamer: 'by metamer',
     widths: 'widths',
     optimum: 'Optimum',
     optimumValue: (tOpt: number, height: number) => `${tOpt} °C · max ${height} m`,

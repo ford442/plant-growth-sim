@@ -13,15 +13,15 @@ import {
   leafNoise,
   leafSpec,
   type LSystemDef,
+  type RuleSpecies,
 } from './LSystem'
 import { MAX_ITERATIONS, createMorphBuilder, stageOf } from './LSystemMorph'
 import { createPlot, slotSeed, stepIndividual } from './plot'
-import type { SpeciesId } from './species'
 
-const SPECIES = Object.keys(SPECIES_LSYSTEMS) as SpeciesId[]
+const SPECIES = Object.keys(SPECIES_LSYSTEMS) as RuleSpecies[]
 
 /** FNV-1a over the float32 bytes of the first and last segment endpoints. */
-function checksum(species: SpeciesId, n: number): string {
+function checksum(species: RuleSpecies, n: number): string {
   const { segments } = interpretLSystem(generateLSystem(SPECIES_LSYSTEMS[species].axiom, SPECIES_LSYSTEMS[species].rules, n), SPECIES_LSYSTEMS[species])
   const a = segments[0]
   const b = segments[segments.length - 1]
@@ -107,10 +107,10 @@ const leafSizes = (def: LSystemDef, n: number, seed: number) =>
   buildArchitecture(def, n, MAX_ITERATIONS, seed).leaves.map((l) => l.size)
 
 describe('architecture value is reproducible per seed', () => {
-  it('sunflower at iteration 5 is identical across two calls', () => {
+  it('rose at iteration 5 is identical across two calls', () => {
     for (const seed of [DEFAULT_PLANT_SEED, ...SEEDS]) {
-      const a = buildArchitecture(SPECIES_LSYSTEMS.sunflower, 5, MAX_ITERATIONS, seed)
-      const b = buildArchitecture(SPECIES_LSYSTEMS.sunflower, 5, MAX_ITERATIONS, seed)
+      const a = buildArchitecture(SPECIES_LSYSTEMS.rose, 5, MAX_ITERATIONS, seed)
+      const b = buildArchitecture(SPECIES_LSYSTEMS.rose, 5, MAX_ITERATIONS, seed)
       expect(b).toEqual(a)
       expect(a.iterationsApplied).toBe(5)
       expect(a.iterationsRequested).toBe(5)
@@ -143,7 +143,7 @@ describe('architecture value is reproducible per seed', () => {
   })
 
   it('gives every slot of the bed its own leaves, and a reset the same ones back', () => {
-    const def = SPECIES_LSYSTEMS.sunflower
+    const def = SPECIES_LSYSTEMS.oak
     const sizes = SEEDS.map((seed) => leafSizes(def, 4, seed).join())
     expect(new Set(sizes).size).toBe(SEEDS.length)
     expect(createPlot().map((p) => leafSizes(def, 4, p.seed).join())).toEqual(sizes)
@@ -194,7 +194,7 @@ describe('architecture value is reproducible per seed', () => {
 })
 
 describe('segments have stable ids', () => {
-  const plain: LSystemDef = { ...SPECIES_LSYSTEMS.sunflower, rules: {}, branchRoll: 0 }
+  const plain: LSystemDef = { ...SPECIES_LSYSTEMS.oak, rules: {}, branchRoll: 0 }
 
   it('names the segment each one grows from, siblings after a branch included', () => {
     // 0 = trunk, 1 = side branch from 0, 2 = twig on 1, 3 = trunk continues from 0
@@ -263,7 +263,7 @@ describe('the budget holds at the age that used to ask for iteration 7', () => {
     const weather = { temperature: 22, humidity: 0.6, light: 0.9, precipitation: 3, wind: 1 }
     for (const ind of createPlot().filter((p) => p.species === 'bamboo' || p.species === 'rose')) {
       const grown = stepIndividual(ind, weather, 'loam', 30)
-      const def = SPECIES_LSYSTEMS[ind.species]
+      const def = SPECIES_LSYSTEMS[ind.species as RuleSpecies]
       const cap = architectureCap(def, MAX_ITERATIONS)
       expect(grown.lsystemProgress, ind.species).toBeLessThanOrEqual(cap) // the development clock stops at the budget
       const arch = buildArchitecture(def, stageOf(grown.lsystemProgress), MAX_ITERATIONS, ind.seed)
@@ -279,7 +279,7 @@ describe('the plant views never roll their own dice', () => {
     const files = ['src/simulation/LSystem.ts', 'src/simulation/LSystemMorph.ts', 'src/modes/plant/PlantViewer.tsx', 'src/modes/plant/CellularView.tsx'].map((f) =>
       ts.sys.resolvePath(f),
     )
-    for (const dir of ['src/modes/plant/drawing', 'src/modes/plant/soil', 'src/modes/plant/cellular']) {
+    for (const dir of ['src/simulation/architecture', 'src/modes/plant/drawing', 'src/modes/plant/soil', 'src/modes/plant/cellular']) {
       files.push(...ts.sys.readDirectory(ts.sys.resolvePath(dir), ['.ts', '.tsx']).filter((f) => !/\.test\./.test(f)))
     }
     return files.map((f) => [f, (ts.sys.readFile(f) ?? '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')])
@@ -298,7 +298,7 @@ describe('the plant views never roll their own dice', () => {
 
 describe('pipe model', () => {
   /** Segments of `s` at iteration `n`, with each one's children. */
-  const tree = (s: SpeciesId, n: number) => {
+  const tree = (s: RuleSpecies, n: number) => {
     const { segments } = buildArchitecture(SPECIES_LSYSTEMS[s], n, MAX_ITERATIONS)
     const children: number[][] = segments.map(() => [])
     segments.forEach((seg, i) => seg.parent >= 0 && children[seg.parent].push(i))

@@ -147,10 +147,10 @@ interface Generation {
 const isDraw = (ch: string) => ch === 'F' || ch === 'G'
 
 /** Bits of a leaf key that tell apart the leaves of one generation; the five above them are the generation. */
-const KEY_BITS = 27
+export const LEAF_KEY_BITS = 27
 
 /** When a leaf was born: 0 for the plant's own tip, then 1 + the generation that made its shoot. */
-export const leafBirth = (key: number) => key >>> KEY_BITS
+export const leafBirth = (key: number) => key >>> LEAF_KEY_BITS
 
 /**
  * Keys for the `]`s of generation `n`: one that was already there keeps its key, a new one is
@@ -161,7 +161,7 @@ function leafKeys(str: string, n: number, before?: { str: string; keys: Uint32Ar
   for (let j = 0; j < str.length; j++) {
     if (str[j] !== ']') continue
     const i = before ? before.parent[j] : -1
-    keys[j] = before && before.str[i] === ']' ? before.keys[i] : ((n + 1) * 2 ** KEY_BITS + ((Math.imul(j + 1, 0x9e3779b1) >>> 0) % 2 ** KEY_BITS)) >>> 0
+    keys[j] = before && before.str[i] === ']' ? before.keys[i] : ((n + 1) * 2 ** LEAF_KEY_BITS + ((Math.imul(j + 1, 0x9e3779b1) >>> 0) % 2 ** LEAF_KEY_BITS)) >>> 0
   }
   return keys
 }

@@ -2,7 +2,7 @@
  * The canopy light field (pure): who shades whom.
  *
  * Every plant's leaves are put into one coarse grid of leaf area density over the bed, at the
- * places the L-system grows them. Light then falls by Beer–Lambert along two rays from each
+ * places the plant's shape has them. Light then falls by Beer–Lambert along two rays from each
  * sampled leaf: one to the sun, one straight up (the sky's share, which is there on a cloudy day
  * too). A plant's `light` is the mean over its leaves, as a fraction of the light above the
  * canopy.
@@ -11,7 +11,10 @@
  * open, self-shading included, so a plant with no neighbours reads exactly 1 and grows as it
  * always did.
  */
-import { generateLSystem, hash01, interpretLSystem, SPECIES_LSYSTEMS } from '../LSystem'
+import type { SpeciesForm } from '../architecture/form'
+import { growArchitecture } from '../architecture/grow'
+import { SPECIES_PLANS, isForm } from '../architecture/species'
+import { BLADE_LENGTH, DEFAULT_PLANT_SEED, generateLSystem, hash01, interpretLSystem, type LSystemDef, type RuleSpecies, type Segment } from '../LSystem'
 import { iterationCeiling } from '../physiology'
 import { stageOf } from '../LSystemMorph'
 import type { SpeciesId } from '../species'
@@ -29,7 +32,7 @@ const VOLUME = CELL * CELL * LAYER
 export const CROWN_SAMPLES = 128
 /** Every how many of them the light is looked up at. */
 const LOOK_EVERY = 4
-/** Later stages only divide the twigs of this one. */
+/** Later stages of an L-system only divide the twigs of this one. */
 const CROWN_STAGE = 5
 
 /** Extinction per unit leaf area index (leaves at every angle). */
@@ -50,10 +53,9 @@ const LEAF_AREA_INDEX: Record<SpeciesId, number> = {
 /**
  * How much broader a crown is than the turtle draws it. The L-systems grow slim, columnar plants;
  * a real oak covers about as much ground as it is tall. Leaves keep the places the L-system gives
- * them, moved outwards by this much.
+ * them, moved outwards by this much. A plant grown from its form needs none: its crown is the one drawn.
  */
-const CROWN_BREADTH: Record<SpeciesId, number> = {
-  sunflower: 1,
+const CROWN_BREADTH: Record<RuleSpecies, number> = {
   oak: 2.6,
   rose: 1.6,
   fern: 1.6,
@@ -70,30 +72,57 @@ interface Crown {
 
 const crowns = new Map<string, Crown>()
 
+const topOf = (segments: readonly Segment[]) => segments.reduce((top, s) => Math.max(top, s.end[1]), 1e-6)
+
+/** Sample `i` of the crown, stratified: a draw from the `i`th of equal stretches of [0, 1). */
+const stratum = (i: number) => (i + hash01(i)) / CROWN_SAMPLES
+
+/** The leaves an L-system grows, moved outwards by `breadth`. */
+function ruleCrown(def: LSystemDef, stage: number, breadth: number): Float32Array {
+  const { leaves, segments } = interpretLSystem(generateLSystem(def.axiom, def.rules, stage), def)
+  const top = topOf(segments)
+  const points = new Float32Array(CROWN_SAMPLES * 3)
+  const out = breadth / top
+  for (let i = 0; i < CROWN_SAMPLES; i++) {
+    const { position } = leaves[Math.floor(stratum(i) * leaves.length)]
+    points[i * 3] = position[0] * out
+    points[i * 3 + 1] = Math.max(0, position[1] / top)
+    points[i * 3 + 2] = position[2] * out
+  }
+  return points
+}
+
+/** Points along the blades that are drawn, as many on each as it has area. */
+function formCrown(form: SpeciesForm, stage: number): Float32Array {
+  const { leaves, segments } = growArchitecture(form, DEFAULT_PLANT_SEED, stage)
+  const top = topOf(segments)
+  const area = leaves.reduce((sum, l) => sum + l.size * l.size, 0)
+  const points = new Float32Array(CROWN_SAMPLES * 3)
+  let leaf = 0
+  let before = 0 // area of the leaves up to this one
+  for (let i = 0; i < CROWN_SAMPLES; i++) {
+    while (leaf < leaves.length - 1 && before + leaves[leaf].size ** 2 < stratum(i) * area) before += leaves[leaf++].size ** 2
+    const { position, direction, size } = leaves[leaf]
+    const reach = size * BLADE_LENGTH * hash01(CROWN_SAMPLES + i)
+    for (let c = 0; c < 3; c++) points[i * 3 + c] = (position[c] + direction[c] * reach) / top
+    points[i * 3 + 1] = Math.max(0, points[i * 3 + 1])
+  }
+  return points
+}
+
 /**
  * Where a species' leaves are at a stage, in units of the plant's height. Leaf *positions* do not
  * depend on the plant's seed (only leaf sizes do), so one crown serves every plant of a species.
  */
 export function crownOf(species: SpeciesId, progress: number): Crown {
-  const stage = Math.min(stageOf(progress), CROWN_STAGE, iterationCeiling(species))
+  const plan = SPECIES_PLANS[species]
+  const stage = Math.min(stageOf(progress), iterationCeiling(species), isForm(plan) ? Infinity : CROWN_STAGE)
   const key = `${species}:${stage}`
   let crown = crowns.get(key)
   if (!crown) {
-    const def = SPECIES_LSYSTEMS[species]
-    const { leaves, segments } = interpretLSystem(generateLSystem(def.axiom, def.rules, stage), def)
-    let top = 1e-6
-    for (const s of segments) top = Math.max(top, s.end[1])
-    const points = new Float32Array(CROWN_SAMPLES * 3)
-    const out = CROWN_BREADTH[species] / top
+    const points = isForm(plan) ? formCrown(plan, stage) : ruleCrown(plan, stage, CROWN_BREADTH[species as RuleSpecies])
     let r2 = 0
-    for (let i = 0; i < CROWN_SAMPLES; i++) {
-      // stratified: one leaf out of each stretch of the plant
-      const { position } = leaves[Math.floor(((i + hash01(i)) / CROWN_SAMPLES) * leaves.length)]
-      points[i * 3] = position[0] * out
-      points[i * 3 + 1] = Math.max(0, position[1] / top)
-      points[i * 3 + 2] = position[2] * out
-      r2 += points[i * 3] ** 2 + points[i * 3 + 2] ** 2
-    }
+    for (let i = 0; i < points.length; i += 3) r2 += points[i] ** 2 + points[i + 2] ** 2
     crown = { points, radius: Math.max(0.08, Math.sqrt((2 * r2) / CROWN_SAMPLES)) }
     crowns.set(key, crown)
   }

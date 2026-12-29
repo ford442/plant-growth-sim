@@ -5,6 +5,7 @@ import { hasFallen, isSummer, leafTurn, leafUnfold, seasonLook, writeLeafPigment
 import { SUN_DIRECTION, writeLeafMatrix } from './leafMatrix'
 import { LEAF_DRAWS } from './leafDraws'
 import { getBranchGeometry, getLeafGeometry, type MorphedPlant } from './MorphedPlant'
+import { CLUSTER_SEGMENTS } from './plantClusters'
 import { leafFold, levelUnits, lodLevel, type PlantLodConfig } from './plantLod'
 
 /**
@@ -182,6 +183,8 @@ export class PlantLayers {
     const tone = this.leafTone.array as Float32Array
     const draws = plant.leafDraws
     const summer = isSummer(season)
+    // a plant this small costs nothing to draw in full, and without its one thin stem it would fall apart
+    const whole = plant.segmentCount <= CLUSTER_SEGMENTS
 
     let n = 0
     let m = 0
@@ -189,7 +192,7 @@ export class PlantLayers {
       if (held[c] === HIDDEN) continue
       const units = levelUnits(held[c])
 
-      const thinnest = Math.max(1e-6, (lod.twigPx * units) / plant.twigRadius)
+      const thinnest = whole ? 1e-6 : Math.max(1e-6, (lod.twigPx * units) / plant.twigRadius)
       for (let i = segmentStart[c]; i < segmentStart[c + 1]; i++) {
         const g = plant.girths[i]
         if (g < thinnest) continue
@@ -199,7 +202,7 @@ export class PlantLayers {
         n++
       }
 
-      const fold = leafFold(plant.leafLength / units, lod)
+      const fold = whole ? 1 : leafFold(plant.leafLength / units, lod)
       const grow = Math.sqrt(fold)
       for (let j = leafStart[c]; j < leafStart[c + 1]; j++) {
         if ((plant.leafRanks[j] & (fold - 1)) !== 0) continue

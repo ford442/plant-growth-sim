@@ -1,12 +1,11 @@
 import * as THREE from 'three'
-import { SPECIES_LSYSTEMS, architectureCap, hash01, leafSpec, type LSystemDef, type LeafSpec } from '../../../simulation/LSystem'
+import { SPECIES_PLANS, createPlantMorphs, stageCap } from '../../../simulation/architecture/species'
+import { MEAN_LEAF_SIZE, hash01, leafSpec, type LeafSpec, type PlantBody } from '../../../simulation/LSystem'
 import { POPULATION_CAP } from '../../../simulation/ecosystem/population'
 import { BED_LAYOUT } from '../../../simulation/plot'
 import type { SpeciesId } from '../../../simulation/species'
 import {
   LEAF_STRIDE,
-  MAX_ITERATIONS,
-  createMorphBuilder,
   leafBirth,
   sampleEndThickness,
   sampleLeaves,
@@ -30,7 +29,7 @@ const T_EPSILON = 1e-4
 const LIGHT_COS = Math.cos((2 * Math.PI) / 180)
 
 /**
- * The drawable form of one L-system morph: the instance matrices, tapers and girths of
+ * The drawable form of one morph: the instance matrices, tapers and girths of
  * every branch and leaf, re-posed in place for any t. A branch is one instance of a shared
  * cylinder, a leaf one of the species' shared blade (`leafGeometry`).
  *
@@ -106,13 +105,13 @@ export class MorphedPlant {
   /** Unit vector towards the light the leaves are turned to, in the plant's own axes. */
   readonly light: [number, number, number] = [0, 0, 0]
 
-  private readonly def: LSystemDef
+  private readonly def: PlantBody
   private readonly morph: LSystemMorph
   private readonly thicknessPose: Float32Array
   private readonly endThicknessPose: Float32Array
   private lastT = NaN
 
-  constructor(key: string, seed: number, morph: LSystemMorph, def: LSystemDef) {
+  constructor(key: string, seed: number, morph: LSystemMorph, def: PlantBody) {
     this.leaf = leafSpec(def)
     this.key = key
     this.seed = seed
@@ -191,7 +190,7 @@ export class MorphedPlant {
 
     this.measureBranches()
     const foliage = foliageScale(this.top)
-    this.leafLength = 0.16 * this.leaf.size * LEAF_LENGTH * foliage // 0.16: the middle of the turtle's size band
+    this.leafLength = MEAN_LEAF_SIZE * this.leaf.size * LEAF_LENGTH * foliage
     this.writeLeaves(foliage)
     this.measureLeaves(foliage)
     this.version++
@@ -350,9 +349,9 @@ const plants = new Map<string, MorphedPlant>() // insertion order = least → mo
  * frame.
  */
 export function getMorphedPlant(species: SpeciesId, stage: number, seed: number): MorphedPlant {
-  const def = SPECIES_LSYSTEMS[species] ?? SPECIES_LSYSTEMS.sunflower
+  const def = SPECIES_PLANS[species] ?? SPECIES_PLANS.sunflower
   // past the species' segment budget every stage draws the same capped plant: share one entry
-  const n = Math.max(0, Math.min(architectureCap(def, MAX_ITERATIONS), Math.floor(stage)))
+  const n = Math.max(0, Math.min(stageCap(def), Math.floor(stage)))
   const plantKey = `${species}:${seed}`
   const key = `${plantKey}:${n}`
 
@@ -365,7 +364,7 @@ export function getMorphedPlant(species: SpeciesId, stage: number, seed: number)
 
   let builder = builders.get(plantKey)
   if (builder) builders.delete(plantKey)
-  else builder = createMorphBuilder(def, seed)
+  else builder = createPlantMorphs(def, seed)
   builders.set(plantKey, builder)
   while (builders.size > MAX_CACHED * 2) builders.delete(builders.keys().next().value as string)
 

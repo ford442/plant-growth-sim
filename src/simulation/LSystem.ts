@@ -3,18 +3,15 @@
  * Supports turtle graphics interpretation in 3D.
  */
 
+import type { FormSpecies } from './architecture/form'
 import type { SpeciesId } from './species'
 
 export interface LSystemRule {
   [symbol: string]: string
 }
 
-export interface LSystemDef {
-  axiom: string
-  rules: LSystemRule
-  angle: number // degrees
-  length: number
-  lengthDecay: number
+/** What a species is made of, however its shape is grown: an {@link LSystemDef} or a `SpeciesForm` (`architecture/form.ts`). */
+export interface PlantBody {
   /**
    * Width of a twig tip, the unit of the pipe model: every other segment is as thick as
    * the tips it carries make it ({@link pipeThickness}).
@@ -28,6 +25,16 @@ export interface LSystemDef {
   pipeExponent?: number
   color: string // hex for stem
   leafColor?: string
+  /** Leaf form for this species; see {@link LeafSpec}. Missing fields fall back to {@link DEFAULT_LEAF}. */
+  leaf?: Partial<LeafSpec>
+}
+
+export interface LSystemDef extends PlantBody {
+  axiom: string
+  rules: LSystemRule
+  angle: number // degrees
+  length: number
+  lengthDecay: number
   /**
    * Roll (degrees) the turtle takes about its heading each time a branch opens
    * (`[`). With only `+`/`-` in the rules every branch would stay in one plane;
@@ -36,8 +43,6 @@ export interface LSystemDef {
    * spiral phyllotaxis); 0 keeps the plant planar.
    */
   branchRoll?: number
-  /** Leaf form for this species; see {@link LeafSpec}. Missing fields fall back to {@link DEFAULT_LEAF}. */
-  leaf?: Partial<LeafSpec>
   /**
    * Segment budget for one plant. The drawn architecture stops rewriting at the
    * last iteration that stays within it (see {@link architectureCap}); the sim's
@@ -62,7 +67,7 @@ export interface LeafSpec {
   aspect: number
   /** Multiplier on the leaf's base scale (1 ≈ a 0.17–0.28 long blade). */
   size: number
-  /** Degrees the blade opens away from its twig's heading (0 = along the twig, 90 = square to it). */
+  /** Degrees the blade opens away from its twig's (or petiole's) heading (0 = along it, 90 = square to it). */
   spread: number
   /** How far the edges fold down from the midrib, as a fraction of the half-width. */
   fold: number
@@ -74,6 +79,10 @@ export const DEFAULT_BRANCH_ROLL = 137.5
 export const DEFAULT_PIPE_EXPONENT = 2
 /** A twig narrows to this fraction of its own width at its free end. */
 export const TIP_TAPER = 0.5
+/** Length of a blade of `Leaf.size` 1, plant units. */
+export const BLADE_LENGTH = 1.4
+/** `Leaf.size` of a typical leaf, for a `LeafSpec.size` of 1: the middle of the turtle's band. */
+export const MEAN_LEAF_SIZE = 0.16
 export const DEFAULT_LEAF: LeafSpec = {
   shape: 'ovate',
   aspect: 1.4,
@@ -84,26 +93,14 @@ export const DEFAULT_LEAF: LeafSpec = {
 }
 
 /** A species' leaf with every field filled in. */
-export function leafSpec(def: LSystemDef): LeafSpec {
+export function leafSpec(def: Pick<PlantBody, 'leaf'>): LeafSpec {
   return { ...DEFAULT_LEAF, ...def.leaf }
 }
 
-export const SPECIES_LSYSTEMS: Record<SpeciesId, LSystemDef> = {
-  sunflower: {
-    axiom: 'X',
-    rules: {
-      X: 'F[+X]F[-X]+X',
-      F: 'FF',
-    },
-    angle: 25,
-    length: 0.35,
-    lengthDecay: 0.85,
-    thickness: 0.13,
-    pipeExponent: 2.3,
-    color: '#5a3a1a',
-    leafColor: '#3d8b3d',
-    leaf: { shape: 'heart', aspect: 1.15, size: 1.7, spread: 62, fold: 0.1, curl: 0.16 },
-  },
+/** The species still grown from rewriting rules; the others have a form (`architecture/form.ts`). */
+export type RuleSpecies = Exclude<SpeciesId, FormSpecies>
+
+export const SPECIES_LSYSTEMS: Record<RuleSpecies, LSystemDef> = {
   oak: {
     axiom: 'A',
     rules: {
@@ -290,13 +287,13 @@ function turn(a: [number, number, number], b: [number, number, number], angle: n
 export interface Segment {
   start: [number, number, number]
   end: [number, number, number]
-  /** Width at `start`, from the pipe model ({@link pipeThickness}); never less than the species' tip width. */
+  /** Width at `start`, from the pipe model ({@link pipeThickness}). */
   thickness: number
   /** Width at `end`: that of the thickest segment growing on from here, or a point-ish tip ({@link TIP_TAPER}). */
   endThickness: number
-  /** Bracket depth the segment was drawn at (0 = trunk). */
+  /** Branching order (bracket depth in a string; 0 = trunk). */
   generation: number
-  /** Index of the drawing symbol (`F`/`G`) in the interpreted string that produced this segment. */
+  /** Index of the drawing symbol (`F`/`G`) that produced this segment; in a grown plant, its name from stage to stage. */
   src: number
   /**
    * Id of the segment this one grows from: the one the turtle stood at the end of
@@ -311,7 +308,7 @@ export interface Leaf {
   position: [number, number, number]
   direction: [number, number, number]
   size: number
-  /** Index of the `]` that placed this leaf, or -1 for the final leaf at the plant tip. */
+  /** Index of the `]` that placed this leaf, or -1 for the final leaf at the plant tip; in a grown plant, its `leafKey`. */
   src: number
 }
 
@@ -367,17 +364,19 @@ export function leafNoise(seed: number, ordinal: number): number {
  *
  * Each segment also gets the width it narrows to at its far end: the thickest segment
  * that grows on from there, so the trunk line is continuous through every fork.
+ * A tip is one pipe unless `pipes` says how many it needs (by segment id; read at the tips only).
+ *
  * Writes `thickness` / `endThickness` in place; called once per interpretation.
  */
-export function pipeThickness(segments: Segment[], def: Pick<LSystemDef, 'thickness' | 'pipeExponent'>): void {
+export function pipeThickness(segments: Segment[], def: Pick<PlantBody, 'thickness' | 'pipeExponent'>, pipes?: readonly number[]): void {
   const power = 1 / (def.pipeExponent ?? DEFAULT_PIPE_EXPONENT)
-  const tips = new Uint32Array(segments.length)
+  const tips = new Float64Array(segments.length)
   for (const s of segments) s.endThickness = 0
   for (let i = segments.length - 1; i >= 0; i--) {
     const s = segments[i]
     if (tips[i] === 0) {
-      tips[i] = 1 // nothing grows on from here
-      s.endThickness = def.thickness * TIP_TAPER
+      tips[i] = pipes ? pipes[i] : 1 // nothing grows on from here
+      s.endThickness = def.thickness * Math.pow(tips[i], power) * TIP_TAPER
     }
     s.thickness = def.thickness * Math.pow(tips[i], power)
     if (s.parent < 0) continue

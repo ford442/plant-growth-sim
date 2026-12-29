@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { SPECIES_LSYSTEMS } from '../../../simulation/LSystem'
-import { LEAF_STRIDE, createMorphBuilder, leafBirth, sampleLeaves } from '../../../simulation/LSystemMorph'
+import { SPECIES_PLANS, createPlantMorphs } from '../../../simulation/architecture/species'
+import { LEAF_STRIDE, leafBirth, sampleLeaves } from '../../../simulation/LSystemMorph'
 import { IN_LEAF, type PhenologyState } from '../../../simulation/phenology'
 import { SPECIES_PHYSIOLOGY } from '../../../simulation/physiology'
 import type { SpeciesId } from '../../../simulation/species'
@@ -13,14 +13,14 @@ import { getMorphedPlant } from './MorphedPlant'
 import { BED_DETAIL, PlantLayers, createView, readView } from './PlantLayers'
 
 const SEED = 11
-const SPECIES = Object.keys(SPECIES_LSYSTEMS) as SpeciesId[]
+const SPECIES = Object.keys(SPECIES_PLANS) as SpeciesId[]
 const FULL = { twigPx: 0, leafPx: 0, maxFold: 1 }
 const state = (over: Partial<PhenologyState>): PhenologyState => ({ ...IN_LEAF, ...over })
 
 describe('a leaf keeps its identity from one generation to the next', () => {
   for (const species of SPECIES) {
     it(`${species}: the same key is the same leaf, in the same place, on both sides of a stage step`, () => {
-      const builder = createMorphBuilder(SPECIES_LSYSTEMS[species], SEED)
+      const builder = createPlantMorphs(SPECIES_PLANS[species], SEED)
       for (const stage of [1, 2, 3]) {
         const a = builder.morph(stage)
         const b = builder.morph(stage + 1)
@@ -47,7 +47,7 @@ describe('a leaf keeps its identity from one generation to the next', () => {
   it('so its draws stay with it, and another seed gives others', () => {
     const drawsByKey = (stage: number, seed: number) => {
       const plant = getMorphedPlant('oak', stage, seed)
-      const { leafKey } = createMorphBuilder(SPECIES_LSYSTEMS.oak, seed).morph(stage)
+      const { leafKey } = createPlantMorphs(SPECIES_PLANS.oak, seed).morph(stage)
       return new Map(Array.from(leafKey, (key, j) => [key, Array.from(plant.leafDraws.subarray(j * LEAF_DRAWS, (j + 1) * LEAF_DRAWS))]))
     }
     const [three, four, other] = [drawsByKey(3, SEED), drawsByKey(4, SEED), drawsByKey(3, SEED + 1)]

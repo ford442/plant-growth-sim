@@ -5,7 +5,7 @@ import { usePlantViewStore } from '../../../stores/plantViewStore'
 import { useSimStore } from '../../../stores/simStore'
 import { useTimeStore } from '../../../stores/timeStore'
 import { motionTime } from '../../../rendering/motion'
-import { SPECIES_LSYSTEMS } from '../../../simulation/LSystem'
+import { SPECIES_PLANS } from '../../../simulation/architecture/species'
 import { morphFactor, stageOf } from '../../../simulation/LSystemMorph'
 import type { Individual } from '../../../simulation/plot'
 import { RainLayer } from './RainLayer'
@@ -49,7 +49,7 @@ interface BedPlantProps {
 function BedPlant({ ind, plant, focused, group, layers, litter }: BedPlantProps) {
   const wilted = ind.waterStatus < WILT
   const wood = woodState(ind.phenology)
-  const colors = useMemo(() => plantColors(SPECIES_LSYSTEMS[ind.species], wilted ? 0 : 1, wood), [ind.species, wilted, wood])
+  const colors = useMemo(() => plantColors(SPECIES_PLANS[ind.species], wilted ? 0 : 1, wood), [ind.species, wilted, wood])
   const nodeLeaf = useLeafNodeMaterial(colors.healthyLeaf, ind.id)
   const onLayers = useCallback((l: PlantLayers | null) => layers(ind.id, l), [layers, ind.id])
   const onLitter = useCallback((l: LitterLayer | null) => litter(ind.id, l), [litter, ind.id])

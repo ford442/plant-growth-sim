@@ -4,7 +4,8 @@ import { downloadPlantGLB } from './plantExport'
 import { STAGE_LABEL } from './phenologyText'
 import { readoutGrowth } from '../../stores/dayWeather'
 import { useSimStore } from '../../stores/simStore'
-import { SPECIES_LSYSTEMS, architectureStats } from '../../simulation/LSystem'
+import { architectureStats } from '../../simulation/LSystem'
+import { SPECIES_PLANS, isForm } from '../../simulation/architecture/species'
 import { MAX_ITERATIONS } from '../../simulation/LSystemMorph'
 import { WhyChip } from '../../components/learn/WhyChip'
 import { Term } from '../../components/learn/Term'
@@ -24,10 +25,9 @@ export function PlantControls() {
   const growthRate = useSimStore(readoutGrowth)
   const species = useSimStore((s) => s.species)
   const stage = useSimStore((s) => s.lsystemIterations)
-  const architecture = useMemo(
-    () => architectureStats(SPECIES_LSYSTEMS[species], stage, MAX_ITERATIONS),
-    [species, stage],
-  )
+  const plan = SPECIES_PLANS[species]
+  // a form is written to fit its budget: only an L-system is ever cut short
+  const architecture = useMemo(() => (isForm(plan) ? null : architectureStats(plan, stage, MAX_ITERATIONS)), [plan, stage])
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -77,7 +77,7 @@ export function PlantControls() {
           <span className="stat-value">{m.plantPanel.perDay(growthRate.toFixed(3))}</span>
         </div>
         <PlantLimits />
-        {architecture.simplified && (
+        {architecture?.simplified && (
           <div className="stat-label" title={m.plantPanel.simplifiedTitle(architecture.iterations, architecture.segments)}>
             {m.plantPanel.simplified}
           </div>
@@ -85,7 +85,7 @@ export function PlantControls() {
       </div>
       <WhyChip explain={explainPlantNow} />
       <p className="term-line">
-        {m.plantPanel.shape} <Term term={GLOSSARY.lSystem} /> {m.plantPanel.rules} · <Term term={GLOSSARY.pipeModel} /> {m.plantPanel.widths}
+        {m.plantPanel.shape} <Term term={isForm(plan) ? GLOSSARY.metamer : GLOSSARY.lSystem} /> {isForm(plan) ? m.plantPanel.byMetamer : m.plantPanel.rules} · <Term term={GLOSSARY.pipeModel} /> {m.plantPanel.widths}
       </p>
       <HistoryScrubber />
     </SimControls>

@@ -64,13 +64,13 @@ describe('canopy light', () => {
     expect(canopyField([fern, { ...oak, leaves: 0 }], noon).plant(0)).toBeGreaterThan(0.999)
   })
 
-  it('gives every species a crown inside its own height', () => {
+  it('gives every species a crown about as high as it is (a seedling holds its leaves up past its bud)', () => {
     for (const { species } of BED_LAYOUT) {
       for (const progress of [2, 4, 7]) {
         const { points, radius } = crownOf(species, progress)
         expect(radius).toBeGreaterThan(0.05)
         expect(radius).toBeLessThan(1)
-        expect(points.every((v, i) => Number.isFinite(v) && (i % 3 !== 1 || (v >= 0 && v <= 1.05)))).toBe(true)
+        expect(points.every((v, i) => Number.isFinite(v) && (i % 3 !== 1 || (v >= 0 && v <= (progress < 3 ? 1.2 : 1.05))))).toBe(true)
       }
     }
   })

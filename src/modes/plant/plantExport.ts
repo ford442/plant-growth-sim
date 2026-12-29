@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { useSimStore, type SimState } from '../../stores/simStore'
-import { SPECIES_LSYSTEMS } from '../../simulation/LSystem'
+import { SPECIES_PLANS } from '../../simulation/architecture/species'
 import { morphFactor, stageOf } from '../../simulation/LSystemMorph'
 import { focusSeed } from '../../simulation/plot'
 import { currentRun, type HistoryRecord } from '../../simulation/plantSession'
@@ -255,7 +255,7 @@ export function buildPlantExportScene(plant: MorphedPlant, colors: PlantColors, 
  * draws it. Reads the store; writes nothing to it.
  */
 export function buildHeroExportScene(state: SimState = useSimStore.getState()): { scene: THREE.Group; plant: MorphedPlant } {
-  const def = SPECIES_LSYSTEMS[state.species] ?? SPECIES_LSYSTEMS.sunflower
+  const def = SPECIES_PLANS[state.species] ?? SPECIES_PLANS.sunflower
   const plant = getMorphedPlant(state.species, stageOf(state.lsystemProgress), focusSeed(state))
   plant.setMorph(morphFactor(state.lsystemProgress, plant.stage), SUN_DIRECTION, true)
   const colors = plantColors(def, state.waterStatus, woodState(state.phenology))
@@ -336,7 +336,7 @@ export function buildTimeLapseScene(
   const tracks: THREE.KeyframeTrack[] = []
   const end = records.length * frameSeconds
   records.forEach((r, i) => {
-    const def = SPECIES_LSYSTEMS[r.species] ?? SPECIES_LSYSTEMS.sunflower
+    const def = SPECIES_PLANS[r.species] ?? SPECIES_PLANS.sunflower
     const plant = getMorphedPlant(r.species, stageOf(r.lsystemProgress), r.seed)
     plant.setMorph(morphFactor(r.lsystemProgress, plant.stage), SUN_DIRECTION, true)
     const frame = new THREE.Group()

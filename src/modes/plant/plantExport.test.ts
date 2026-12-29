@@ -1,11 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { DEFAULT_MAX_SEGMENTS, SPECIES_LSYSTEMS } from '../../simulation/LSystem'
+import { SPECIES_PLANS, createPlantMorphs } from '../../simulation/architecture/species'
+import { DEFAULT_MAX_SEGMENTS } from '../../simulation/LSystem'
 import {
   LEAF_STRIDE,
   MAX_ITERATIONS,
-  createMorphBuilder,
   morphFactor,
   sampleLeaves,
   sampleThickness,
@@ -36,7 +36,7 @@ import { appendHistory, type HistoryRecord } from '../../simulation/plantSession
 
 beforeAll(installFileReader)
 
-const SPECIES = Object.keys(SPECIES_LSYSTEMS) as SpeciesId[]
+const SPECIES = Object.keys(SPECIES_PLANS) as SpeciesId[]
 const SEED = 11
 /** A stage below every species' cap, so the morph to the next one is a real growth (not static). */
 const STAGE = 3
@@ -81,7 +81,7 @@ function meshTaper(mesh: THREE.InstancedMesh): number {
  * samples (thickness, leaf size) — not from the matrices the exporter looks at.
  */
 function expectedDrawn(species: SpeciesId, stage: number, t: number) {
-  const morph = createMorphBuilder(SPECIES_LSYSTEMS[species], SEED).morph(stage)
+  const morph = createPlantMorphs(SPECIES_PLANS[species], SEED).morph(stage)
   const thickness = new Float32Array(morph.segmentCount)
   const leaves = new Float32Array(morph.leafCount * LEAF_STRIDE)
   sampleThickness(morph, t, thickness)
@@ -136,7 +136,7 @@ describe('GLB export of the hero plant: round trip', () => {
   for (const species of SPECIES) {
     for (const t of [0, 0.3, 0.9]) {
       it(`${species} at t = ${t}: the file holds exactly what is drawn, in the same pose`, async () => {
-        const def = SPECIES_LSYSTEMS[species]
+        const def = SPECIES_PLANS[species]
         const plant = getMorphedPlant(species, STAGE, SEED)
         plant.setMorph(t)
         const colors = plantColors(def, 1)
@@ -190,7 +190,7 @@ describe('GLB export of the hero plant: round trip', () => {
   }
 
   it('carries the colours and materials, with a double-sided leaf', async () => {
-    const def = SPECIES_LSYSTEMS.oak
+    const def = SPECIES_PLANS.oak
     const plant = getMorphedPlant('oak', STAGE + 1, SEED) // old enough to have both bark and green twigs
     plant.setMorph(0.9)
     const colors = plantColors(def, 1)
@@ -214,7 +214,7 @@ describe('GLB export of the hero plant: round trip', () => {
   it('writes only the plant: one node at the display scale with no rotation (no wind sway), no ground, no soil', async () => {
     const plant = getMorphedPlant('sunflower', STAGE, SEED)
     plant.setMorph(0.5)
-    const scene = buildPlantExportScene(plant, plantColors(SPECIES_LSYSTEMS.sunflower, 1), 2.25)
+    const scene = buildPlantExportScene(plant, plantColors(SPECIES_PLANS.sunflower, 1), 2.25)
     const gltf = await load(await exportSceneGLB(scene))
     disposeExportScene(scene)
 
@@ -235,7 +235,7 @@ describe('GLB export of the hero plant: round trip', () => {
     const plant = getMorphedPlant('rose', STAGE, SEED)
     plant.setMorph(0.4)
     const once = async () => {
-      const scene = buildPlantExportScene(plant, plantColors(SPECIES_LSYSTEMS.rose, 1), 1)
+      const scene = buildPlantExportScene(plant, plantColors(SPECIES_PLANS.rose, 1), 1)
       const glb = await exportSceneGLB(scene)
       disposeExportScene(scene)
       return new Uint8Array(glb)
@@ -249,7 +249,7 @@ describe('GLB export of the hero plant: round trip', () => {
     const branches = (plant.branchMatrices.array as Float32Array).slice()
     const leaves = (plant.leafMatrices.array as Float32Array).slice()
     const vertices = plant.branchGeometry.attributes['position'].count
-    const scene = buildPlantExportScene(plant, plantColors(SPECIES_LSYSTEMS.ivy, 1), 1)
+    const scene = buildPlantExportScene(plant, plantColors(SPECIES_PLANS.ivy, 1), 1)
     await exportSceneGLB(scene)
     disposeExportScene(scene)
     expect(plant.branchMatrices.array).toEqual(branches)
@@ -260,13 +260,13 @@ describe('GLB export of the hero plant: round trip', () => {
 
   it('stays inside the architecture budget for every species at its final iteration', async () => {
     for (const species of SPECIES) {
-      const def = SPECIES_LSYSTEMS[species]
+      const def = SPECIES_PLANS[species]
       const plant = getMorphedPlant(species, MAX_ITERATIONS, SEED)
       plant.setMorph(1)
       const scene = buildPlantExportScene(plant, plantColors(def, 1), 1)
       const gltf = await load(await exportSceneGLB(scene))
       disposeExportScene(scene)
-      const budget = def.maxSegments ?? DEFAULT_MAX_SEGMENTS
+      const budget = DEFAULT_MAX_SEGMENTS
       expect(branchCount(gltf.scene), species).toBeGreaterThan(0)
       expect(branchCount(gltf.scene), species).toBeLessThanOrEqual(budget)
       expect(instanced(gltf, 'leaves')!.count, species).toBeGreaterThan(0)
@@ -308,7 +308,7 @@ describe('the hero plant comes from the sim, not from the screen', () => {
   }
 
   it('shows the wilted colours when the plant is, and the species colours when it is not', () => {
-    const def = SPECIES_LSYSTEMS[sim().species]
+    const def = SPECIES_PLANS[sim().species]
     useSimStore.setState({ waterStatus: 0.1, lsystemProgress: 4.5 })
     let built = buildHeroExportScene()
     expect(stemColor(built.scene)).toBe(new THREE.Color(DRY_STEM).getHexString())
@@ -400,7 +400,7 @@ describe('GLB time-lapse from the focused plant\'s history', () => {
       const branches = meshes.filter((m) => ['stem', 'twig'].includes((m.material as THREE.MeshStandardMaterial).name))
       expect(branches.reduce((n, m) => n + m.count, 0)).toBe(compactInstances(plant.branchMatrices.array, plant.segmentCount).length / 16)
       const leaf = meshes.find((m) => (m.material as THREE.MeshStandardMaterial).name === 'leaf')!
-      const expected = plantColors(SPECIES_LSYSTEMS.rose, r.waterStatus).leaf
+      const expected = plantColors(SPECIES_PLANS.rose, r.waterStatus).leaf
       expect((leaf.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(new THREE.Color(expected).getHexString())
     }
     // the plant grows across the clip

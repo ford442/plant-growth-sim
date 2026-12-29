@@ -28,8 +28,9 @@ import {
  * brackets and an `F → F[…]F` rule with no buds.
  */
 const BRANCHING: Record<string, LSystemDef> = {
-  'tilted sunflower': {
-    ...SPECIES_LSYSTEMS.sunflower,
+  'tilted fork': {
+    ...SPECIES_LSYSTEMS.oak,
+    axiom: 'X',
     rules: { X: 'F[&X]F[^X]&X', F: 'FF' },
   },
   'fanned oak': {

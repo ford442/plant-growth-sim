@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type LeafShape, type LeafSpec } from '../../../simulation/LSystem'
+import { BLADE_LENGTH, type LeafShape, type LeafSpec } from '../../../simulation/LSystem'
 
 /**
  * The leaf blade every instance of a species shares.
@@ -14,7 +14,7 @@ import { type LeafShape, type LeafSpec } from '../../../simulation/LSystem'
  */
 
 /** Blade length, in leaf-local units. (The old flat plane was 1 × 1.4; sizes keep that meaning.) */
-export const LEAF_LENGTH = 1.4
+export const LEAF_LENGTH = BLADE_LENGTH
 
 /** Most triangles the foliage of one plant may cost: the blade is simplified past this. */
 export const LEAF_TRIANGLE_BUDGET = 200_000
@@ -71,7 +71,8 @@ export function buildLeafBuffers(spec: Pick<LeafSpec, 'shape' | 'aspect' | 'fold
   const indices = new Uint16Array(n * 4 * 3)
 
   for (let r = 0; r <= n; r++) {
-    const s = r / n
+    // a heart is widest just above its base, so its rows sit closer together there
+    const s = spec.shape === 'heart' ? Math.pow(r / n, 1.6) : r / n
     const half = (leafProfile(spec.shape, s) * width) / 2
     const y = s * LEAF_LENGTH
     // the whole blade droops towards the tip; the edges fold down from the midrib

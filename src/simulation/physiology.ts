@@ -22,7 +22,7 @@
  *
  * Time flows one way: `clock.ts` calls {@link stepPhysiology} on the fixed step.
  */
-import { SPECIES_LSYSTEMS, architectureCap } from './LSystem'
+import { SPECIES_PLANS, stageCap } from './architecture/species'
 import { MAX_ITERATIONS, MIN_ITERATIONS, advanceDevelopment } from './LSystemMorph'
 import { IN_LEAF, seasonalGrowth, stepPhenology, type PhenologySpec, type PhenologyState } from './phenology'
 import type { SeasonInput } from './climate'
@@ -365,7 +365,7 @@ export function iterationCeiling(species: SpeciesId): number {
     n = Math.min(
       SPECIES_PHYSIOLOGY[species].maxIterations,
       MAX_ITERATIONS,
-      architectureCap(SPECIES_LSYSTEMS[species], MAX_ITERATIONS),
+      stageCap(SPECIES_PLANS[species]),
     )
     n = Math.max(MIN_ITERATIONS, n)
     ceilings.set(species, n)

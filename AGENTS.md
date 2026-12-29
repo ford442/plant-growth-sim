@@ -15,7 +15,7 @@ Interactive multi-scale browser simulation of plant growth (flowers + trees):
 - Two TypeScripts are installed on purpose: `tsc` (and `npm run build`) is 7, from `@typescript/native`; the `typescript` package is 6 (`@typescript/typescript6`, binary `tsc6`), because typescript-eslint needs a JS API that 7 does not ship yet. Bump both together
 - React Three Fiber 9 + drei + Three.js ~0.188 (the version `package.json` pins; WebGPU is opt-in, `?renderer=webgpu`)
 - Zustand for sim state
-- L-systems + simple FSPM-style biomass model
+- Plant shapes: L-systems, being replaced species by species with forms grown from buds (`docs/design/architecture.md`); simple FSPM-style biomass model
 
 ## Running Locally
 

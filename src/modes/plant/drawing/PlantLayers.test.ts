@@ -154,6 +154,17 @@ describe('PlantLayers', () => {
     expect(plant.leafMatrices.array.length / 16).toBe(plant.leafCount)
   })
 
+  it('draws a plant of few parts whole from any distance: a sunflower never loses its stem', () => {
+    const { world, view, look } = rig()
+    const plant = getMorphedPlant('sunflower', MAX_ITERATIONS, SEED)
+    plant.setMorph(0)
+    const layers = new PlantLayers(plant, BED_DETAIL)
+    look([0, 1, 60], [0, 0, 0])
+    layers.update(view, world, PLANT_LOD.low)
+    expect(layers.branches.count).toBe(plant.segmentCount)
+    expect(layers.leaves.count).toBe(plant.leafCount)
+  })
+
   it('meshes a bed plant more coarsely than a hero, and shares no buffer between two views', () => {
     const plant = getMorphedPlant('sunflower', 3, SEED)
     const hero = new PlantLayers(plant, HERO_DETAIL)

@@ -1,5 +1,5 @@
 import { lerpColor, smoothstep } from '../../../simulation/color'
-import type { LSystemDef } from '../../../simulation/LSystem'
+import type { PlantBody } from '../../../simulation/LSystem'
 import type { PhenologyState } from '../../../simulation/phenology'
 
 /**
@@ -52,7 +52,7 @@ export function woodState(p: PhenologyState | undefined): WoodState {
   return p.stage === 'dormant' || p.shed > 0.5 || (p.stage === 'budbreak' && p.leaf < 0.5) ? 'bare' : 'green'
 }
 
-export function plantColors(def: Pick<LSystemDef, 'color' | 'leafColor'>, waterStatus: number, wood: WoodState = 'green'): PlantColors {
+export function plantColors(def: Pick<PlantBody, 'color' | 'leafColor'>, waterStatus: number, wood: WoodState = 'green'): PlantColors {
   const dry = waterStatus < WILT || wood === 'dead'
   const healthyLeaf = def.leafColor ?? DEFAULT_LEAF_COLOR
   return {

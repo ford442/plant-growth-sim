@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { SPECIES_LSYSTEMS } from '../../../simulation/LSystem'
-import { createMorphBuilder, sampleSegments, sampleThickness } from '../../../simulation/LSystemMorph'
+import { SPECIES_PLANS, createPlantMorphs } from '../../../simulation/architecture/species'
+import { sampleSegments, sampleThickness } from '../../../simulation/LSystemMorph'
 import {
   JOINT_OVERLAP,
   RADIUS_PER_THICKNESS,
@@ -91,8 +91,8 @@ describe('writeBranchMatrix', () => {
 
 describe('writeBranchMatrices over a real morph', () => {
   it('draws every segment of every species finite, and thicker where the interpreter says thicker', () => {
-    for (const [id, def] of Object.entries(SPECIES_LSYSTEMS)) {
-      const m = createMorphBuilder(def).morph(4)
+    for (const [id, def] of Object.entries(SPECIES_PLANS)) {
+      const m = createPlantMorphs(def, 0).morph(4)
       const pos = new Float32Array(m.segmentsTo.length)
       const thick = new Float32Array(m.segmentCount)
       const out = new Float32Array(m.segmentCount * 16)
@@ -137,8 +137,8 @@ describe('branchDetail (segment budget)', () => {
   })
 
   it('keeps every species at every iteration under 0.65 M triangles', () => {
-    for (const def of Object.values(SPECIES_LSYSTEMS)) {
-      const b = createMorphBuilder(def)
+    for (const def of Object.values(SPECIES_PLANS)) {
+      const b = createPlantMorphs(def, 0)
       for (let n = 0; n <= 7; n++) expect(tris(b.morph(n).segmentCount)).toBeLessThan(650_000)
     }
   })
