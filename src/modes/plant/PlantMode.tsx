@@ -36,6 +36,16 @@ export { SpeciesSelector as Selector } from './SpeciesSelector'
 /** The charts are below the fold: a small file of their own, asked for after the first paint. */
 const GrowthPanel = lazy(() => import('./growth/GrowthPanel').then((module) => ({ default: module.GrowthPanel })))
 
+/**
+ * The garden tools (palette, cursor, the bed list's buttons) come with the views that have a bed to
+ * use them on: one chunk, however many of the three ask for it.
+ */
+const tools = () => import('./tools/GardenTools')
+const ToolPalette = lazy(() => tools().then((module) => ({ default: module.ToolPalette })))
+const ToolCursor = lazy(() => tools().then((module) => ({ default: module.ToolCursor })))
+const BedActions = lazy(() => tools().then((module) => ({ default: module.BedActions })))
+const hasTools = (scale: ViewScale) => scale === 'macro' || scale === 'garden'
+
 const sunNow = () => plantSun.current
 
 export function Scene({ scale }: ScaleProps<ViewScale>) {
@@ -48,6 +58,11 @@ export function Scene({ scale }: ScaleProps<ViewScale>) {
       {/* the plants cast onto the ground, in the views that draw one */}
       <KeyLights castShadow={scale === 'architecture' || scale === 'macro' || scale === 'garden'} hemisphere={['#87ceeb', '#2d4a2d', 0.4]} shadowBounds={plantSceneBounds} sun={sunNow} />
       <PlantViewer scale={scale} soilOverlay={soilOverlay} soilFlow={soilFlow} />
+      {hasTools(scale) && (
+        <Suspense fallback={null}>
+          <ToolCursor garden={scale === 'garden'} />
+        </Suspense>
+      )}
     </>
   )
 }
@@ -62,7 +77,13 @@ export function Sidebar({ scale }: ScaleProps<ViewScale>) {
       <PlantControls />
       <LessonsPanel lessons={PLANT_LESSON_LIST} />
       {scale === 'garden' && <GardenPanel />}
-      <BedPanel />
+      <BedPanel>
+        {hasTools(scale) && (
+          <Suspense fallback={null}>
+            <BedActions />
+          </Suspense>
+        )}
+      </BedPanel>
       <WeatherPanel />
       <Suspense fallback={<div className="panel growth-wait" />}>
         <GrowthPanel />
@@ -85,6 +106,11 @@ export function ViewportOverlay({ scale }: ScaleProps<ViewScale>) {
       {/* the cross-sections reach up to where the dial would hang */}
       <SeasonHud compact={scale === 'cellular' || scale === 'leaf'} />
       {(scale === 'architecture' || scale === 'roots') && <HistoryBadge />}
+      {hasTools(scale) && (
+        <Suspense fallback={null}>
+          <ToolPalette />
+        </Suspense>
+      )}
     </>
   )
 }

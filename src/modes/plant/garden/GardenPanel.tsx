@@ -28,7 +28,6 @@ export function GardenPanel() {
     return () => clearInterval(id)
   }, [])
   const setEcosystem = useSimStore((s) => s.setEcosystem)
-  const removePlant = useSimStore((s) => s.removePlant)
   const on = useSimStore((s) => s.ecosystem !== null)
   const eco = focus?.eco
 
@@ -56,9 +55,6 @@ export function GardenPanel() {
           <Share label={m.garden.reserve} value={eco.reserve} hint={m.garden.reserveHint} />
           <div className="garden-line">
             <span>{eco.parent ? m.garden.child(eco.generation, eco.parent) : m.garden.planted}</span>
-            <button className="btn small" disabled={plot.length < 2} onClick={() => removePlant(focus.id)} title={m.garden.fellTitle}>
-              {m.garden.fell}
-            </button>
           </div>
         </div>
       )}

@@ -16,10 +16,10 @@ import { IN_LEAF, type PhenologyState, type PhenoStage } from '../simulation/phe
 import type { Individual } from '../simulation/plot'
 import { MAX_CENSUS, MAX_LOG, type CensusRecord, type EcosystemState, type LifeEvent } from '../simulation/ecosystem/ecosystem'
 import type { EcoPlant } from '../simulation/ecosystem/member'
-import { MAX_SEED_BANK, type DeathCause, type Seed } from '../simulation/ecosystem/population'
+import { MAX_SEED_BANK, type Seed } from '../simulation/ecosystem/population'
 import { GARDEN_GRID, gridCells, type SoilGrid } from '../simulation/ecosystem/soilKernel'
 import type { SoilForcing } from '../simulation/ecosystem/volume'
-import type { DayTally, HistoryRecord, JournalEntry, PlantJournal, PlantOrigin } from '../simulation/plantSession'
+import type { DayTally, HistoryRecord, JournalEntry, PlantEvent, PlantJournal, PlantOrigin } from '../simulation/plantSession'
 import { HISTORY_CAPACITY, STEPS_PER_DAY } from '../simulation/plantSession'
 import type { LimitingFactor } from '../simulation/physiology'
 import {
@@ -273,7 +273,7 @@ const lifeEvent = obj<LifeEvent>({
   day: num,
   id: individualId,
   species: speciesId,
-  what: oneOf<'born' | DeathCause>({ born: true, starved: true, old: true, withered: true, felled: true }),
+  what: oneOf<LifeEvent['what']>({ born: true, sown: true, starved: true, old: true, withered: true, felled: true }),
   parent: optional(individualId),
 })
 
@@ -360,8 +360,12 @@ const journalEntry: Guard<JournalEntry> = (v, p) => {
       return obj<Extract<JournalEntry, { kind: 'ecosystem' }>>({ kind: literal('ecosystem'), step: count, on: bool })(v, p)
     case 'remove':
       return obj<Extract<JournalEntry, { kind: 'remove' }>>({ kind: literal('remove'), step: count, id: individualId })(v, p)
+    case 'sow':
+      return obj<Extract<JournalEntry, { kind: 'sow' }>>({ kind: literal('sow'), step: count, species: speciesId, x: num, z: num })(v, p)
+    case 'water':
+      return obj<Extract<JournalEntry, { kind: 'water' }>>({ kind: literal('water'), step: count, x: num, z: num, pours: count })(v, p)
     default:
-      return oneOf({ weather: true, climate: true, species: true, focus: true, replant: true, soil: true, ecosystem: true, remove: true })(kind, `${p}.kind`) as never
+      return oneOf<PlantEvent['kind']>({ weather: true, climate: true, species: true, focus: true, replant: true, soil: true, ecosystem: true, remove: true, sow: true, water: true })(kind, `${p}.kind`) as never
   }
 }
 

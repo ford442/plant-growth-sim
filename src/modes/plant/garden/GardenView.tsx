@@ -1,8 +1,8 @@
-import { GARDEN_WIDTH } from '../../../simulation/ecosystem/volume'
 import { usePlantViewStore } from '../../../stores/plantViewStore'
 import { useSimStore } from '../../../stores/simStore'
 import { BedView } from '../drawing/BedView'
 import { SoilBlock } from './SoilBlock'
+import { keptRows, frontOf } from './soilVoxels'
 
 /**
  * Garden: the whole population on the block of soil it shares. The cut slides from the front of
@@ -13,11 +13,10 @@ export function GardenView() {
   const grid = useSimStore((s) => s.ecosystem?.grid ?? null)
   const cut = usePlantViewStore((s) => s.gardenCut)
   if (!grid) return <BedView />
-  const keep = Math.max(1, Math.round(grid.nz * (1 - cut)))
   return (
     <>
-      <BedView ground={false} front={(keep / grid.nz) * GARDEN_WIDTH - GARDEN_WIDTH / 2} />
-      <SoilBlock grid={grid} keep={keep} />
+      <BedView ground={false} front={frontOf(grid, cut)} />
+      <SoilBlock grid={grid} keep={keptRows(grid, cut)} />
     </>
   )
 }

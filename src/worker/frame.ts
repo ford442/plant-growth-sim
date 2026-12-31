@@ -122,7 +122,7 @@ export class SideTracker {
   private sent: PlantRun
   private bedKey: string
   private tissue: TissueState | null = null
-  private field: { overlay: GardenOverlay; settled: number; at: number } | null = null
+  private field: { overlay: GardenOverlay; of: EcosystemState['fields']; settled: number; at: number } | null = null
 
   constructor(run: PlantRun) {
     this.sent = run
@@ -165,24 +165,23 @@ export class SideTracker {
       if (eco.census !== before?.census) told.census = eco.census
       if (Object.keys(told).length > 0) side.ecosystem = told
     }
-    if (eco && wants.field && this.fieldDue(wants.field, eco.settled, now)) {
+    if (eco && wants.field && this.fieldDue(wants.field, eco, now)) {
+      this.field = { overlay: wants.field, of: eco.fields, settled: eco.settled, at: now }
       side.field = readGardenField(eco, run.soilProfile, wants.field)
     }
     return Object.keys(side).length > 0 ? side : null
   }
 
   /** Would {@link next} read the shared soil now? (A GPU has to be asked for it first.) */
-  wantsField(run: PlantRun, wants: Wants, now: number): boolean {
-    const f = this.field
-    const eco = run.ecosystem
-    return Boolean(eco && wants.field && (!f || f.overlay !== wants.field || (f.settled !== eco.settled && now - f.at >= FIELD_MS)))
+  wantsField({ ecosystem: eco }: PlantRun, wants: Wants, now: number): boolean {
+    return Boolean(eco && wants.field && this.fieldDue(wants.field, eco, now))
   }
 
-  private fieldDue(overlay: GardenOverlay, settled: number, now: number): boolean {
+  /** As it sinks and dries, a few times a second; at once where an input has changed it (steps keep the same `fields`). */
+  private fieldDue(overlay: GardenOverlay, eco: EcosystemState, now: number): boolean {
     const f = this.field
-    if (f && f.overlay === overlay && (f.settled === settled || now - f.at < FIELD_MS)) return false
-    this.field = { overlay, settled, at: now }
-    return true
+    if (!f || f.overlay !== overlay || f.of !== eco.fields) return true
+    return f.settled !== eco.settled && now - f.at >= FIELD_MS
   }
 }
 

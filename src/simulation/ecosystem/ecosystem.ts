@@ -81,8 +81,8 @@ export interface LifeEvent {
   day: number
   id: string
   species: SpeciesId
-  /** What happened: it came up, or how it died. */
-  what: 'born' | DeathCause
+  /** What happened: it came up, someone sowed it, or how it died. */
+  what: 'born' | 'sown' | DeathCause
   parent?: string
 }
 
@@ -100,6 +100,7 @@ export interface EcosystemState {
   /** Seeds shed so far (the number of the next one), and the ones in the ground. */
   shed: number
   seedBank: Seed[]
+  /** Plants that joined the first bed (what was sown counts), and that left. */
   births: number
   deaths: number
   log: LifeEvent[]
@@ -292,7 +293,8 @@ function sunAt(climate: ClimateState | undefined, day: number): readonly [number
   return v[1] > 0 ? v : null
 }
 
-const note = (log: readonly LifeEvent[], e: LifeEvent): LifeEvent[] => [...log.slice(-(MAX_LOG - 1)), e]
+/** `log` with one more event, the oldest dropped. */
+export const note = (log: readonly LifeEvent[], e: LifeEvent): LifeEvent[] => [...log.slice(-(MAX_LOG - 1)), e]
 
 /** `plot` and `eco` without a plant, and why it went. */
 export function removeMember<T extends { plot: Individual[]; ecosystem: EcosystemState }>(g: T, id: string, cause: DeathCause, day: number): T {

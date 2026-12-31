@@ -127,7 +127,7 @@ export function LessonRunner() {
 
   return (
     <>
-      {box && !done && <div className="lesson-spot" aria-hidden="true" style={box} />}
+      {box && !done && <div className={`lesson-spot ${step?.inView ? 'bright' : ''}`} aria-hidden="true" style={box} />}
       {box && done && <div className="lesson-spot lit" aria-hidden="true" style={box} />}
       <div
         className="lesson-card"

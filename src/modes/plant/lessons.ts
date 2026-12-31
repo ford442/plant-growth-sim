@@ -5,17 +5,19 @@
 import { leafReading } from './leaf/reading'
 import { plantFactors } from '../../explain/plantNow'
 import { m } from '../../i18n'
+import { toolsText } from '../../i18n/tools'
 import { defineLesson, type Lesson, type LessonStepSpec } from '../../lessons/types'
-import { createPlantSession } from '../../simulation/plantSession'
+import { createPlantSession, type PlantEvent } from '../../simulation/plantSession'
 import type { SoilProfileId } from '../../simulation/SoilField'
 import type { LimitingFactor } from '../../simulation/physiology'
 import type { SpeciesId } from '../../simulation/species'
 import { useModeStore } from '../../stores/modeStore'
 import { usePlantViewStore } from '../../stores/plantViewStore'
-import { useSimStore } from '../../stores/simStore'
+import { newStroke, useSimStore } from '../../stores/simStore'
 import type { WeatherState } from '../../simulation/weather'
 import { useTimeStore } from '../../stores/timeStore'
 import type { PlantLessonId } from './lessonList'
+import { roomBeside } from './tools/spots'
 
 const stores = { sim: useSimStore, time: useTimeStore, mode: useModeStore, view: usePlantViewStore }
 type Stores = typeof stores
@@ -25,9 +27,9 @@ const GOOD: WeatherState = { temperature: 24, humidity: 0.7, light: 0.9, precipi
 /** A drying spell. */
 const DRY: WeatherState = { temperature: 32, humidity: 0.45, light: 0.95, precipitation: 0, wind: 6 }
 
-/** A new bed of plants in hand-set weather, running at 1 day per second. */
-function freshBed(s: Stores, species: SpeciesId, soilProfile: SoilProfileId, weather: WeatherState) {
-  const origin = { species, soilProfile, weather: { ...weather } }
+/** A new bed of plants in hand-set weather, running at 1 day per second. `shared`: they share their soil and light. */
+function freshBed(s: Stores, species: SpeciesId, soilProfile: SoilProfileId, weather: WeatherState, shared = false) {
+  const origin = { species, soilProfile, weather: { ...weather }, ecosystem: shared }
   s.sim.getState().load({ ...createPlantSession(origin), journal: { origin, events: [] }, clockAccumulator: 0 })
   s.view.setState({ historyDay: null })
   s.time.getState().setSpeed(1)
@@ -221,4 +223,73 @@ const wilt = defineLesson(stores, {
   ],
 })
 
-export const PLANT_LESSONS: Record<PlantLessonId, Lesson> = { liebig, soilWater, rings, wilt }
+/** Is there one of these among the inputs of the run? (A lesson begins with none; an undo takes them out again.) */
+const did = (s: Stores, kind: PlantEvent['kind']) => s.sim.getState().journal.events.some((e) => e.kind === kind)
+/** The plant being followed. */
+const followed = (s: Stores) => {
+  const { plot, focusId } = s.sim.getState()
+  return plot.find((p) => p.id === focusId)!
+}
+const g = toolsText.lesson
+
+const gardener = defineLesson(stores, {
+  id: 'gardener',
+  mode: 'plant',
+  ...t.plantList.gardener,
+  prepare: (s) => {
+    freshBed(s, 'sunflower', 'loam', DRY, true)
+    s.mode.getState().setScale('plant', 'garden')
+    s.view.getState().setGardenOverlay('water')
+    s.view.getState().setGardenCut(0)
+    s.time.getState().setSpeed(3) // a month until they have drunk the block dry
+  },
+  steps: [
+    { text: g.dry, highlight: at('supply'), waitFor: (s) => s.sim.getState().age > 1 && s.sim.getState().soil.supply < 0.9, timeoutDays: 45 },
+    {
+      text: g.water,
+      highlight: at('tool-water'),
+      inView: true,
+      setup: (s) => {
+        const { x, z } = followed(s)
+        s.sim.getState().waterPatch(x, z, newStroke(), 8)
+      },
+      // (a single pour is not enough: the can has to be held)
+      waitFor: (s) => did(s, 'water') && s.sim.getState().soil.supply >= 0.97,
+      timeoutDays: 2,
+    },
+    {
+      text: g.sow,
+      highlight: at('tool-plant'),
+      inView: true,
+      setup: (s) => {
+        const spot = roomBeside(s.sim.getState().plot, followed(s))
+        if (spot) s.sim.getState().sowPlant('rose', spot.x, spot.z)
+      },
+      waitFor: (s) => did(s, 'sow'),
+      timeoutDays: 1,
+    },
+    {
+      text: g.fell,
+      highlight: at('tool-fell'),
+      inView: true,
+      setup: (s) => {
+        const { plot, focusId, removePlant } = s.sim.getState()
+        const other = plot.find((p) => p.id !== focusId)
+        if (other) removePlant(other.id)
+      },
+      waitFor: (s) => did(s, 'remove'),
+      timeoutDays: 1,
+    },
+    {
+      text: g.undo,
+      highlight: at('tool-undo'),
+      inView: true,
+      setup: (s) => s.sim.getState().undo(),
+      waitFor: (s) => !did(s, 'remove'),
+      timeoutDays: 1,
+    },
+    { text: g.end },
+  ],
+})
+
+export const PLANT_LESSONS: Record<PlantLessonId, Lesson> = { liebig, soilWater, rings, wilt, gardener }

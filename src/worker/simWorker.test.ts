@@ -12,7 +12,7 @@ import { decode } from '../persistence/codec'
 import { preparePlant } from '../persistence/plantData'
 import { tickSimulations } from '../stores/clockDriver'
 import { currentWants, setMirrored } from '../stores/simInterest'
-import { runOf, setPlantRemote, useSimStore, type PlantRun } from '../stores/simStore'
+import { mirrorUndo, newStroke, runOf, setPlantRemote, useSimStore, type PlantRun } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { FakeWorker } from '../testing/fakeWorker'
 import { SimClient, type SimClientOptions } from './simClient'
@@ -71,6 +71,8 @@ describe('the frame', () => {
       { kind: 'soil', soilProfile: 'volcanic' },
       { kind: 'climate', settings: { manual: false, preset: 'tropical', offsets: { ...NO_OFFSETS, temperature: 2 } } },
       { kind: 'remove', id: 'p3' },
+      { kind: 'sow', species: 'bamboo', x: -0.4, z: 4.6 },
+      { kind: 'water', x: -0.4, z: 4.6, pours: 3 },
       { kind: 'weather', weather: { temperature: 12, humidity: 0.5, light: 0.4, precipitation: 2, wind: 3 } },
       { kind: 'ecosystem', on: false },
       { kind: 'ecosystem', on: true },
@@ -136,6 +138,7 @@ async function attach(over: Partial<SimClientOptions> = {}) {
     show: (run) => useSimStore.setState(run),
     wants: currentWants,
     onField: () => {},
+    onUndo: mirrorUndo,
     onReady,
     onSoil: () => {},
     onFail,
@@ -230,6 +233,68 @@ describe('the store on a worker', () => {
     expect(sim().journal.events.at(-1)).toMatchObject({ kind: 'weather', step: sim().steps })
   })
 
+  it('waters the worker’s soil and not the page’s, whose copy lags, and sends the new one at once', async () => {
+    const onField = vi.fn()
+    const { port } = await attach({ onField, wants: () => ({ tissue: false, field: 'water' }) })
+    await frames(3, port)
+    useTimeStore.getState().pause()
+    await frames(3, port)
+    const { fields } = sim().ecosystem!
+    const was = fields.water.slice()
+    onField.mockClear()
+    sim().waterPatch(1, 1, newStroke(), 3)
+    expect(sim().ecosystem!.fields.water).toEqual(was)
+    expect(sim().journal.events.at(-1)).toMatchObject({ kind: 'water', pours: 3 })
+    await frames(3, port)
+    expect(onField).toHaveBeenCalled()
+    expect(sim().journal.events.filter((e) => e.kind === 'water')).toEqual([{ kind: 'water', x: 1, z: 1, pours: 3, step: sim().steps }])
+  })
+
+  it('does by hand in the worker what the page would have done, and takes it back', async () => {
+    const start = runOf(sim())
+    const garden = () => {
+      sim().sowPlant('oak', -0.35, 4.62)
+      sim().waterPatch(-0.35, 4.62, newStroke(), 4)
+      sim().removePlant('p2')
+    }
+    const { port } = await attach({ wants: () => ALL })
+    await frames(2, port)
+    useTimeStore.getState().pause()
+    await frames(3, port)
+    const step = sim().steps
+    const before = visible(runOf(sim()))
+    garden()
+    // the sown plant is on the page at once
+    expect(sim().plot.at(-1)).toMatchObject({ species: 'oak', x: -0.35 })
+    await frames(3, port)
+    expect(sim().undoable).toEqual({ kind: 'remove', step })
+    useTimeStore.getState().play()
+    await frames(6, port)
+    useTimeStore.getState().pause()
+    await frames(3, port)
+    const there = runOf(sim())
+    expect(there.steps).toBeGreaterThan(step)
+
+    for (const kind of ['remove', 'water', 'sow']) {
+      expect(sim().undoable).toEqual({ kind, step })
+      sim().undo()
+      await frames(3, port)
+    }
+    expect(sim().undoable).toBeNull()
+    expect(sim().steps).toBe(step)
+    expect(visible(runOf(sim()))).toEqual(before)
+
+    setPlantRemote(null)
+    useTimeStore.getState().play()
+    sim().load(start)
+    while (sim().steps < step) sim().tick(1 / 48 / 3 + 1e-9)
+    expect(sim().steps).toBe(step)
+    garden()
+    while (sim().steps < there.steps) sim().tick(1 / 48 / 3 + 1e-9)
+    const seen = (run: PlantRun) => ({ ...visible(run), clockAccumulator: 0 })
+    expect(seen(there)).toEqual(seen(runOf(sim())))
+  })
+
   it('goes over to a loaded session, and forgets what was under way for the old one', async () => {
     const { port } = await attach()
     await frames(10, port)
@@ -292,7 +357,7 @@ describe('the store on a worker', () => {
 
   it('waits for the worker before it lets time run', async () => {
     const port = new FakeWorker()
-    const client = new SimClient(port, { soil: 'js', gpu: false, shared: null, current: () => runOf(sim()), show: (run) => useSimStore.setState(run), wants: currentWants, onField: () => {}, onReady, onSoil: () => {}, onFail })
+    const client = new SimClient(port, { soil: 'js', gpu: false, shared: null, current: () => runOf(sim()), show: (run) => useSimStore.setState(run), wants: currentWants, onField: () => {}, onUndo: mirrorUndo, onReady, onSoil: () => {}, onFail })
     setPlantRemote(client)
     tickSimulations(0.1)
     expect(sim().steps).toBe(0)

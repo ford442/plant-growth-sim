@@ -9,6 +9,7 @@
  */
 import type { PlantEvent, PlantJournal, ReplayProgress } from '../simulation/plantSession'
 import type { SoilBackendId } from '../simulation/ecosystem/soilKernel'
+import type { UndoTop } from '../simulation/undoStack'
 import type { PlantRun } from '../stores/simStore'
 import type { Side, Wants } from './frame'
 import type { SoilChoice } from './soilBackend'
@@ -23,7 +24,10 @@ export type ToWorker =
       shared: SharedFrames | null
     }
   | { type: 'load'; epoch: number; run: PlantRun }
-  | { type: 'input'; epoch: number; seq: number; event: PlantEvent }
+  /** `stroke` names the action of a tool it is part of (`simulation/undoStack.ts`). */
+  | { type: 'input'; epoch: number; seq: number; event: PlantEvent; stroke: number }
+  /** Take back the last action of a garden tool. Numbered with the inputs. */
+  | { type: 'undo'; epoch: number; seq: number }
   | {
       type: 'tick'
       epoch: number
@@ -66,6 +70,8 @@ export interface FrameMessage {
   /** The numbers: a transferred buffer, a slot of the shared ones (answers to ticks only), or null (nothing moved). */
   data: ArrayBuffer | 0 | 1 | null
   side: Side | null
+  /** What an `undo` would take back. */
+  undo: UndoTop | null
 }
 
 /** Post with a transfer list; `Worker` and the worker's own scope both do this. */

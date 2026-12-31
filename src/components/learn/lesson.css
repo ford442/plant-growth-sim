@@ -54,6 +54,8 @@
 
 .lesson-spot.lit {
   outline-color: #4ade80;
+}
+.lesson-spot:is(.lit, .bright) {
   box-shadow: none;
 }
 

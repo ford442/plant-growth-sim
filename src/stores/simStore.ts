@@ -18,6 +18,7 @@ import {
 } from '../simulation/plantSession'
 import type { SoilProfileId, SoilState } from '../simulation/SoilField'
 import type { TissueState } from '../simulation/TissueGrowth'
+import { isToolEvent, UndoStack, type UndoTop } from '../simulation/undoStack'
 import type { WeatherState } from '../simulation/weather'
 import { useTimeStore } from './timeStore'
 
@@ -90,6 +91,14 @@ export interface SimState {
   setEcosystem: (on: boolean) => void
   /** Take a plant out of the ecosystem (its neighbours get its light and water). Never the last one. */
   removePlant: (id: string) => void
+  /** Put a seed of `species` in the ground, metres from the middle of the bed (`sowProblem` says where not). */
+  sowPlant: (species: SpeciesId, x: number, z: number) => void
+  /** Pour on a patch of the bed, once or more. Pours of one `stroke` ({@link newStroke}: the can held down) are undone together. */
+  waterPatch: (x: number, z: number, stroke: number, pours?: number) => void
+  /** What {@link undo} would take back: the last sowing, watering or felling. Null: nothing. */
+  undoable: UndoTop | null
+  /** Go back to just before the last of those: the bed, the clock and the journal, with everything since. */
+  undo: () => void
 
   /** Replace the whole plant session: a restored save, a replayed link, a new run. */
   load: (run: PlantRun) => void
@@ -177,9 +186,13 @@ export const runOf = (s: SimState): PlantRun => ({ ...snapshotOf(s), journal: s.
  * Without one — no worker here, or it failed — the store steps the session itself.
  */
 export interface PlantRemote {
+  /** Does it run the session now? Until it does, the store is the state. */
+  readonly running: boolean
   tick: (dt: number, speed: number, playing: boolean) => void
   /** An input that changes the session. False: not taken, apply it here. */
-  input: (ev: PlantEvent) => boolean
+  input: (ev: PlantEvent, stroke: number) => boolean
+  /** Take back the last action of a garden tool. False: not taken, do it here. */
+  undo: () => boolean
   /** The store now holds this session: go on from it. */
   load: (run: PlantRun) => void
 }
@@ -196,6 +209,19 @@ export function setLocalSoilEngine(engine: SoilEngine | undefined): void {
 }
 const localStep = (s: PlantSession, days: number) => stepSession(s, days, { engine: localSoil })
 
+/** What the garden tools did, while the store runs the session itself. */
+const past = new UndoStack<PlantRun>()
+/** The remote says what its undo would take back (and that the page's own stack is not the one that counts). */
+export function mirrorUndo(undoable: UndoTop | null): void {
+  past.clear()
+  const was = useSimStore.getState().undoable
+  if (undoable?.kind !== was?.kind || undoable?.step !== was?.step) useSimStore.setState({ undoable })
+}
+
+let strokes = 0
+/** Names one action of a tool, whatever number of inputs it takes. */
+export const newStroke = (): number => ++strokes
+
 /** A run from `origin`, with an empty journal: the first load and `reset`. */
 function freshRun(origin: PlantOrigin): PlantRun {
   return { ...createPlantSession(origin), journal: { origin, events: [] }, clockAccumulator: 0 }
@@ -207,12 +233,13 @@ export const useSimStore = create<SimState>((set, get) => {
    * replay uses too), then into the journal at the current step count. An input that
    * changes nothing is not written down.
    */
-  const input = (ev: PlantEvent) => {
+  const input = (ev: PlantEvent, stroke = newStroke()) => {
     const s = get()
     const before = snapshotOf(s)
-    const next = applyPlantEvent(before, ev)
-    if (next === before || remote?.input(ev)) return
-    set({ ...next, journal: journalEvent(s.journal, ev, s.steps) })
+    const next = applyPlantEvent(before, ev, remote?.running)
+    if (next === before || remote?.input(ev, stroke)) return
+    if (isToolEvent(ev)) past.push(runOf(s), ev, stroke)
+    set({ ...next, journal: journalEvent(s.journal, ev, s.steps), undoable: past.top })
   }
 
   return {
@@ -233,8 +260,17 @@ export const useSimStore = create<SimState>((set, get) => {
     },
     setEcosystem: (on) => input({ kind: 'ecosystem', on }),
     removePlant: (id) => input({ kind: 'remove', id }),
+    sowPlant: (species, x, z) => input({ kind: 'sow', species, x, z }),
+    waterPatch: (x, z, stroke, pours = 1) => input({ kind: 'water', x, z, pours }, stroke),
+    undoable: null,
+    undo: () => {
+      if (remote?.undo()) return
+      const before = past.pop()
+      if (before) set({ ...before, undoable: past.top })
+    },
     load: (run) => {
-      set(run)
+      past.clear()
+      set({ ...run, undoable: null })
       remote?.load(run)
     },
     setSoilProfile: (soilProfile) => input({ kind: 'soil', soilProfile }),

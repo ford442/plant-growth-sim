@@ -38,8 +38,8 @@ beforeEach(() => {
 })
 
 describe('the lessons', () => {
-  it('are the seven of the plan, with unique ids', () => {
-    expect(all.map((l) => l.id)).toEqual(['liebig', 'soilWater', 'rings', 'wilt', 'inclusions', 'latency', 'lytic'])
+  it('are the seven of the plan and the gardener’s, with unique ids', () => {
+    expect(all.map((l) => l.id)).toEqual(['liebig', 'soilWater', 'rings', 'wilt', 'gardener', 'inclusions', 'latency', 'lytic'])
     expect(tickParasiteMode).toBeTypeOf('function') // importing it registers the parasite ticker
   })
 

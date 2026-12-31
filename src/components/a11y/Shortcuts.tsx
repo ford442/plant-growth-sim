@@ -11,10 +11,12 @@ import { useTimeStore } from '../../stores/timeStore'
 interface Props {
   /** The active mode's view tabs, in order. */
   tabs: readonly { id: string; label: string }[]
+  /** Keys the active mode binds itself. */
+  keys?: readonly (readonly [key: string, what: string])[] | undefined
   onScale: (id: string) => void
 }
 
-export function Shortcuts({ tabs, onScale }: Props) {
+export function Shortcuts({ tabs, keys = [], onScale }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const colourSafe = useDisplayStore((s) => s.colourSafe)
 
@@ -53,10 +55,11 @@ export function Shortcuts({ tabs, onScale }: Props) {
   }, [tabs, onScale])
 
   const t = m.keys
-  const rows: [string, string][] = [
+  const rows: (readonly [string, string])[] = [
     ['Space', t.toggle],
     ['[  ]', t.speed],
     [`1 – ${tabs.length}`, t.views(tabs.map((tab) => tab.label).join(', '))],
+    ...keys,
     ['?', t.help],
     ['Tab / Shift+Tab', t.move],
     ['Esc', t.close],

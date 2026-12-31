@@ -32,6 +32,11 @@ export const plantMode = defineMode<ViewScale>({
   Sidebar,
   ViewportOverlay,
 
+  keys: [
+    ['L  P  W  F', m.keys.tools],
+    ['U', m.keys.undo],
+  ],
+
   cameraFor: (scale) => {
     const c = SCALE_CAMERA[scale]
     return { target: c.target, minDistance: c.minDistance, maxDistance: c.maxDistance, maxPolarAngle: Math.PI * 0.85 }

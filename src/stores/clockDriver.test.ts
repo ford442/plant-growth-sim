@@ -322,6 +322,7 @@ describe('with the plants in the sim worker', () => {
       show: (run) => useSimStore.setState(run),
       wants: () => NO_WANTS,
       onField: () => {},
+      onUndo: () => {},
       onReady: () => {},
       onSoil: () => {},
       onFail: (message) => {

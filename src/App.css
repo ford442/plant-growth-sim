@@ -819,7 +819,7 @@
 .growth-wait { min-height: 15rem; }
 .compare { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid #1a2a1a; }
 .compare-pick { display: flex; gap: 0.4rem; margin: 0.35rem 0 0.5rem; }
-.compare select { flex: 1; min-width: 0; padding: 0.3rem; border: 1px solid #2a4a2a; border-radius: 6px; background: #142214; color: #c0dcc0; font: inherit; font-size: 0.72rem; }
+:is(.compare, .bed-actions) select { flex: 1; min-width: 0; padding: 0.3rem; border: 1px solid #2a4a2a; border-radius: 6px; background: #142214; color: #c0dcc0; font: inherit; font-size: 0.72rem; }
 .compare .btn-row { margin: 0.5rem 0 0.35rem; }
 
 /* ------------------------------------------------------------------------ */

@@ -91,6 +91,14 @@ there (`?software` also accepts a software adapter).
   no view shows it, and the soil volume. Whoever needs those asks: `pull()` brings the store's
   copy fully up to date (saving to a file, sharing), `save()` returns the plant section as text
   (autosave), which also keeps the encoding of ~1.5 MB off the page's thread.
+- **Watering changes the soil, so only the worker applies it.** The page writes the pour in the
+  journal and leaves its own lagging volume alone. No kernel has an input for it: rain is one number
+  for the whole bed in all three, and they have to agree. The pour is added to the `water` field
+  between two steps, as a new `fields` object; each kernel takes the fields up again when that
+  object changes, which on a GPU means reading them back before the pour and uploading them after.
+- **Undo is not an event.** The host keeps the session from just before each sowing, watering and
+  felling, journal and soil included (at most 12, 1.5 MB each), and goes on from there. Replaying
+  without the event would give the same garden, after minutes.
 
 ### Shared memory or transfer
 

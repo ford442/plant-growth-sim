@@ -4,7 +4,7 @@
  * share link work by touch.
  */
 import type { Locator, Page } from '@playwright/test'
-import { MODES, VIEWPORTS, contrast, expect, openLab, selectView, test, waitForIdle } from './fixtures'
+import { MODES, VIEWPORTS, capture, contrast, expect, openLab, selectView, test, waitForIdle } from './fixtures'
 
 /**
  * What sticks out of the screen sideways. `scrollWidth` alone cannot tell: `html`, `body` and
@@ -153,6 +153,58 @@ test('turned on its side, each mode still fits', async ({ page }, info) => {
     expect(canvas.width).toBeGreaterThan(height * 0.6)
     expect(canvas.height).toBeGreaterThan(width * 0.5)
   }
+})
+
+test('the garden tools by touch: a tap acts, a long press shows, one finger still turns the view', async ({ page }) => {
+  await openLab(page, 'classic', 'low')
+  await selectView(page, MODES[0]!, 'macro')
+  const plants = page.locator('.bed-row')
+  const undo = page.locator('[data-lesson="tool-undo"]')
+  const canvas = page.locator('.viewport canvas')
+  await page.locator('[data-lesson="tool-plant"]').tap()
+  // the bare ground between two plants of the back row
+  const box = (await canvas.boundingBox())!
+  const spot = { x: box.width * 0.61, y: box.height * 0.41 }
+  const [x, y] = [box.x + spot.x, box.y + spot.y]
+  const finger = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
+    finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }] })
+
+  // one finger turns the view, and sows nothing
+  const before = await capture(page)
+  await touch('touchStart')
+  for (const dx of [20, 50, 90]) await touch('touchMove', dx)
+  await touch('touchEnd')
+  await expect.poll(async () => (await capture(page)).equals(before), { message: 'the view did not turn' }).toBe(false)
+  await expect(plants).toHaveCount(6)
+
+  // a long press says what a tap would do, and does nothing
+  await touch('touchStart')
+  await expect(page.locator('.tool-card')).toBeVisible()
+  await touch('touchEnd')
+  await expect(page.locator('.tool-card')).toHaveCount(0)
+  await expect(plants).toHaveCount(6)
+  await expect(undo).toBeDisabled()
+
+  await canvas.tap({ position: spot })
+  await expect(plants).toHaveCount(7)
+  await expect(undo).toHaveAttribute('title', /Undo the sowing/)
+
+  // a held can pours until the finger is off
+  await page.locator('[data-lesson="tool-water"]').tap()
+  await touch('touchStart')
+  await expect(page.locator('.tool-said')).toHaveText('Watered.')
+  await page.evaluate(() => window.__lab!.run(1))
+  await touch('touchEnd')
+  await expect(undo).toHaveAttribute('title', /Undo the watering: back to day 0/)
+  await undo.tap()
+  await expect(undo).toHaveAttribute('title', /Undo the sowing/)
+  expect(await page.evaluate(() => window.__lab!.steps())).toBe(0)
+
+  await page.locator('[data-lesson="tool-fell"]').tap()
+  await canvas.tap({ position: spot })
+  await expect(plants).toHaveCount(6)
+  expect(await overflowing(page)).toEqual([])
 })
 
 test('“Liebig’s barrel” can be finished by touch', async ({ page }, info) => {

@@ -14,6 +14,7 @@ export const LESSON_MODES: Readonly<Record<string, SimMode>> = {
   soilWater: 'plant',
   rings: 'plant',
   wilt: 'plant',
+  gardener: 'plant',
   inclusions: 'gem',
   latency: 'parasite',
   lytic: 'parasite',

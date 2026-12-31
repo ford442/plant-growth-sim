@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSimStore } from '../../stores/simStore'
 import { STAGE_ICON, STAGE_LABEL } from './phenologyText'
 import type { Individual } from '../../simulation/plot'
@@ -9,8 +9,9 @@ const SAMPLE_MS = 250
 /**
  * The bed as a list: pick the focused plant (the one Architecture, Cellular and
  * Roots show). Samples the store a few times a second rather than per tick.
+ * `children` go under the list: what can be done to the plant picked in it.
  */
-export function BedPanel() {
+export function BedPanel({ children }: { children?: ReactNode }) {
   const focusId = useSimStore((s) => s.focusId)
   const setFocus = useSimStore((s) => s.setFocus)
   const manual = useSimStore((s) => s.climate.manual)
@@ -39,6 +40,7 @@ export function BedPanel() {
         ))}
       </ul>
       <p className="bed-hint">{m.bed.hint}</p>
+      {children}
     </div>
   )
 }

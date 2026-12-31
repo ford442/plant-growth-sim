@@ -79,6 +79,9 @@ export interface ModeDefinition<S extends string = string> {
   /** HTML over the viewport: the HUD strip, game layer, scale bars. */
   ViewportOverlay: ComponentType<ScaleProps<S>>
 
+  /** Keys of its own, for the cheat sheet: what to press, and what it does. The mode binds them itself. */
+  keys?: readonly (readonly [key: string, what: string])[]
+
   cameraFor: (scale: S) => CameraLimits
   /** Canvas clear colour; the fog fades to it. */
   background: string
