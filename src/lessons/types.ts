@@ -9,6 +9,8 @@ export interface LessonStepSpec<S> {
   text: string
   /** CSS selector of the control or readout to spotlight. */
   highlight?: string
+  /** The step is done in the 3D view: ring the control, and leave the view as bright as it is. */
+  inView?: boolean
   /** Do what the step asks ("Do it for me"). */
   setup?: (stores: S) => void
   /** Has it happened? `mark` is what `mark()` read when the step began (or was done for you). */
@@ -32,6 +34,7 @@ export interface LessonSpec<S> {
 export interface LessonStep {
   text: string
   highlight?: string | undefined
+  inView?: boolean | undefined
   setup?: (() => void) | undefined
   waitFor?: ((mark: number) => boolean) | undefined
   mark?: (() => number) | undefined
@@ -54,9 +57,10 @@ export function defineLesson<S>(stores: S, spec: LessonSpec<S>): Lesson {
     title: spec.title,
     summary: spec.summary,
     prepare: () => spec.prepare(stores),
-    steps: spec.steps.map(({ text, highlight, setup, waitFor, mark, timeoutDays }) => ({
+    steps: spec.steps.map(({ text, highlight, inView, setup, waitFor, mark, timeoutDays }) => ({
       text,
       highlight,
+      inView,
       timeoutDays,
       setup: setup && (() => setup(stores)),
       waitFor: waitFor && ((at: number) => waitFor(stores, at)),

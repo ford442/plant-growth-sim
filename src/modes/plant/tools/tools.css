@@ -1,0 +1,148 @@
+/* The garden tools over the view, under the season's dial and clear of the lesson card. Small screens and touch: `layout.css`. */
+.tools {
+  position: absolute;
+  right: 12px;
+  top: max(50%, 256px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.tool-strip,
+.tool-box {
+  pointer-events: auto;
+  background: rgba(10, 20, 12, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid #1e3020;
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.tool-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 42px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: #a0c8a0;
+  font-size: 1.05rem;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.tool:hover:not(:disabled) {
+  background: #1a321a;
+}
+
+.tool.active {
+  background: #1a3a22;
+  border-color: var(--accent);
+  color: #dcf0dc;
+}
+
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tool-name,
+.tool-day {
+  font-size: 0.62rem;
+}
+
+.tool-day {
+  color: #8fb08f;
+}
+
+.tool-undo {
+  margin-top: 3px;
+  border-top-color: #1e3020;
+}
+
+.tool-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 190px;
+}
+
+.tool-box p {
+  margin: 0 0 6px;
+  padding: 4px 6px 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: #c0e0c0;
+}
+
+.tool-box .btn {
+  width: 100%;
+}
+
+.tool-species {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+
+.tool-said:not(:empty) {
+  margin: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(10, 20, 12, 0.82);
+  color: #c0e0c0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.tool-card {
+  position: absolute;
+  width: max-content;
+  max-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 1px solid #2a4a2a;
+  border-radius: 8px;
+  background: rgba(10, 20, 12, 0.9);
+  color: #a8c8a8;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.tool-card b {
+  color: #dcf0dc;
+  font-size: 0.78rem;
+}
+
+.bed-actions {
+  margin-top: 0.6rem;
+}
+
+.bed-actions .btn-row {
+  margin-bottom: 0.45rem;
+}
+
+/* a long press is the tools': no callout, no selection */
+.viewport canvas {
+  -webkit-touch-callout: none;
+  user-select: none;
+}

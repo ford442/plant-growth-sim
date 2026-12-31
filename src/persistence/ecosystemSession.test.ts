@@ -1,9 +1,9 @@
 /** The ecosystem through the store: its inputs, the save file and share links. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { runOf, useSimStore, type SimState } from '../stores/simStore'
+import { newStroke, runOf, useSimStore, type SimState } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { NO_OFFSETS } from '../simulation/climate'
-import { buildShareParam, readShareParam } from './shareLink'
+import { buildShareParam, readShareParam, regrow } from './shareLink'
 import { capturePlant } from './plantData'
 import { applySnapshot, readSnapshot, serializeSnapshot, SnapshotError, toSnapshot } from './snapshot'
 
@@ -102,5 +102,94 @@ describe('saving an ecosystem', () => {
     if (payload.kind !== 'recipe') throw new Error('expected a recipe')
     expect(payload.recipe.journal).toEqual(sim().journal)
     expect(payload.recipe.journal.origin.ecosystem).toBe(true)
+  })
+
+  it('grows a garden made by hand again from its link, bit for bit', async () => {
+    run(3)
+    sim().sowPlant('oak', -0.35, 4.62)
+    sim().sowPlant('ivy', 4.4, -1.27)
+    const can = newStroke()
+    for (let i = 0; i < 6; i++) {
+      sim().waterPatch(-0.35, 4.62, can)
+      run(2)
+    }
+    sim().waterPatch(4.4, -1.27, newStroke(), 5)
+    sim().removePlant('p2')
+    run(4)
+    // taken back: neither the felling nor the days after it may be in the link
+    sim().removePlant('p3')
+    run(3)
+    sim().undo()
+    run(5)
+    const { param, kind } = await buildShareParam()
+    expect(kind).toBe('recipe')
+    const payload = await readShareParam(param)
+    if (payload.kind !== 'recipe') throw new Error('expected a recipe')
+    expect(payload.recipe.journal.events.map((e) => e.kind)).toEqual(expect.arrayContaining(['sow', 'water', 'remove']))
+    expect(payload.recipe.journal.events.filter((e) => e.kind === 'remove')).toHaveLength(1)
+    const grown = await regrow(payload.recipe.journal, payload.recipe.steps)
+    const { ecosystem, plot } = grown
+    expect(plot.map((p) => p.id)).toEqual(expect.arrayContaining(['p3', 'p6', 'p7']))
+    expect(plot).toEqual(sim().plot)
+    expect(ecosystem!.fields.water).toEqual(sim().ecosystem!.fields.water)
+    expect(ecosystem!.fields.solute).toEqual(sim().ecosystem!.fields.solute)
+    expect({ ...grown, clockAccumulator: 0, ecosystem: null }).toEqual({ ...runOf(sim()), clockAccumulator: 0, ecosystem: null })
+  })
+
+  it('refuses a sowing or a watering that is not one', () => {
+    sim().sowPlant('fern', 0.4, 4.6)
+    sim().waterPatch(0.4, 4.6, newStroke(), 3)
+    const text = serializeSnapshot(toSnapshot())
+    const events = (file: { sections: { plant: { journal: { events: Record<string, unknown>[] } } } }) => file.sections.plant.journal.events
+    expect(() => applySnapshot(readSnapshot(text))).not.toThrow()
+    for (const bad of [{ species: 'triffid' }, { x: null }, { pours: 0.5 }, { pours: -1 }, { z: 'here' }]) {
+      const file = JSON.parse(text)
+      for (const e of events(file)) for (const [k, v] of Object.entries(bad)) if (k in e) e[k] = v
+      expect(() => applySnapshot(readSnapshot(JSON.stringify(file))), JSON.stringify(bad)).toThrow(SnapshotError)
+    }
+  })
+})
+
+describe('undo', () => {
+  it('goes back to just before the last tool action, journal and all, and grows on as if it had not been', () => {
+    run(6)
+    const before = dataOf()
+    sim().sowPlant('fern', 0.4, 4.6)
+    expect(sim().undoable).toEqual({ kind: 'sow', step: before.steps })
+    run(6)
+    sim().setWeather({ wind: 3 })
+    sim().undo()
+    expect(sim().undoable).toBeNull()
+    expect(dataOf()).toEqual(before)
+    run(6)
+    const without = dataOf()
+    sim().reset()
+    run(12)
+    expect(sim().plot.map((p) => p.height)).toEqual(without.plot.map((p) => p.height))
+  })
+
+  it('takes back a whole held can at once, and nothing that is not a tool’s', () => {
+    const { water } = sim().ecosystem!.fields
+    const was = water.slice()
+    const can = newStroke()
+    for (let i = 0; i < 4; i++) sim().waterPatch(1, 1, can)
+    expect(sim().journal.events).toEqual([{ kind: 'water', x: 1, z: 1, pours: 4, step: 0 }])
+    expect(sim().ecosystem!.fields.water).not.toEqual(was)
+    sim().setFocus('p2')
+    sim().undo()
+    expect(sim().ecosystem!.fields.water).toEqual(was)
+    expect(sim().journal.events).toEqual([])
+    sim().undo()
+    expect(sim().journal.events).toEqual([])
+  })
+
+  it('has nothing to go back to in another session', () => {
+    sim().removePlant('p1')
+    expect(sim().undoable).not.toBeNull()
+    sim().reset()
+    expect(sim().undoable).toBeNull()
+    sim().removePlant('p1')
+    applySnapshot(readSnapshot(serializeSnapshot(toSnapshot())))
+    expect(sim().undoable).toBeNull()
   })
 })

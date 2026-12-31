@@ -14,6 +14,7 @@ import { readFrame, withSide, type Wants } from './frame'
 import type { FrameMessage, FromWorker, SharedFrames, ToWorker } from './protocol'
 import type { SoilBackendId } from '../simulation/ecosystem/soilKernel'
 import type { GardenField } from '../simulation/ecosystem/overlay'
+import type { UndoTop } from '../simulation/undoStack'
 import type { SoilChoice } from './soilBackend'
 
 /** The part of `Worker` this uses. */
@@ -35,6 +36,8 @@ export interface SimClientOptions {
   show: (run: PlantRun) => void
   wants: () => Wants
   onField: (field: GardenField) => void
+  /** What {@link SimClient.undo} would take back now. */
+  onUndo: (top: UndoTop | null) => void
   onReady: (soil: SoilBackendId) => void
   onSoil: (soil: SoilBackendId) => void
   /** The worker is gone. `run` is the last whole session it saved, or null: carry on from the store. */
@@ -99,12 +102,19 @@ export class SimClient implements PlantRemote {
     this.waiting = true
   }
 
-  input(event: PlantEvent): boolean {
+  input(event: PlantEvent, stroke: number): boolean {
     if (this.state !== 'running' || !this.base) return false
     const seq = ++this.seq
     this.pending.push({ seq, event })
-    this.post({ type: 'input', epoch: this.epoch, seq, event })
+    this.post({ type: 'input', epoch: this.epoch, seq, event, stroke })
     this.show()
+    return true
+  }
+
+  /** Only the worker has the session of back then, so this shows when it answers. */
+  undo(): boolean {
+    if (this.state !== 'running' || !this.base) return false
+    this.post({ type: 'undo', epoch: this.epoch, seq: ++this.seq })
     return true
   }
 
@@ -115,6 +125,7 @@ export class SimClient implements PlantRemote {
     this.pending = []
     this.saved = null
     this.asked = ''
+    this.options.onUndo(null)
     this.post({ type: 'load', epoch: this.epoch, run })
   }
 
@@ -223,6 +234,7 @@ export class SimClient implements PlantRemote {
         changed ||= next !== this.base
         this.base = next
         this.settle(m.ack)
+        this.options.onUndo(m.undo)
       }
       if (data instanceof ArrayBuffer) this.spent.push(data)
     }
@@ -236,7 +248,7 @@ export class SimClient implements PlantRemote {
   private show(): void {
     let run = this.base!
     for (const { event } of this.pending) {
-      const next = applyPlantEvent(run, event)
+      const next = applyPlantEvent(run, event, true)
       if (next !== run) run = { ...next, journal: journalEvent(run.journal, event, run.steps) }
     }
     this.options.show(run)

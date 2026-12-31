@@ -13,7 +13,7 @@ import { decode } from '../persistence/codec'
 import { preparePlant } from '../persistence/plantData'
 import { parseRendererPreference } from '../rendering/rendererPreference'
 import { currentWants, receiveGardenField, setMirrored } from '../stores/simInterest'
-import { runOf, setLocalSoilEngine, setPlantRemote, useSimStore } from '../stores/simStore'
+import { mirrorUndo, runOf, setLocalSoilEngine, setPlantRemote, useSimStore } from '../stores/simStore'
 import { useSimStatusStore } from '../stores/simStatusStore'
 import { toastError } from '../stores/toastStore'
 import { POPULATION_CAP } from '../simulation/ecosystem/population'
@@ -61,6 +61,7 @@ export function startSimWorker(search: string = window.location.search, create: 
     setPlantRemote(null)
     setMirrored(false)
     if (wasRunning) {
+      mirrorUndo(null) // it went with the worker
       const back = saved !== null && goBackTo(saved)
       toastError(m.session.workerStopped(message, back))
     }
@@ -76,6 +77,7 @@ export function startSimWorker(search: string = window.location.search, create: 
       show: (run) => useSimStore.setState(run),
       wants: currentWants,
       onField: receiveGardenField,
+      onUndo: mirrorUndo,
       onReady: (kernel) => {
         clearTimeout(timer)
         setMirrored(true)

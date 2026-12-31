@@ -11,7 +11,7 @@
 
 ![Plant mode, Architecture view: a sunflower in flower in summer, with the season dial and the growth readouts](docs/media/modes/plant.jpg)
 
-Watch a bed of plants live through a year: a seeded climate with a moving sun, storms and changing day length, and plants that bud, flower, turn colour leaf by leaf, drop their leaves and rest. Six species (sunflower, oak, rose, fern, bamboo, ivy) share the soil and the light, set seed and die, so a garden finds its own composition.
+Watch a bed of plants live through a year: a seeded climate with a moving sun, storms and changing day length, and plants that bud, flower, turn colour leaf by leaf, drop their leaves and rest. Six species (sunflower, oak, rose, fern, bamboo, ivy) share the soil and the light, set seed and die, so a garden finds its own composition. Sow, water and fell by hand, right in the view, and take back what you regret.
 
 Zoom from the bed and the garden, through one plant's branches, to a leaf with its stomata, a stem cross-section with dividing cells, and the soil its roots drink from. Change the weather or the soil and see what holds growth back; compare two runs from the same seeds and export the growth curves as CSV or JSON, or the plant as GLB.
 
@@ -35,11 +35,11 @@ A life-cycle sim-game of *Toxoplasma gondii*: invade, divide and egress in an in
 
 ## Learning with it
 
-- **Guided lessons** in each mode's sidebar: Liebig’s barrel, water only comes from the soil, rings record seasons, why a plant wilts on a bright dry afternoon in wet soil, why fast growth clouds a gem, latency is a switch, and the lytic loop. Each step can be done by hand or with “Do it for me”, and your own session is set aside and offered back
+- **Guided lessons** in each mode's sidebar: Liebig’s barrel, water only comes from the soil, rings record seasons, why a plant wilts on a bright dry afternoon in wet soil, gardening by hand, why fast growth clouds a gem, latency is a switch, and the lytic loop. Each step can be done by hand or with “Do it for me”, and your own session is set aside and offered back
 - **Why?** under each readout says what is holding growth back right now, what is happening to the crystal, or what the host and parasite are doing
 - **Glossary and references:** underlined terms define themselves; **References** in the footer lists the sources ([`docs/research/sources.md`](docs/research/sources.md))
-- **Keyboard:** Space plays and pauses, `[` `]` change speed, number keys switch views, `?` lists them all and offers colour-safe palettes. Reduced-motion settings are respected, and a status line reads the state to screen readers
-- **Links:** `?lesson=` with `liebig`, `soilWater`, `rings`, `wilt`, `inclusions`, `latency` or `lytic` opens on that lesson; **🔗 Share** in any sidebar copies a link to the garden as it is
+- **Keyboard:** Space plays and pauses, `[` `]` change speed, number keys switch views, letters pick a garden tool, `?` lists them all and offers colour-safe palettes. Reduced-motion settings are respected, and a status line reads the state to screen readers
+- **Links:** `?lesson=` with `liebig`, `soilWater`, `rings`, `wilt`, `gardener`, `inclusions`, `latency` or `lytic` opens on that lesson; **🔗 Share** in any sidebar copies a link to the garden as it is
 - **Offline:** the app is installable, and plant mode works with no network after one visit. A mode's own code is kept the first time you open it
 - **Phones and tablets:** on a narrow screen the view sits on top and the controls in a sheet under it, the pickers scroll sideways, and the sliders and buttons are sized for a thumb
 - The interface text is a typed catalogue (`src/i18n/`), English only so far

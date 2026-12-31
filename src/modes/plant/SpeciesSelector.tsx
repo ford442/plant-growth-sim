@@ -1,14 +1,7 @@
-import { useSimStore, type SpeciesId } from '../../stores/simStore'
+import { SPECIES_IDS } from '../../simulation/species'
+import { useSimStore } from '../../stores/simStore'
+import { SPECIES_EMOJI } from './speciesEmoji'
 import { m } from '../../i18n'
-
-const SPECIES: { id: SpeciesId; label: string; emoji: string }[] = [
-  { id: 'sunflower', label: m.species.sunflower, emoji: '🌻' },
-  { id: 'oak', label: m.species.oak, emoji: '🌳' },
-  { id: 'rose', label: m.species.rose, emoji: '🌹' },
-  { id: 'fern', label: m.species.fern, emoji: '🪴' },
-  { id: 'bamboo', label: m.species.bamboo, emoji: '🎍' },
-  { id: 'ivy', label: m.species.ivy, emoji: '🌿' },
-]
 
 export function SpeciesSelector() {
   const species = useSimStore((s) => s.species)
@@ -17,17 +10,17 @@ export function SpeciesSelector() {
 
   return (
     <div className="species-selector">
-      {SPECIES.map((sp) => (
+      {SPECIES_IDS.map((id) => (
         <button
-          key={sp.id}
-          className={`species-btn ${species === sp.id ? 'active' : ''}`}
+          key={id}
+          className={`species-btn ${species === id ? 'active' : ''}`}
           onClick={() => {
-            replantFocus(sp.id)
+            replantFocus(id)
           }}
-          title={sp.label}
+          title={m.species[id]}
         >
-          <span className="emoji">{sp.emoji}</span>
-          <span className="label">{sp.label}</span>
+          <span className="emoji">{SPECIES_EMOJI[id]}</span>
+          <span className="label">{m.species[id]}</span>
         </button>
       ))}
     </div>

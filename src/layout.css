@@ -316,6 +316,42 @@
     zoom: 0.7;
   }
 
+  /* the garden tools: a row along the foot of the view, with what they say above it */
+  .app .tools {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    transform: none;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .app .tool-strip {
+    flex-direction: row;
+  }
+  .app .tool-undo {
+    margin: 0;
+    border-top-color: transparent;
+  }
+  .app .tool-side {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    max-width: none;
+  }
+  .app .tool-side > :is(p, .tool-box:not(.tool-species)) {
+    max-width: 200px;
+  }
+  .app .tool-species {
+    grid-template-columns: repeat(6, auto);
+  }
+  .app .viewport:has(.tools) :is(.season-hud:not(.compact), .toasts) {
+    bottom: 66px;
+  }
+  .app .viewport:has(.tool-species) :is(.season-hud:not(.compact), .toasts) {
+    bottom: 126px;
+  }
+
   .app .season-hud.compact {
     top: 46px;
     right: 6px;
@@ -467,6 +503,7 @@
   .app .footer-btn,
   .app .bed-row,
   .app .ability,
+  .app .tool,
   .app .objective-select,
   .app .compare select {
     min-height: 44px;
@@ -474,6 +511,7 @@
   .app .species-btn,
   .app .soil-chip,
   .app .why-chip,
+  .app .tool,
   .app .footer-btn {
     min-width: 44px;
   }

@@ -2,8 +2,8 @@
  * The plant session as a function of its inputs (pure — no Three.js, no store imports).
  *
  * Everything that changes the bed is one of a handful of inputs: the weather, the climate, the
- * species picker, the focus, a replant and the soil profile, plus `reset`, which
- * starts a new run from an *origin*. The store does each of them through
+ * species picker, the focus, a replant, the soil profile and the garden tools (sowing, watering,
+ * felling), plus `reset`, which starts a new run from an *origin*. The store does each of them through
  * {@link applyPlantEvent} and writes it down in a {@link PlantJournal}, stamped with
  * the step count it happened at. The clock is a constant step
  * ({@link PLANT_STEP_DAYS}, see `clock.ts`), so `origin + journal + step count`
@@ -23,6 +23,7 @@
  */
 import { createSeedling, PLANT_STEP_DAYS, type PlantFields } from './clock'
 import { createPlot, focusFields, nearestTo, sliceNow, soilSeedOf, stepGarden, syncFocus, type GardenOptions, type GardenSnapshot, type Individual } from './plot'
+import { inGarden, pour, sow, sowProblem } from './ecosystem/gardening'
 import { createEcosystem, joinEcosystem, leaveEcosystem, removeMember, shaded, type EcosystemState } from './ecosystem/ecosystem'
 import { createMember } from './ecosystem/member'
 import type { SoilGrid } from './ecosystem/soilKernel'
@@ -118,6 +119,10 @@ export type PlantEvent =
   | { kind: 'soil'; soilProfile: SoilProfileId }
   | { kind: 'ecosystem'; on: boolean }
   | { kind: 'remove'; id: string }
+  /** A seed put in the ground by hand (metres from the middle of the bed). */
+  | { kind: 'sow'; species: SpeciesId; x: number; z: number }
+  /** So many pours of a watering can (`ecosystem/gardening.ts`). */
+  | { kind: 'water'; x: number; z: number; pours: number }
 
 /** An event stamped with the step count at which it was applied (before that step ran). */
 export type JournalEntry = PlantEvent & { step: number }
@@ -292,14 +297,21 @@ function setClimate<S extends GardenSnapshot>(s: S, settings: ClimateSettings): 
 /**
  * Apply one input. Returns the same object when it changes nothing (focusing the
  * plant already focused, or an id that is not in the bed). Pure.
+ *
+ * `mirror`: `s` is the page's copy of a session the sim worker runs. Its soil volume lags behind, so
+ * watering leaves it alone (and answers with a new object all the same: whether the ground takes the
+ * water is for the worker to say).
  */
-export function applyPlantEvent<S extends PlantSession>(s: S, ev: PlantEvent): S {
-  const next = applyToBed(s, ev)
+export function applyPlantEvent<S extends PlantSession>(s: S, ev: PlantEvent, mirror = false): S {
+  const next = applyToBed(s, ev, mirror)
   const another = next !== s && (ev.kind === 'species' || ev.kind === 'replant' || next.focusId !== s.focusId)
   return another ? { ...next, today: watchAnother(next.today) } : next
 }
 
-function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent): S {
+/** The date a life event is noted under. */
+const dayOf = (s: GardenSnapshot) => (s.climate && !s.climate.manual ? s.climate.day : s.time)
+
+function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent, mirror: boolean): S {
   switch (ev.kind) {
     case 'weather': {
       // weather set by hand takes over from the generator, which would overwrite it on the next step
@@ -344,8 +356,21 @@ function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent): S {
       // (only an ecosystem has a bed that can lose a plant, and never its last one)
       if (!s.ecosystem || s.plot.length < 2 || !s.plot.some((p) => p.id === ev.id)) return s
       const garden = { ...s, plot: syncFocus(s.plot, s.focusId, s), ecosystem: s.ecosystem }
-      const next = removeMember(garden, ev.id, 'felled', s.climate && !s.climate.manual ? s.climate.day : s.time)
+      const next = removeMember(garden, ev.id, 'felled', dayOf(s))
       return withFocus(next, ev.id === s.focusId ? nearestTo(garden.plot, ev.id, next.plot).id : s.focusId)
+    }
+    case 'sow': {
+      // (its seed comes from the ecosystem's counters; six plants that never meet have none)
+      if (!s.ecosystem || sowProblem(s.plot, ev.x, ev.z)) return s
+      return sow({ ...s, ecosystem: s.ecosystem }, ev.species, ev.x, ev.z, seasonOf(s.climate), dayOf(s))
+    }
+    case 'water': {
+      const { ecosystem: eco } = s
+      if (!eco || !inGarden(ev.x, ev.z)) return s
+      if (mirror) return { ...s }
+      const fields = pour(eco.grid, s.soilProfile, eco.seed, eco.fields, ev.x, ev.z, ev.pours)
+      // a new `fields` object is also what tells a kernel that keeps the soil elsewhere to fetch it again
+      return fields === eco.fields ? s : { ...s, ecosystem: { ...eco, fields } }
     }
   }
 }
@@ -354,18 +379,25 @@ function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent): S {
 export const changes = <S extends PlantSession>(s: S, ev: PlantEvent): boolean => applyPlantEvent(s, ev) !== s
 
 /**
- * Write `ev` down at `step`. Two weather (or two climate) inputs at the same step collapse into the
- * later one (dragging a slider between two steps is one input), so the journal grows
+ * `last` and `ev`, made at the same step, as one input, or null: two weather (or two climate) inputs
+ * are the later one (dragging a slider between two steps is one input), and two pours on one spot are
+ * one of as much water.
+ */
+function merged(last: PlantEvent, ev: PlantEvent): PlantEvent | null {
+  if ((ev.kind === 'weather' || ev.kind === 'climate') && last.kind === ev.kind) return ev
+  if (ev.kind === 'water' && last.kind === 'water' && last.x === ev.x && last.z === ev.z) return { ...ev, pours: last.pours + ev.pours }
+  return null
+}
+
+/**
+ * Write `ev` down at `step`. What can be said as one input is ({@link merged}), so the journal grows
  * with the number of steps at which something changed, not with pointer events.
  */
 export function journalEvent(journal: PlantJournal, ev: PlantEvent, step: number): PlantJournal {
-  const entry = { ...ev, step } as JournalEntry
   const last = journal.events[journal.events.length - 1]
-  const events =
-    last && last.step === step && last.kind === ev.kind && (ev.kind === 'weather' || ev.kind === 'climate')
-      ? [...journal.events.slice(0, -1), entry]
-      : [...journal.events, entry]
-  return { origin: journal.origin, events }
+  const both = last && last.step === step ? merged(last, ev) : null
+  const entry = { ...(both ?? ev), step } as JournalEntry
+  return { origin: journal.origin, events: [...(both ? journal.events.slice(0, -1) : journal.events), entry] }
 }
 
 /**

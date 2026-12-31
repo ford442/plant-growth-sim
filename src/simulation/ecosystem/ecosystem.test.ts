@@ -156,6 +156,8 @@ describe('the ecosystem step', () => {
       { kind: 'species', species: 'fern' },
       { kind: 'replant', species: 'ivy' },
       { kind: 'remove', id: 'p1' },
+      { kind: 'sow', species: 'oak', x: -0.4, z: 4.6 },
+      { kind: 'water', x: -0.4, z: 4.6, pours: 4 },
       { kind: 'soil', soilProfile: 'limestone' },
       { kind: 'ecosystem', on: false },
       { kind: 'ecosystem', on: true },
@@ -167,7 +169,7 @@ describe('the ecosystem step', () => {
     }
     for (let i = 0; i < 9; i++) live = stepSession(live)
     expect(live.ecosystem!.grid).toEqual(GARDEN_GRID)
-    expect(live.plot.map((p) => p.id)).toEqual(['p0', 'p2', 'p3', 'p4', 'p5'])
+    expect(live.plot.map((p) => p.id)).toEqual(['p0', 'p2', 'p3', 'p4', 'p5', 'p6'])
     expect(replayPlant(journal, live.steps)).toEqual(live)
   })
 

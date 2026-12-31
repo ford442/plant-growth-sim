@@ -2,6 +2,7 @@
 import { rampColor } from '../../../simulation/color'
 import type { GardenOverlay } from '../../../simulation/ecosystem/overlay'
 import type { SoilGrid } from '../../../simulation/ecosystem/soilKernel'
+import { GARDEN_WIDTH } from '../../../simulation/ecosystem/volume'
 import { OVERLAYS, SAFE_STOPS, type OverlayDef, type SoilOverlay } from '../soil/palette'
 import { m } from '../../../i18n'
 
@@ -12,6 +13,11 @@ export const GARDEN_OVERLAYS: Record<GardenOverlay, OverlayDef> = {
   minerals: { ...OVERLAYS.calcite, label: m.overlays.calcium.label, ticks: m.overlays.calcium.ticks, hint: m.garden.calciumOverlayHint },
 }
 export const GARDEN_OVERLAY_IDS = Object.keys(GARDEN_OVERLAYS) as GardenOverlay[]
+
+/** Rows of the block left standing when `cut` (0–1) of it is taken off the front. */
+export const keptRows = ({ nz }: SoilGrid, cut: number) => Math.max(1, Math.round(nz * (1 - cut)))
+/** Where its front face then is, metres from the middle (+z is the front). */
+export const frontOf = (grid: SoilGrid, cut: number) => (keptRows(grid, cut) / grid.nz) * GARDEN_WIDTH - GARDEN_WIDTH / 2
 
 /** Most cells {@link exposedCells} can return: the top and the four sides, uncut. */
 export const maxExposed = ({ nx, nz, nk }: SoilGrid) => nx * nz + 2 * (nx + nz) * nk

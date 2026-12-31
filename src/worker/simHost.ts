@@ -9,6 +9,7 @@ import { advanceClock, PLANT_STEP_DAYS } from '../simulation/clock'
 import { POPULATION_CAP } from '../simulation/ecosystem/population'
 import { applyPlantEvent, journalEvent, replayPlantSteps, STEPS_PER_DAY, stepSession } from '../simulation/plantSession'
 import { syncFocus } from '../simulation/plot'
+import { detached, isToolEvent, UndoStack } from '../simulation/undoStack'
 import { encode } from '../persistence/codec'
 import { capturePlant } from '../persistence/plantData'
 import type { PlantRun } from '../stores/simStore'
@@ -36,6 +37,7 @@ export function createSimHost(post: Post<FromWorker>, now: () => number = () => 
   let ack = 0
   let wants: Wants = NO_WANTS
   let syncedAt = -Infinity
+  const past = new UndoStack<PlantRun>()
   const pool: ArrayBuffer[] = []
   const cancelled = new Set<number>()
 
@@ -57,22 +59,22 @@ export function createSimHost(post: Post<FromWorker>, now: () => number = () => 
   }
 
   async function sendFrame(moved: boolean, tick: boolean): Promise<void> {
-    if (!run || !sides) return post({ type: 'frame', epoch, ack, tick, data: null, side: null })
+    if (!run || !sides) return post({ type: 'frame', undo: past.top, epoch, ack, tick, data: null, side: null })
     if (now() - syncedAt >= SYNC_MS || sides.wantsField(run, wants, now())) await syncSoil()
     const state = run
     const side = sides.next(state, wants, now())
-    if (!moved && !side) return post({ type: 'frame', epoch, ack, tick, data: null, side: null })
+    if (!moved && !side) return post({ type: 'frame', undo: past.top, epoch, ack, tick, data: null, side: null })
     const attached = side?.field ? [side.field.cells.buffer] : []
-    if (!moved) return post({ type: 'frame', epoch, ack, tick, data: null, side }, attached)
+    if (!moved) return post({ type: 'frame', undo: past.top, epoch, ack, tick, data: null, side }, attached)
     if (shared && tick) {
       slot = slot === 0 ? 1 : 0
       writeFrame(shared[slot], state)
-      return post({ type: 'frame', epoch, ack, tick, data: slot, side }, attached)
+      return post({ type: 'frame', undo: past.top, epoch, ack, tick, data: slot, side }, attached)
     }
     const bytes = frameLength(POPULATION_CAP) * 8
     const buffer = pool.pop() ?? new ArrayBuffer(bytes)
     writeFrame(new Float64Array(buffer), state)
-    post({ type: 'frame', epoch, ack, tick, data: buffer, side }, [buffer, ...attached])
+    post({ type: 'frame', undo: past.top, epoch, ack, tick, data: buffer, side }, [buffer, ...attached])
   }
 
   async function handle(m: ToWorker): Promise<void> {
@@ -84,16 +86,28 @@ export function createSimHost(post: Post<FromWorker>, now: () => number = () => 
       case 'load':
         ;({ epoch, run } = m)
         ack = 0
+        past.clear()
         sides = new SideTracker(run)
         return
       case 'input': {
         if (!run || m.epoch !== epoch) return
-        const next = applyPlantEvent(run, m.event)
-        // the journal is stamped here, with the step the input really came before
-        if (next !== run) run = { ...next, journal: journalEvent(run.journal, m.event, run.steps) }
+        const { event, stroke } = m
+        // a pour is made on the soil as it is, and undo goes back to it: a GPU may have a newer one
+        if (isToolEvent(event)) await syncSoil()
+        const next = applyPlantEvent(run, event)
+        if (next !== run) {
+          if (isToolEvent(event)) past.push(run, event, stroke)
+          // the journal is stamped here, with the step the input really came before
+          run = { ...next, journal: journalEvent(run.journal, event, run.steps) }
+        }
         ack = m.seq
         return sendFrame(true, false)
       }
+      case 'undo':
+        if (!run || m.epoch !== epoch) return
+        run = past.pop() ?? run
+        ack = m.seq
+        return sendFrame(true, false)
       case 'tick': {
         for (const b of m.spent) if (pool.length < 3) pool.push(b)
         wants = m.wants
@@ -143,12 +157,4 @@ export function createSimHost(post: Post<FromWorker>, now: () => number = () => 
       return queue
     },
   }
-}
-
-/** `run` with a soil of its own: the backend steps the live one in place (and a view of a wasm heap would clone all of it). */
-function detached(run: PlantRun): PlantRun {
-  const eco = run.ecosystem
-  if (!eco) return run
-  const { water, solute, uptake } = eco.fields
-  return { ...run, ecosystem: { ...eco, fields: { water: water.slice(), solute: solute.slice(), uptake: uptake.slice() } } }
 }

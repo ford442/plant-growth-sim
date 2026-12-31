@@ -11,7 +11,8 @@ What each view shows. The controls and lessons are described in the [README](../
 5. **Cellular** – a stem cross-section showing cambium, xylem/phloem and growth rings, with the cells dividing, enlarging and hardening (see [Cellular view](#cellular-view))
 6. **Roots** – a soil slice under the plant: water, dissolved minerals, cement and nodules, with the root system drawing on it (see [Roots view](#roots-view))
 
-Macro draws the bed with bounded, instanced stem and leaf meshes. Click a plant or
+Macro draws the bed with bounded, instanced stem and leaf meshes. Click a plant (see
+[Gardening by hand](#gardening-by-hand)) or
 choose it in the **Bed** panel; Architecture, Leaf, Cellular and Roots follow that
 individual's physiology, tissue and soil. Changing the soil profile rebuilds the
 soil; choosing a species replants only the selected slot. Selection never changes
@@ -103,6 +104,26 @@ npm run build:wasm   # optional: needs emsdk, version in native/emsdk-version.tx
 
 Without that step the JavaScript kernel is used. Design, numbers and fallbacks:
 [`docs/design/sim-worker.md`](../design/sim-worker.md).
+
+## Gardening by hand
+
+Macro and Garden have a small palette of tools. Pick one there or by its key.
+
+| Tool | Key | What it does |
+|---|---|---|
+| 👆 **Look** | L or Esc | Point at a plant to read its species, age, height and what holds it back; click to follow it. |
+| 🌱 **Plant** | P | Click the ground to sow the chosen species. The rings show how far the crown and the roots of a grown plant reach; they are red outside the bed, too close to a stem, or when the bed is full. |
+| 💧 **Water** | W | Hold to water a patch. The water fills the topsoil and sinks from there: colour the Garden by water to watch it. A pour is a fixed amount for each eighth of a simulated day, so on a paused clock each press gives one. |
+| 🪓 **Fell** | F | Click a plant to take it out. The last one stays. |
+| ↶ **Undo** | U | Back to just before the last thing done by hand, up to twelve times. The days since then are undone with it. |
+
+A drag turns the view and never plants, waters or fells. On a touch screen a tap acts and a long
+press shows what a tap would do. Without a pointer, pick a plant in the **Bed** panel: the buttons
+under the list sow beside it, water it and fell it. Plants that never meet (**Shared soil and light**
+off) can only be looked at.
+
+What is done by hand is part of the run, so a share link grows the same garden again. The lesson
+*Gardening by hand* walks through it.
 
 ## Roots view
 

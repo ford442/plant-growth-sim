@@ -180,7 +180,7 @@ function App() {
         <span>ford442 / plant-growth-sim</span>
         <span>{def.footer}</span>
         <span className="footer-tools">
-          <Shortcuts tabs={def.tabs} onScale={setScale} />
+          <Shortcuts tabs={def.tabs} keys={def.keys} onScale={setScale} />
           <References />
         </span>
       </footer>

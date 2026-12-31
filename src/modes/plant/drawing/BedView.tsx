@@ -53,7 +53,6 @@ function BedPlant({ ind, plant, focused, group, layers, litter }: BedPlantProps)
   const nodeLeaf = useLeafNodeMaterial(colors.healthyLeaf, ind.id)
   const onLayers = useCallback((l: PlantLayers | null) => layers(ind.id, l), [layers, ind.id])
   const onLitter = useCallback((l: LitterLayer | null) => litter(ind.id, l), [litter, ind.id])
-  const setFocus = useSimStore((s) => s.setFocus)
   return (
     <>
       <LeafLitter plant={plant} owner={`${ind.id}:${ind.species}:${ind.seed}`} onLitter={onLitter} />
@@ -61,18 +60,6 @@ function BedPlant({ ind, plant, focused, group, layers, litter }: BedPlantProps)
         <group ref={(g) => group(ind.id, g)} rotation={[0, ind.yaw, 0]}>
           <PlantMeshes plant={plant} detail={BED_DETAIL} colors={colors} leafMaterial={nodeLeaf?.material} onLayers={onLayers} />
         </group>
-        {/* click target (the instanced meshes' bounds move every frame, so they are not picked) */}
-        <mesh
-          position={[0, 0.6, 0]}
-          userData={{ noExport: true }}
-          onClick={(e) => {
-            e.stopPropagation()
-            setFocus(ind.id)
-          }}
-        >
-          <cylinderGeometry args={[0.7, 0.7, 1.2, 12]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
         {focused && (
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} userData={{ noExport: true }}>
             <ringGeometry args={[0.75, 0.88, 48]} />
