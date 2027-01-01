@@ -16,7 +16,7 @@
 import type { ClimateState } from '../simulation/climate'
 import { createMember, type EcoPlant } from '../simulation/ecosystem/member'
 import type { EcosystemState } from '../simulation/ecosystem/ecosystem'
-import { readGardenField, type GardenField, type GardenOverlay } from '../simulation/ecosystem/overlay'
+import { readGardenField, type GardenField, type GardenReading } from '../simulation/ecosystem/overlay'
 import type { SoilForcing } from '../simulation/ecosystem/volume'
 import { createIndividual, type Individual } from '../simulation/individual'
 import { PHENO_STAGES, type PhenologyState } from '../simulation/phenology'
@@ -90,8 +90,8 @@ export const frameLength = (plants: number) => FIXED + plants * ROW
 export interface Wants {
   /** The focused plant's stem tissue (the cellular view). */
   tissue: boolean
-  /** The shared soil, coloured this way (the garden view). */
-  field: GardenOverlay | null
+  /** The shared soil, read this way (the garden view; the ground wants only its top layer). */
+  field: GardenReading | null
 }
 export const NO_WANTS: Wants = { tissue: false, field: null }
 
@@ -114,15 +114,19 @@ export interface Side {
   field?: GardenField
 }
 
-/** Milliseconds between two readings of the shared soil for the garden view. */
+/**
+ * Milliseconds between two readings of the shared soil for the garden view. The ground of the other
+ * views asks for less often: its colour moves slowly, and a soil on the GPU has to be fetched for it.
+ */
 const FIELD_MS = 200
+const SURFACE_MS = 600
 
 /** Remembers what the page has been told since it was given `run`. */
 export class SideTracker {
   private sent: PlantRun
   private bedKey: string
   private tissue: TissueState | null = null
-  private field: { overlay: GardenOverlay; of: EcosystemState['fields']; settled: number; at: number } | null = null
+  private field: { overlay: GardenReading; of: EcosystemState['fields']; settled: number; at: number } | null = null
 
   constructor(run: PlantRun) {
     this.sent = run
@@ -178,10 +182,10 @@ export class SideTracker {
   }
 
   /** As it sinks and dries, a few times a second; at once where an input has changed it (steps keep the same `fields`). */
-  private fieldDue(overlay: GardenOverlay, eco: EcosystemState, now: number): boolean {
+  private fieldDue(overlay: GardenReading, eco: EcosystemState, now: number): boolean {
     const f = this.field
     if (!f || f.overlay !== overlay || f.of !== eco.fields) return true
-    return f.settled !== eco.settled && now - f.at >= FIELD_MS
+    return f.settled !== eco.settled && now - f.at >= (overlay === 'surface' ? SURFACE_MS : FIELD_MS)
   }
 }
 

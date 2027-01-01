@@ -57,7 +57,7 @@ describe('describeRenderer', () => {
 describe('context flags', () => {
   it('names the flags the app relies on', () => {
     expect(CONTEXT_FLAGS).toEqual({
-      antialias: true,
+      antialias: false,
       alpha: false,
       powerPreference: 'high-performance',
       failIfMajorPerformanceCaveat: false,

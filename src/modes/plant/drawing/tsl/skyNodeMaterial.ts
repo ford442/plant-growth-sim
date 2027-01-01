@@ -4,10 +4,14 @@
  * The same gradient and sun glow as the classic sky (`skyColor` in `rendering/sky.ts`), but per
  * pixel, with a sun disc by day and stars by night.
  */
-import { BackSide, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3 } from 'three'
-import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { BackSide, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type WebGLRenderer } from 'three'
+import { MeshBasicNodeMaterial, PMREMGenerator, type WebGPURenderer } from 'three/webgpu'
 import { Fn, float, floor, fract, hash, max, mix, positionLocal, smoothstep, uniform, vec3 } from 'three/tsl'
+import type { EnvironmentFilter } from '../../../../rendering'
 import { SKY_RADIUS, setUpSky, type Sky } from '../skyMaterial'
+
+/** What bakes the sky into an environment map on this renderer (`SkyEnvironment`). */
+export const nodeEnvironmentFilter = (renderer: WebGLRenderer): EnvironmentFilter => new PMREMGenerator(renderer as unknown as WebGPURenderer) as unknown as EnvironmentFilter
 
 const EARTH = new Color('#0a120d')
 

@@ -18,18 +18,27 @@ export interface RenderInfo {
   triangles: number
 }
 
-let idleProbe: (() => boolean) | null = null
+/** What can be asked of the canvas between its frames. */
+export interface CanvasState {
+  /** The loop is on demand and owes no frame. */
+  idle: () => boolean
+  /** Name of the environment map that lights the scene: `sky` when it is the simulated one (`skyEnvironment.ts`). */
+  environment: () => string | null
+}
 
-/** `<CanvasProbe />` says how to tell whether its render loop is asleep; returns the unregister (as `setCapture`). */
-export function setIdleProbe(next: () => boolean): () => void {
-  idleProbe = next
+let canvas: CanvasState | null = null
+
+/** `<CanvasProbe />` says how to read its canvas; returns the unregister (as `setCapture`). */
+export function setCanvasState(next: CanvasState): () => void {
+  canvas = next
   return () => {
-    if (idleProbe === next) idleProbe = null
+    if (canvas === next) canvas = null
   }
 }
 
-/** The loop is on demand and owes no frame. False before there is a canvas. */
-export const renderIdle = (): boolean => idleProbe?.() ?? false
+/** False before there is a canvas. */
+export const renderIdle = (): boolean => canvas?.idle() ?? false
+export const environmentName = (): string | null => canvas?.environment() ?? null
 
 export function recordFrame(info: RenderInfo, dtSeconds: number): void {
   frameStats.frames++

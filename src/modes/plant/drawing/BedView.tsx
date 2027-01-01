@@ -8,6 +8,7 @@ import { motionTime } from '../../../rendering/motion'
 import { SPECIES_PLANS } from '../../../simulation/architecture/species'
 import { morphFactor, stageOf } from '../../../simulation/LSystemMorph'
 import type { Individual } from '../../../simulation/plot'
+import { GroundLayer } from './GroundLayer'
 import { RainLayer } from './RainLayer'
 import { seasonLook } from './leafAppearance'
 import { LeafLitter } from './LeafLitter'
@@ -20,7 +21,7 @@ import { WILT, plantColors, woodState } from './plantColors'
 import { PLANT_LOD } from './plantLod'
 import { lightFor, plantSun } from './plantSun'
 import { plantSceneBounds } from './sceneBounds'
-import { useLeafNodeMaterial } from './useLeafNodeMaterial'
+import { useLeafMaterial } from './useLeafMaterial'
 
 /**
  * What React needs to re-render for: who is in the bed (and which seed each grows
@@ -45,12 +46,12 @@ interface BedPlantProps {
   litter: (id: string, l: LitterLayer | null) => void
 }
 
-/** Meshes only: no store subscription of its own, and no frame callback but the TSL leaf's (node renderers). */
+/** Meshes only: no store subscription of its own, and no frame callback but the leaf material's. */
 function BedPlant({ ind, plant, focused, group, layers, litter }: BedPlantProps) {
   const wilted = ind.waterStatus < WILT
   const wood = woodState(ind.phenology)
   const colors = useMemo(() => plantColors(SPECIES_PLANS[ind.species], wilted ? 0 : 1, wood), [ind.species, wilted, wood])
-  const nodeLeaf = useLeafNodeMaterial(colors.healthyLeaf, ind.id)
+  const leaf = useLeafMaterial(colors.healthyLeaf, ind.id)
   const onLayers = useCallback((l: PlantLayers | null) => layers(ind.id, l), [layers, ind.id])
   const onLitter = useCallback((l: LitterLayer | null) => litter(ind.id, l), [litter, ind.id])
   return (
@@ -58,7 +59,7 @@ function BedPlant({ ind, plant, focused, group, layers, litter }: BedPlantProps)
       <LeafLitter plant={plant} owner={`${ind.id}:${ind.species}:${ind.seed}`} onLitter={onLitter} />
       <group position={[ind.x, 0, ind.z]}>
         <group ref={(g) => group(ind.id, g)} rotation={[0, ind.yaw, 0]}>
-          <PlantMeshes plant={plant} detail={BED_DETAIL} colors={colors} leafMaterial={nodeLeaf?.material} onLayers={onLayers} />
+          <PlantMeshes plant={plant} detail={BED_DETAIL} colors={colors} leafMaterial={leaf.material} onLayers={onLayers} />
         </group>
         {focused && (
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} userData={{ noExport: true }}>
@@ -77,13 +78,13 @@ function keep<T>(map: Map<string, T>, id: string, value: T | null): void {
 }
 
 interface BedViewProps {
-  /** Draw the disk the bed stands on. */
+  /** Draw the ground the bed stands on. */
   ground?: boolean
   /** Plants nearer to the front than this (metres, +z) are left out: the garden view cuts them away with their soil. */
   front?: number
 }
 
-/** Rain falls on the whole disk. */
+/** Rain falls on the whole bed. */
 const bedRadius = () => 6
 
 /** Add a plant at its place in the bed to the scene box. Its yaw is covered by using its reach in every direction. */
@@ -172,12 +173,7 @@ export function BedView({ ground = true, front = Infinity }: BedViewProps = {}) 
       {entries.map((e) => (
         <BedPlant key={e.ind.id} ind={e.ind} plant={e.plant} focused={e.focused} group={keepGroup} layers={keepLayers} litter={keepLitter} />
       ))}
-      {ground && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-          <circleGeometry args={[6.5, 64]} />
-          <meshStandardMaterial color="#1a2a1a" roughness={0.95} />
-        </mesh>
-      )}
+      {ground && <GroundLayer />}
       <RainLayer radius={bedRadius} />
     </group>
   )

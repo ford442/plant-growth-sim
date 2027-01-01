@@ -2,7 +2,10 @@
  * Every width, height and pointer breakpoint of the app, and the shape at each. CSS has no named
  * media queries, so they are written once, here; component styles carry none of their own.
  *
- *   > 900 px          wide      header in one row, viewport beside a 300 px sidebar (App.css)
+ *   > 1700 px         wide      header in one row, viewport beside a 300 px sidebar (App.css)
+ *   1366–1700 px      laptop    the same: the header sheds air, then (≤ 1560 px) the subtitle and the
+ *                               tabs' icons, to stay in one row in every mode
+ *   901–1365 px       small     the header may wrap: in parasite mode first, with its long tabs
  *   821–900 px        narrow    the same, sidebar 260 px
  *   ≤ 820 px          stacked   compact header, viewport above the sidebar, which becomes a sheet
  *     601–820 px      tablet    … whose panels sit in two columns
@@ -16,6 +19,44 @@
  * specificity goes to the later sheet, so a rule here has to outrank the one it overrides
  * (`.app .main .sidebar` over a theme's `.mode-gem .sidebar`). `modes.test.ts` checks it.
  */
+
+/* ------------------------------------------------------------------------ */
+/* Laptop: the header in one row                                            */
+/* ------------------------------------------------------------------------ */
+@media (max-width: 1700px) {
+  .header {
+    gap: 0.6rem 0.9rem;
+  }
+  .logo {
+    min-width: 0;
+  }
+  .scale-tabs {
+    gap: 0.15rem;
+  }
+  .scale-tab {
+    padding: 0.4rem 0.5rem;
+  }
+}
+@media (min-width: 821px) and (max-width: 1560px) {
+  .subtitle,
+  .scale-tab .icon {
+    display: none;
+  }
+  .mode-btn {
+    padding: 0.35rem 0.5rem;
+  }
+}
+@media (max-width: 1420px) {
+  .header {
+    gap: 0.5rem 0.7rem;
+  }
+  .logo h1 {
+    font-size: 1rem;
+  }
+  .scale-tab {
+    padding: 0.4rem 0.45rem;
+  }
+}
 
 /* ------------------------------------------------------------------------ */
 /* Narrow                                                                   */

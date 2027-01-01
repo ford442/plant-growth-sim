@@ -1,7 +1,7 @@
 /**
  * TSL leaf material — the first node material in the project (issue #19).
  *
- * LOAD ONLY VIA DYNAMIC `import()` (see `useLeafNodeMaterial.ts`). This module
+ * LOAD ONLY VIA DYNAMIC `import()` (see `useLeafMaterial.ts`). This module
  * statically imports `three/webgpu` and `three/tsl`; a static import anywhere
  * on the default path would drag the whole WebGPU build into the WebGL-only
  * bundle. Node materials also only work on `WebGPURenderer` — on the classic
@@ -31,6 +31,7 @@ import {
   color,
   float,
   fract,
+  fwidth,
   hash,
   mix,
   normalLocal,
@@ -42,11 +43,10 @@ import {
   uv,
   vec3,
 } from 'three/tsl'
-import type { LeafAppearance } from '../leafAppearance'
+import { LEAF_LOOK as L, SENESCENT } from '../leafAppearance'
+import type { LeafMaterial } from '../leafMaterial'
 import { isStill } from '../../../../rendering/motion'
 
-/** The colour the classic material swaps to when the plant is stressed; chlorophyll 0 lands here. */
-const SENESCENT = '#8a7a3a'
 /** Peak tip displacement at full wind, in plant-local units (a leaf is ~0.2 long). */
 const FLUTTER_AMPLITUDE = 0.035
 
@@ -59,17 +59,7 @@ const leafId = attribute<'float'>('leafId', 'float')
 const leafSeason = attribute<'vec4'>('leafSeason', 'vec4')
 const leafTone = attribute<'float'>('leafTone', 'float')
 
-export interface LeafNodeMaterial {
-  readonly material: MeshSSSNodeMaterial
-  /**
-   * Push the current appearance into the shader uniforms. `baseColor` is the
-   * species' healthy leaf colour. Cheap and allocation-free: call every frame.
-   */
-  update(appearance: LeafAppearance, baseColor: string, wetness: number): void
-  dispose(): void
-}
-
-export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMaterial {
+export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafMaterial {
   const uBase = uniform(new Color(initialBaseColor))
   const uChlorophyll = uniform(1)
   const uWetness = uniform(0)
@@ -82,11 +72,13 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
     const { x: u, y: v } = uv()
     const fromMid = abs(u.sub(0.5))
     const midrib = smoothstep(0.035, 0.0, fromMid)
-    const f = fract(v.mul(7.0).sub(fromMid.mul(3.0)))
+    const f = fract(v.mul(L.veins).sub(fromMid.mul(L.slant)))
     const lateral = smoothstep(0.0, 0.07, f.min(f.oneMinus())).oneMinus()
     // laterals fade out before the margin so the blade edge stays clean
     const inside = smoothstep(0.5, 0.3, fromMid)
-    return midrib.max(lateral.mul(inside).mul(0.7))
+    // gone before they are too fine for a pixel
+    const fine = smoothstep(0.08, 0.3, fwidth(v).mul(L.veins)).oneMinus()
+    return midrib.max(lateral.mul(inside).mul(0.7)).mul(fine)
   })()
 
   const leafColor = Fn(() => {
@@ -95,12 +87,12 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
     // autumn: the pigment shows through between the veins first, and last of all in them
     const turned = leafSeason.w.mul(mix(float(1), leafSeason.w, veins.mul(0.7)))
     const blade = mix(mix(color(SENESCENT), uBase, localChlorophyll), leafSeason.xyz, turned)
-    const veinTint = mix(blade, vec3(0.62, 0.78, 0.4), 0.32)
-    const withVeins = mix(blade, veinTint, veins.mul(0.8))
+    const veinTint = mix(blade, vec3(...L.vein), L.veinTint)
+    const withVeins = mix(blade, veinTint, veins.mul(L.veinShare))
     // per-leaf brightness, fixed to the leaf
     const tone = leafTone
     // a wet leaf is darker (water film raises effective refractive index)
-    return withVeins.mul(tone).mul(uWetness.mul(0.22).oneMinus())
+    return withVeins.mul(tone).mul(uWetness.mul(L.wetDarkening).oneMinus())
   })()
 
   // --- wind -----------------------------------------------------------------
@@ -122,17 +114,17 @@ export function createLeafNodeMaterial(initialBaseColor = '#3d8b3d'): LeafNodeMa
   material.metalness = 0.05
 
   material.colorNode = leafColor
-  material.roughnessNode = mix(float(0.7), float(0.16), uWetness)
+  material.roughnessNode = mix(float(0.7), float(L.wetRoughness), uWetness)
   material.metalnessNode = float(0.05)
 
   // translucency: scattered light is yellower than the surface (chlorophyll
   // absorbs blue and red-ish light on the way through) and scales with hydration
-  material.thicknessColorNode = leafColor.mul(vec3(1.25, 1.3, 0.35)).mul(uTranslucency)
-  material.thicknessDistortionNode = float(0.25)
-  material.thicknessAmbientNode = float(0.12)
-  material.thicknessAttenuationNode = float(0.14)
-  material.thicknessPowerNode = float(3.0)
-  material.thicknessScaleNode = float(8.0)
+  material.thicknessColorNode = leafColor.mul(vec3(...L.through)).mul(uTranslucency)
+  material.thicknessDistortionNode = float(L.distortion)
+  material.thicknessAmbientNode = float(L.ambient)
+  material.thicknessAttenuationNode = float(L.attenuation)
+  material.thicknessPowerNode = float(L.power)
+  material.thicknessScaleNode = float(L.scale)
 
   material.positionNode = flutterPosition
 

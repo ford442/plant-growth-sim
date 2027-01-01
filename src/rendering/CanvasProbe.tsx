@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { setCapture } from './capture'
 import { renderFrame } from './post/frameRenderer'
-import { recordFrame, setIdleProbe, type RenderInfo } from './frameStats'
+import { recordFrame, setCanvasState, type RenderInfo } from './frameStats'
 
 /** Mount inside a `<Canvas>`: counts its frames, says when its loop sleeps (`frameStats.ts`) and offers it for a PNG (`capture.ts`). */
 export function CanvasProbe() {
@@ -23,9 +23,12 @@ export function CanvasProbe() {
   // longer over a frame than any quiet window, while the canvas is still 'always'
   useEffect(
     () =>
-      setIdleProbe(() => {
-        const { frameloop, internal } = get()
-        return frameloop === 'demand' && internal.frames === 0
+      setCanvasState({
+        idle: () => {
+          const { frameloop, internal } = get()
+          return frameloop === 'demand' && internal.frames === 0
+        },
+        environment: () => get().scene.environment?.name ?? null,
       }),
     [get],
   )

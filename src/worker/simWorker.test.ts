@@ -8,6 +8,8 @@ import { frameLength, NO_WANTS, readFrame, SideTracker, writeFrame, type Wants }
 import { applyPlantEvent, stepSession, type PlantEvent } from '../simulation/plantSession'
 import { syncFocus } from '../simulation/plot'
 import { POPULATION_CAP } from '../simulation/ecosystem/population'
+import { readGardenField, type GardenField } from '../simulation/ecosystem/overlay'
+import { createVolume } from '../simulation/ecosystem/volume'
 import { decode } from '../persistence/codec'
 import { preparePlant } from '../persistence/plantData'
 import { tickSimulations } from '../stores/clockDriver'
@@ -248,6 +250,20 @@ describe('the store on a worker', () => {
     await frames(3, port)
     expect(onField).toHaveBeenCalled()
     expect(sim().journal.events.filter((e) => e.kind === 'water')).toEqual([{ kind: 'water', x: 1, z: 1, pours: 3, step: sim().steps }])
+  })
+
+  it('sends the ground only the top layer', async () => {
+    const onField = vi.fn()
+    const { port } = await attach({ onField, wants: () => ({ tissue: false, field: 'surface' }) })
+    await frames(3, port)
+    expect(onField).toHaveBeenCalled()
+    const field = onField.mock.calls.at(-1)![0] as GardenField
+    expect(field.cells).toHaveLength(field.grid.nx * field.grid.nz)
+    // the first layer of what the garden view would get
+    const eco = sim().ecosystem!
+    const whole = { ...eco, fields: createVolume(eco.grid, sim().soilProfile, eco.seed) }
+    const surface = readGardenField(whole, sim().soilProfile, 'surface').cells
+    expect(surface).toEqual(readGardenField(whole, sim().soilProfile, 'water').cells.slice(0, surface.length))
   })
 
   it('does by hand in the worker what the page would have done, and takes it back', async () => {

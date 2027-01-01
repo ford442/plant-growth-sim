@@ -163,6 +163,48 @@ export function skyColor(s: SkyLight, x: number, y: number, z: number, out: Floa
   }
 }
 
+/** sRGB 0–1 to linear. */
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+const luma = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+/**
+ * Mean brightness of the baked sky: that of the fixed map (`forest_slope_256.hdr`) the lights were
+ * balanced with. How bright the environment is at any moment stays with `SkyLight.environment`.
+ */
+export const ENVIRONMENT_MEAN = 0.49
+/** The sky is painted in deep colours for the interface to sit on. As light, this much of its tint goes. */
+const WASH = 0.45
+
+/**
+ * The sky as a light source, for image-based lighting (`skyEnvironment.ts`): linear colour in each
+ * of the unit `directions` (x, y, z after each other, of a latitude–longitude sphere), into `out`.
+ * The gradient and the glow round the sun are {@link skyColor}'s, so the brightest side is the
+ * sun's; below the horizon there is lit ground.
+ */
+export function skyRadiance(s: SkyLight, directions: ArrayLike<number>, out: Float32Array): void {
+  const ground = s.hemisphere.ground.map(linear)
+  let sum = 0
+  let weights = 0
+  for (let i = 0; i < directions.length; i += 3) {
+    const y = directions[i + 1]
+    skyColor(s, directions[i], Math.max(0, y), directions[i + 2], out, i)
+    const grey = luma(linear(out[i]), linear(out[i + 1]), linear(out[i + 2]))
+    const down = smoothstep(0, 0.3, -y)
+    for (let k = 0; k < 3; k++) {
+      const sky = linear(out[i + k])
+      const washed = sky + (grey - sky) * WASH
+      // the ground takes its light from the whole sky, so it is never brighter than the horizon over it
+      out[i + k] = washed + (Math.min(washed, ground[k]) - washed) * down
+    }
+    // rows of the sphere crowd together at the poles
+    const weight = Math.sqrt(Math.max(0, 1 - y * y))
+    sum += weight * luma(out[i], out[i + 1], out[i + 2])
+    weights += weight
+  }
+  const gain = (ENVIRONMENT_MEAN * weights) / Math.max(1e-6, sum)
+  for (let i = 0; i < directions.length; i++) out[i] *= gain
+}
+
 /** The light at `climate.day`, watched at `speed` simulated days a second. {@link STUDIO} without a climate. */
 export function skyLight(climate: ClimateState, speed: number): SkyLight {
   if (climate.manual) return STUDIO

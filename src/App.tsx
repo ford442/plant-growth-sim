@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, Environment, Stats } from '@react-three/drei'
+import { OrbitControls, Stats } from '@react-three/drei'
 import { ScaleTabs } from './components/ScaleTabs'
 import { ModeSwitch } from './components/ModeSwitch'
 import { useReducedMotion } from './a11y/useReducedMotion'
@@ -17,10 +17,10 @@ import { CanvasProbe } from './rendering/CanvasProbe'
 import { DepthRange } from './rendering/DepthRange'
 import { PostPass } from './rendering/post/PostPass'
 import { QualityMonitor } from './rendering/QualityMonitor'
-import { QUALITY } from './rendering/quality'
+import { QUALITY, canvasDpr } from './rendering/quality'
 import { wake } from './rendering/renderDemand'
 import { useFrameloop } from './rendering/useFrameloop'
-import { envUrl } from './modes/environment'
+import { ModeEnvironment } from './modes/ModeEnvironment'
 import { MODES } from './modes/registry'
 import { useLessonStore } from './stores/lessonStore'
 import { useModeStore } from './stores/modeStore'
@@ -114,8 +114,9 @@ function App() {
             // the `gl` factory only runs when the Canvas is created, so a backend change remounts it
             key={`${canvasKey}:${backend}`}
             camera={{ position: [0, 4, 8], fov: 45 }}
-            // MSAA plus a 2x framebuffer is costly for dense plant geometry.
-            dpr={[1, maxDpr]}
+            // MSAA plus a 2x framebuffer is costly for dense plant geometry: the tier caps it. The one
+            // frame a paused scene goes to sleep on is drawn at the screen's own ratio
+            dpr={[1, canvasDpr(maxDpr, frameloop === 'demand', window.devicePixelRatio, window.innerWidth * window.innerHeight)]}
             frameloop={frameloop}
             gl={rendererFactory({ backend, capability })}
             // creates the shadow map; only lights that set `castShadow` use it (plant mode's key light).
@@ -142,7 +143,7 @@ function App() {
               dampingFactor={0.08}
               onChange={wake}
             />
-            {env && <Environment files={envUrl(env.file)}>{Extras && <Extras />}</Environment>}
+            {env && <ModeEnvironment file={env.file} Extras={Extras} />}
             <DepthRange />
             <PostPass spec={def.postFor(scale)} />
             <CanvasLabel label={def.tabs.find((t) => t.id === scale)?.description ?? def.title} />

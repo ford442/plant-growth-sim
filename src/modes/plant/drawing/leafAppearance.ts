@@ -1,8 +1,7 @@
 /**
  * Weather / plant-status → leaf appearance. Pure (no three.js, no store), so it
- * is unit-tested and shared by whichever leaf material is active: today the TSL
- * node material (`tsl/leafNodeMaterial.ts`) reads it, and the classic path could
- * too without changing it.
+ * is unit-tested and shared by whichever leaf material is active: the classic one
+ * (`leafMaterial.ts`) or the TSL node material (`tsl/leafNodeMaterial.ts`).
  *
  * The four numbers are the only thing the material knows about the simulation —
  * they are pushed into shader uniforms each frame, never into the graph, so a
@@ -74,6 +73,33 @@ export function leafAppearance(c: LeafConditions): LeafAppearance {
     flutter: clamp01(c.wind / WIND_FOR_FULL_FLUTTER),
   }
 }
+
+/** What a leaf with no chlorophyll left is, as it dries out. sRGB hex; both materials fade towards it. */
+export const SENESCENT = '#8a7a3a'
+
+/** How a leaf is drawn from a {@link LeafAppearance}: numbers both materials read, so they stay the same leaf. */
+export const LEAF_LOOK = {
+  /** Lateral veins on each side of the midrib, and how far they slant towards the tip. */
+  veins: 7,
+  slant: 3,
+  /** Linear colour of a vein, and how much of it shows over the blade. */
+  vein: [0.62, 0.78, 0.4],
+  veinTint: 0.32,
+  veinShare: 0.8,
+  /** Share of its light a soaked leaf loses, and how smooth the film makes it. */
+  wetDarkening: 0.22,
+  wetRoughness: 0.16,
+  /**
+   * Light from behind, after Barré-Brisebois & Bouchard 2011 (three's `MeshSSSNodeMaterial`). What
+   * comes through is yellower than the surface: chlorophyll keeps the blue and most of the red.
+   */
+  through: [1.25, 1.3, 0.35],
+  distortion: 0.25,
+  ambient: 0.12,
+  attenuation: 0.14,
+  power: 3,
+  scale: 8,
+} as const
 
 /** Time constants, seconds of real time: a film forms quickly and takes a while to dry. */
 export const WET_TAU = 1.5

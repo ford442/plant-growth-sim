@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { wake } from '../../rendering/renderDemand'
 import { useSimStore } from '../../stores/simStore'
 import { useTimeStore } from '../../stores/timeStore'
 import { SectionCameraRig } from './cellular/SectionCameraRig'
@@ -19,6 +20,9 @@ import { StomaPatch } from './leaf/StomaPatch'
 export function LeafView() {
   const species = useSimStore((s) => s.species)
   const shown = useMemo<ShownLeaf>(() => ({ current: leafReading(useSimStore.getState(), useTimeStore.getState().speed), seconds: 0 }), [])
+
+  // a lazy chunk: it may have come after a paused scene had settled
+  useEffect(wake, [])
 
   // first, so the two pictures below draw this frame's leaf
   useFrame((_, delta) => {
