@@ -9,19 +9,21 @@ import type { PhenologyState } from '../simulation/phenology'
 import { IN_LEAF } from '../simulation/phenology'
 import {
   LIMIT_THRESHOLD,
-  SPECIES_PHYSIOLOGY,
   growthFactors,
   leafState,
   settledStomata,
   type GrowthFactors,
   type LimitingFactor,
   type PhysiologyWeather,
+  type SpeciesPhysiology,
 } from '../simulation/physiology'
 import type { SpeciesId } from '../simulation/species'
 
-/** What is read off the plant. `SimState` satisfies it once `share` and `seasons` are added. */
+/** What is read off the plant. `SimState` satisfies it once `physiology`, `share` and `seasons` are added. */
 export interface PlantExplainState {
   species: SpeciesId
+  /** The plant's own numbers (`phenotype.ts`). */
+  physiology: SpeciesPhysiology
   waterStatus: number
   nutrientStatus: number
   phenology?: PhenologyState
@@ -57,13 +59,13 @@ function secondFactor(f: GrowthFactors, binding: LimitingFactor, cold: boolean):
 
 export function explainPlant(state: PlantExplainState, weather: PhysiologyWeather): string[] {
   const t = m.explain.plant
-  const p = SPECIES_PHYSIOLOGY[state.species]
+  const p = state.physiology
   const name = t.name[state.species]
   const share = state.share ?? 1
   const phenology = state.phenology ?? IN_LEAF
   const felt = share < 1 ? { ...weather, light: weather.light * share } : weather
-  const stomata = settledStomata(state.species, felt, state.waterStatus)
-  const f = growthFactors(state.species, felt, state.waterStatus, state.nutrientStatus, phenology, stomata)
+  const stomata = settledStomata(p, felt, state.waterStatus)
+  const f = growthFactors(p, felt, state.waterStatus, state.nutrientStatus, phenology, stomata)
 
   if (phenology.stage === 'dead') return [t.dead(name)]
   if (f.limiting === 'dormant' && f.season === 0) return [t.dormant(name), t.advice.dormant]
@@ -87,7 +89,7 @@ export function explainPlant(state: PlantExplainState, weather: PhysiologyWeathe
       if (f.stomatal < LIMIT_THRESHOLD) out.push(t.saving(pct(stomata)))
       break
     case 'stomatal':
-      out.push(t.stomatal(pct(stomata), shutReasons(leafState(state.species, felt, state.waterStatus, stomata), state.waterStatus, state.soil.supply), f.light >= LIMIT_THRESHOLD))
+      out.push(t.stomatal(pct(stomata), shutReasons(leafState(p, felt, state.waterStatus, stomata), state.waterStatus, state.soil.supply), f.light >= LIMIT_THRESHOLD))
       break
     case 'wind':
       out.push(t.wind(String(round(felt.wind)), pct(1 - f.wind)))

@@ -7,6 +7,7 @@ import {
   cellZ,
   createSoilState,
   rootSystem,
+  SPECIES_ROOTS,
   SOIL_CELLS,
   SOIL_COLS,
   stepSoil,
@@ -270,11 +271,11 @@ describe('WaterFlow on a live soil', () => {
 
   it('streams harder from a wet soil than from a drought-stricken one', () => {
     const rate = (weather: SoilWeather, days: number) => {
-      let soil = createSoilState('loam', 'sunflower')
+      let soil = createSoilState('loam', SPECIES_ROOTS.sunflower)
       let water = 0.85
       let biomass = 0.1
       for (let d = 0; d < days; d += 0.1) {
-        soil = stepSoil(soil, 'loam', weather, { species: 'sunflower', biomass, growth: 0.85 * water, activity: water, transpiration: openLeaves(soil, weather, 0.1) }, 0.1)
+        soil = stepSoil(soil, 'loam', weather, { root: SPECIES_ROOTS.sunflower, biomass, growth: 0.85 * water, activity: water, transpiration: openLeaves(soil, weather, 0.1) }, 0.1)
         water += (soil.supply - water) * (1 - Math.exp(-0.1))
         biomass += 0.1 * 0.08 * 0.85 * water
       }

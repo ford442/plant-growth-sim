@@ -18,6 +18,7 @@ import {
   type SoilGrid,
   type SoilTotals,
 } from '../simulation/ecosystem/soilKernel'
+import { SPECIES_ROOTS } from '../simulation/SoilField'
 import { createVolume, porosityField, volumeParams, writeRoots, type VolumeFields } from '../simulation/ecosystem/volume'
 
 /** `auto`: the fastest that works here. */
@@ -60,8 +61,8 @@ async function agrees(kernel: AsyncSoilKernel, grid: SoilGrid): Promise<boolean>
     const there = { water: new Float32Array(gridCells(grid)), solute: new Float32Array(gridCells(grid)), uptake: new Float32Array(gridCells(grid)), pore }
     const roots = createRoots(grid)
     roots.count = 2
-    writeRoots(roots, 0, grid, { species: 'oak', x: 0, z: 0, rootDepth: 1.2 })
-    writeRoots(roots, 1, grid, { species: 'fern', x: 0.6, z: 0.4, rootDepth: 0.3 })
+    writeRoots(roots, 0, grid, { root: SPECIES_ROOTS.oak, x: 0, z: 0, rootDepth: 1.2 })
+    writeRoots(roots, 1, grid, { root: SPECIES_ROOTS.fern, x: 0.6, z: 0.4, rootDepth: 0.3 })
     roots.pull.fill(1, 0, 2)
     const params = volumeParams(grid, 'loam', { rain: 3, drying: 0.1, temperature: 18 }, 1 / 8, roots)
     kernel.upload(here)

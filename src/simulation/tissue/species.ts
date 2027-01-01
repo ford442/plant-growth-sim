@@ -82,7 +82,3 @@ export const SPECIES_TISSUE: Record<SpeciesId, TissueSpecies> = {
     note: 'Liana: very wide vessels move water fast through a slender climbing stem.',
   },
 }
-
-export function tissueSpecies(id: string): TissueSpecies {
-  return SPECIES_TISSUE[id as SpeciesId] ?? SPECIES_TISSUE.sunflower
-}

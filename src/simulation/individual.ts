@@ -2,7 +2,8 @@
 import type { SeasonInput } from './climate'
 import type { EcoPlant } from './ecosystem/member'
 import { plantedPhenology } from './phenology'
-import { SPECIES_PHYSIOLOGY, createPhysiology, type PhysiologyState } from './physiology'
+import { phenotypeOf } from './phenotype'
+import { createPhysiology, type PhysiologyState } from './physiology'
 import { createSoilState, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
 import { createTissueState, type TissueState } from './TissueGrowth'
@@ -38,17 +39,18 @@ export interface Planting {
 
 /** A new seedling; `season` (null: no climate) decides whether a deciduous one goes in bare. */
 export function createIndividual(p: Planting, soilProfile: SoilProfileId, season: SeasonInput | null = null): Individual {
-  const { id, species, seed, x, z } = p
+  const { id, seed, x, z } = p
+  const { physiology, roots, tissue } = phenotypeOf(p)
   return {
-    ...createPhysiology(species),
-    phenology: plantedPhenology(SPECIES_PHYSIOLOGY[species].phenology, season),
+    ...createPhysiology(physiology),
+    phenology: plantedPhenology(physiology.phenology, season),
     id,
     seed,
     x,
     z,
     yaw: ((seed % 3600) / 3600) * Math.PI * 2,
     age: 0,
-    tissue: createTissueState(species, seed),
-    soil: createSoilState(soilProfile, species, p.soilSeed ?? seed),
+    tissue: createTissueState(tissue, seed),
+    soil: createSoilState(soilProfile, roots, p.soilSeed ?? seed),
   }
 }

@@ -2,11 +2,12 @@
  * Species physiology (pure — no Three.js, no store imports).
  *
  * One table of plain numbers per species ({@link SPECIES_PHYSIOLOGY}) and a few
- * pure functions over it. Everything that used to be a magic constant in the
- * plant step lives here: the cardinal-temperature response, light compensation
- * and saturation, the drought floor, wind lodging, the height ceiling, how often
- * the architecture takes another L-system iteration, and how fast plant water
- * follows the soil, and how its leaves' pores behave (`stomata.ts`).
+ * pure functions over one row of it. They are handed the plant's own row
+ * (`phenotype.ts`) and never look it up. Everything that used to be a magic
+ * constant in the plant step lives here: the cardinal-temperature response, light
+ * compensation and saturation, the drought floor, wind lodging, the height ceiling,
+ * how often the architecture takes another L-system iteration, and how fast plant
+ * water follows the soil, and how its leaves' pores behave (`stomata.ts`).
  *
  * The model is one **relative growth rate** `rate ∈ [0, 1]` — the product of
  * 0–1 limits (temperature × light × water × stomata × wind × nutrition). Height,
@@ -354,21 +355,17 @@ export const SPECIES_PHYSIOLOGY: Record<SpeciesId, SpeciesPhysiology> = {
 }
 
 /**
- * The last iteration the sim develops for a species: its own `maxIterations`,
+ * The last iteration the sim develops for a plant: its own `maxIterations`,
  * the global ceiling, and the architecture's segment budget — whichever is
  * lowest. The budget wins, so a bamboo cannot schedule a 78 k-segment string.
  */
-const ceilings = new Map<SpeciesId, number>()
-export function iterationCeiling(species: SpeciesId): number {
-  let n = ceilings.get(species)
+const ceilings = new WeakMap<SpeciesPhysiology, number>()
+export function iterationCeiling(p: SpeciesPhysiology): number {
+  let n = ceilings.get(p)
   if (n === undefined) {
-    n = Math.min(
-      SPECIES_PHYSIOLOGY[species].maxIterations,
-      MAX_ITERATIONS,
-      stageCap(SPECIES_PLANS[species]),
-    )
+    n = Math.min(p.maxIterations, MAX_ITERATIONS, stageCap(SPECIES_PLANS[p.id]))
     n = Math.max(MIN_ITERATIONS, n)
-    ceilings.set(species, n)
+    ceilings.set(p, n)
   }
   return n
 }
@@ -463,8 +460,7 @@ export interface LeafState {
 }
 
 /** The leaves of a plant with `waterStatus` whose stomata are `stomata` open, in this weather. Pure. */
-export function leafState(species: SpeciesId, weather: PhysiologyWeather, waterStatus: number, stomata: number): LeafState {
-  const row = SPECIES_PHYSIOLOGY[species]
+export function leafState(row: SpeciesPhysiology, weather: PhysiologyWeather, waterStatus: number, stomata: number): LeafState {
   const p = row.stomata
   const vpd = vapourPressureDeficit(weather.temperature, weather.humidity)
   const opening = weather.light > 0 ? lightOpening(weather.light, temperatureResponse(weather.temperature, row), p) : 0
@@ -479,30 +475,30 @@ export function leafState(species: SpeciesId, weather: PhysiologyWeather, waterS
  * Where the stomata would come to rest in this weather, 0–1. Opening costs the leaf water and so
  * argues against itself: this is the one aperture that asks for exactly what it is.
  */
-export function settledStomata(species: SpeciesId, weather: PhysiologyWeather, waterStatus: number): number {
+export function settledStomata(p: SpeciesPhysiology, weather: PhysiologyWeather, waterStatus: number): number {
   let lo = 0
   let hi = 1
   // `target` only falls as the aperture rises, so there is one crossing
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2
-    if (leafState(species, weather, waterStatus, mid).target > mid) lo = mid
+    if (leafState(p, weather, waterStatus, mid).target > mid) lo = mid
     else hi = mid
   }
   return (lo + hi) / 2
 }
 
 /** The stomata `days` later. */
-export function stepStomata(species: SpeciesId, weather: PhysiologyWeather, waterStatus: number, stomata: number, days: number): number {
-  return relaxStomata(stomata, leafState(species, weather, waterStatus, stomata).target, days, SPECIES_PHYSIOLOGY[species].stomata)
+export function stepStomata(p: SpeciesPhysiology, weather: PhysiologyWeather, waterStatus: number, stomata: number, days: number): number {
+  return relaxStomata(stomata, leafState(p, weather, waterStatus, stomata).target, days, p.stomata)
 }
 
 /**
  * What the plant asks of the soil: water lost per unit of leaf × its working leaf area `leaves`
  * (0–1, `leafArea`). The soil turns it into millimetres by the plant's size.
  */
-export function transpiration(species: SpeciesId, weather: PhysiologyWeather, stomata: number, leaves: number): number {
+export function transpiration(p: SpeciesPhysiology, weather: PhysiologyWeather, stomata: number, leaves: number): number {
   const vpd = vapourPressureDeficit(weather.temperature, weather.humidity)
-  return transpirationFlux(stomata, vpd, weather.wind, SPECIES_PHYSIOLOGY[species].stomata) * leaves
+  return transpirationFlux(stomata, vpd, weather.wind, p.stomata) * leaves
 }
 
 /**
@@ -510,14 +506,13 @@ export function transpiration(species: SpeciesId, weather: PhysiologyWeather, st
  * while paused. Without `stomata` they are taken to have settled in this weather.
  */
 export function growthFactors(
-  species: SpeciesId,
+  p: SpeciesPhysiology,
   weather: PhysiologyWeather,
   waterStatus: number,
   nutrientStatus: number,
   phenology: PhenologyState = IN_LEAF,
-  stomata: number = settledStomata(species, weather, waterStatus),
+  stomata: number = settledStomata(p, weather, waterStatus),
 ): GrowthFactors {
-  const p = SPECIES_PHYSIOLOGY[species]
   const temperature = temperatureResponse(weather.temperature, p)
   const light = lightResponse(weather.light, p)
   const water = waterResponse(waterStatus, p)
@@ -546,11 +541,11 @@ export function growthFactors(
 // The step
 // ---------------------------------------------------------------------------
 
-/** A fresh seedling's plant fields: day 0, the species' seedling height, iteration 2, 85 % turgid, full calcium. */
-export function createPhysiology(species: SpeciesId): PhysiologyState {
+/** A fresh seedling's plant fields: day 0, its seedling height, iteration 2, 85 % turgid, full calcium. */
+export function createPhysiology(p: SpeciesPhysiology): PhysiologyState {
   return {
-    species,
-    height: SPECIES_PHYSIOLOGY[species].height0,
+    species: p.id,
+    height: p.height0,
     biomass: 0.1,
     waterStatus: 0.85,
     nutrientStatus: 1,
@@ -575,25 +570,25 @@ export function createPhysiology(species: SpeciesId): PhysiologyState {
  * `phenology` stays as it is.
  */
 export function stepPhysiology(
+  p: SpeciesPhysiology,
   plant: PhysiologyState,
   weather: PhysiologyWeather,
   days: number,
   season: SeasonInput | null = null,
 ): PhysiologyState {
-  const { species, waterStatus, stomata } = plant
-  const { rate } = growthFactors(species, weather, waterStatus, plant.nutrientStatus, plant.phenology, stomata)
-  return growBy(plant, weather, rate, days, season)
+  const { rate } = growthFactors(p, weather, plant.waterStatus, plant.nutrientStatus, plant.phenology, plant.stomata)
+  return growBy(p, plant, weather, rate, days, season)
 }
 
 /** {@link stepPhysiology} at a growth rate the caller has already worked out. */
 export function growBy(
+  p: SpeciesPhysiology,
   plant: PhysiologyState,
   weather: PhysiologyWeather,
   rate: number,
   days: number,
   season: SeasonInput | null,
 ): PhysiologyState {
-  const p = SPECIES_PHYSIOLOGY[plant.species]
   const growth = days * BIOMASS_PER_DAY * rate
   const h = plant.height
   const height = Math.min(p.heightMax, Math.max(h, h + days * rate * p.heightRate * h * (1 - h / p.heightMax)))
@@ -601,14 +596,14 @@ export function growBy(
     ...plant,
     height,
     biomass: plant.biomass + growth,
-    stomata: stepStomata(plant.species, weather, plant.waterStatus, plant.stomata, days),
+    stomata: stepStomata(p, weather, plant.waterStatus, plant.stomata, days),
     growthRate: growth / Math.max(days, 0.001),
     lsystemProgress: advanceDevelopment(
       plant.lsystemProgress,
       days,
       rate,
       p.iterationEveryDays,
-      iterationCeiling(plant.species),
+      iterationCeiling(p),
     ),
     phenology: season ? stepPhenology(plant.phenology, p.phenology, season, weather.temperature, days) : plant.phenology,
   }
@@ -621,11 +616,11 @@ export function growBy(
  * recovers the same way. This is the only way water gets into the plant.
  */
 export function followSoil(
+  p: SpeciesPhysiology,
   plant: PhysiologyState,
   soil: { supply: number; nutrient: number },
   days: number,
 ): PhysiologyState {
-  const p = SPECIES_PHYSIOLOGY[plant.species]
   const water = plant.waterStatus + (soil.supply - plant.waterStatus) * (1 - Math.exp(-days / p.waterLagDays))
   const nutrient = plant.nutrientStatus + (soil.nutrient - plant.nutrientStatus) * (1 - Math.exp(-days / NUTRIENT_LAG_DAYS))
   return {

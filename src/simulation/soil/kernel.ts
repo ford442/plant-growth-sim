@@ -9,7 +9,7 @@ import { CELL_H, SOIL_CELLS, SOIL_COLS } from './grid'
 import { react } from './minerals'
 import { indexNodules, pruneNodules } from './nodules'
 import { SOIL_PROFILES, type SoilProfileId } from './profiles'
-import { deepenRoots, rootFieldInto, rootSystem, type RootFieldBuffers } from './roots'
+import { deepenRoots, rootFieldInto, type RootFieldBuffers } from './roots'
 import { scratch } from './scratch'
 import { conc } from './solution'
 import type { SoilPlant, SoilState, SoilWeather } from './state'
@@ -46,7 +46,7 @@ export function stepSoil(
 ): SoilState {
   if (days <= 0) return state
   const p = SOIL_PROFILES[profileId]
-  const root = rootSystem(plant.species)
+  const root = plant.root
   const poreMM = p.porosity * CELL_MM // mm of water in a full cell
 
   // The state we return owns these arrays; the one we were given is never written.

@@ -13,7 +13,7 @@ import { GLOSSARY } from '../../content/glossary'
 import { explainPlantNow, plantFactors } from '../../explain/plantNow'
 import { HistoryScrubber } from './HistoryScrubber'
 import { GrowthExport } from './growth/GrowthExport'
-import { SPECIES_PHYSIOLOGY } from '../../simulation/physiology'
+import { focusPhenotype } from '../../simulation/plot'
 import { m } from '../../i18n'
 
 /** Plant mode's simulation panel: Reset replants the bed, Export GLB, and the focused plant's readout. */
@@ -97,12 +97,11 @@ export function PlantControls() {
  * under manual weather, judged at the day's noon in a climate (every night is "dark").
  */
 function PlantLimits() {
-  const species = useSimStore((s) => s.species)
+  const p = useSimStore((s) => focusPhenotype(s).physiology)
   const phenology = useSimStore((s) => s.phenology)
   const seasons = useSimStore((s) => !s.climate.manual)
   const limiting = useSimStore((s) => plantFactors(s).limiting)
   const rate = useSimStore((s) => Math.round(plantFactors(s).rate * 100))
-  const p = SPECIES_PHYSIOLOGY[species]
   return (
     <>
       <div className="stat">

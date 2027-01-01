@@ -22,7 +22,7 @@
  * and nothing grows, so a reading taken at that moment would say the same of every day.
  */
 import { createSeedling, PLANT_STEP_DAYS, type PlantFields } from './clock'
-import { createPlot, focusFields, nearestTo, sliceNow, soilSeedOf, stepGarden, syncFocus, type GardenOptions, type GardenSnapshot, type Individual } from './plot'
+import { createPlot, focusFields, focusPhenotype, nearestTo, sliceNow, soilSeedOf, stepGarden, syncFocus, type GardenOptions, type GardenSnapshot, type Individual } from './plot'
 import { inGarden, pour, sow, sowProblem } from './ecosystem/gardening'
 import { createEcosystem, joinEcosystem, leaveEcosystem, removeMember, shaded, type EcosystemState } from './ecosystem/ecosystem'
 import { createMember } from './ecosystem/member'
@@ -33,7 +33,8 @@ import { createSoilState, type SoilProfileId } from './SoilField'
 import type { SpeciesId } from './species'
 import { climateWeather, MANUAL_CLIMATE, seasonOf, type ClimateSettings, type ClimateState } from './climate'
 import { IN_LEAF, plantedPhenology, type PhenologyState } from './phenology'
-import { growthFactors, SPECIES_PHYSIOLOGY, type LimitingFactor } from './physiology'
+import { phenotypeOf } from './phenotype'
+import { growthFactors, type LimitingFactor } from './physiology'
 // type-only (erased at build time)
 import type { WeatherState } from './weather'
 
@@ -171,7 +172,7 @@ function tally(t: DayTally, s: GardenSnapshot): DayTally {
     plantSteps,
     growth: meanWith(t.growth, s.growthRate, plantSteps),
     brightest: brighter ? own.light : t.brightest,
-    limiting: brighter ? growthFactors(s.species, own, s.waterStatus, s.nutrientStatus, s.phenology, s.stomata).limiting : t.limiting,
+    limiting: brighter ? growthFactors(focusPhenotype(s).physiology, own, s.waterStatus, s.nutrientStatus, s.phenology, s.stomata).limiting : t.limiting,
   }
 }
 
@@ -266,8 +267,8 @@ function withFocus<S extends GardenSnapshot>(s: S, id: string): S {
 }
 
 /** Every plant in the bed (and the focus at the top level) with a new phenology. */
-function rephase<S extends GardenSnapshot>(s: S, of: (species: SpeciesId) => PhenologyState): S {
-  const plot = syncFocus(s.plot, s.focusId, s).map((p) => ({ ...p, phenology: of(p.species) }))
+function rephase<S extends GardenSnapshot>(s: S, of: (p: Individual) => PhenologyState): S {
+  const plot = syncFocus(s.plot, s.focusId, s).map((p) => ({ ...p, phenology: of(p) }))
   return { ...s, plot, phenology: plot.find((p) => p.id === s.focusId)?.phenology ?? s.phenology }
 }
 
@@ -291,7 +292,7 @@ function setClimate<S extends GardenSnapshot>(s: S, settings: ClimateSettings): 
   const next = { ...s, climate, weather: climateWeather(climate) }
   if (!before.manual) return next
   const season = seasonOf(climate)
-  return rephase(next, (species) => plantedPhenology(SPECIES_PHYSIOLOGY[species].phenology, season))
+  return rephase(next, (p) => plantedPhenology(phenotypeOf(p).physiology.phenology, season))
 }
 
 /**
@@ -322,12 +323,13 @@ function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent, mirror: bool
       return setClimate(s, ev.settings)
     case 'species': {
       if (s.species === ev.species) return s
-      // the stepper reads `species` from the state it steps, so this is also the swap of the physiology table
+      // the stepper reads `species` from the state it steps, so this is also the swap of every number it lives by
       // (and, in a climate, of its year: an evergreen has no use for an oak's dormancy)
-      const next = { ...s, species: ev.species, phenology: plantedPhenology(SPECIES_PHYSIOLOGY[ev.species].phenology, seasonOf(s.climate)) }
+      const { physiology, ecology } = phenotypeOf(ev)
+      const next = { ...s, species: ev.species, phenology: plantedPhenology(physiology.phenology, seasonOf(s.climate)) }
       if (!s.ecosystem) return next
       // …and of how long it lives
-      const plot = s.plot.map((p) => (p.id === s.focusId ? { ...p, eco: { ...p.eco!, lifespan: createMember(ev.species, p.seed).lifespan, ripe: false } } : p))
+      const plot = s.plot.map((p) => (p.id === s.focusId ? { ...p, eco: { ...p.eco!, lifespan: createMember(ecology, p.seed).lifespan, ripe: false } } : p))
       return { ...next, plot }
     }
     case 'focus': {
@@ -341,11 +343,11 @@ function applyToBed<S extends GardenSnapshot>(s: S, ev: PlantEvent, mirror: bool
       // the same spot and the same seed: replanting gives the same leaves back
       const { id, seed, x, z } = old
       const fresh: Individual = createIndividual({ id, species: ev.species, seed, x, z, soilSeed: soilSeedOf(id) }, s.soilProfile, seasonOf(s.climate))
-      if (s.ecosystem) fresh.eco = createMember(ev.species, seed)
+      if (s.ecosystem) fresh.eco = createMember(phenotypeOf(ev).ecology, seed)
       return withFocus({ ...s, plot: s.plot.map((p) => (p === old ? fresh : p)) }, id)
     }
     case 'soil': {
-      const plot = syncFocus(s.plot, s.focusId, s).map((ind) => ({ ...ind, soil: createSoilState(ev.soilProfile, ind.species, soilSeedOf(ind.id) ?? ind.seed) }))
+      const plot = syncFocus(s.plot, s.focusId, s).map((ind) => ({ ...ind, soil: createSoilState(ev.soilProfile, phenotypeOf(ind).roots, soilSeedOf(ind.id) ?? ind.seed) }))
       const { ecosystem: eco, focusId } = s
       const ecosystem = eco && { ...eco, fields: createVolume(eco.grid, ev.soilProfile, eco.seed) }
       return withFocus({ ...s, soilProfile: ev.soilProfile, plot, ecosystem }, focusId)

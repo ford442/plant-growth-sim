@@ -42,6 +42,7 @@ import type { PlantRun } from '../stores/simStore'
 import { STEPS_PER_DAY, stepSession, type PlantSession } from '../simulation/plantSession'
 import { MANUAL_CLIMATE } from '../simulation/climate'
 import { IN_LEAF } from '../simulation/phenology'
+import { phenotypeOf } from '../simulation/phenotype'
 import { stageOf } from '../simulation/LSystemMorph'
 import { createSoilState, type SoilProfileId, type SoilState } from '../simulation/SoilField'
 import { POPULATION_CAP } from '../simulation/ecosystem/population'
@@ -92,7 +93,7 @@ const plantData = obj<PlantData>({
 /** The slice `createSoilState` makes for this plant, if that is what it still has. */
 function freshSlice(p: Individual, profile: SoilProfileId, rng: number): SoilState | null {
   if (p.soil.t !== 0) return null
-  const fresh = createSoilState(profile, p.species, rng)
+  const fresh = createSoilState(profile, phenotypeOf(p).roots, rng)
   return p.soil.rootDepth === fresh.rootDepth && p.soil.water.every((w, i) => w === fresh.water[i]) ? fresh : null
 }
 
@@ -119,7 +120,7 @@ export function preparePlant(raw: unknown): PlantRun {
   if (d.plot.length === 0) throw new SnapshotError('plant.plot: the bed is empty')
   const ids = new Set(d.plot.map((p) => p.id))
   if (ids.size !== d.plot.length) throw new SnapshotError('plant.plot: two plants share an id')
-  const plot: Individual[] = d.plot.map((p) => ('fresh' in p.soil ? { ...p, soil: createSoilState(d.soilProfile, p.species, p.soil.fresh) } : { ...p, soil: p.soil }))
+  const plot: Individual[] = d.plot.map((p) => ('fresh' in p.soil ? { ...p, soil: createSoilState(d.soilProfile, phenotypeOf(p).roots, p.soil.fresh) } : { ...p, soil: p.soil }))
   if (plot.some((p) => Boolean(p.eco) !== Boolean(d.ecosystem))) throw new SnapshotError('plant.plot: some plants are in the ecosystem and some are not')
   const focus: Individual | undefined = plot.find((p) => p.id === d.focusId)
   if (!focus) throw new SnapshotError(`plant.focusId: "${d.focusId}" is not in the bed`)

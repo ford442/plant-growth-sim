@@ -19,6 +19,7 @@ import type { EcosystemState } from '../simulation/ecosystem/ecosystem'
 import { readGardenField, type GardenField, type GardenReading } from '../simulation/ecosystem/overlay'
 import type { SoilForcing } from '../simulation/ecosystem/volume'
 import { createIndividual, type Individual } from '../simulation/individual'
+import { phenotypeOf } from '../simulation/phenotype'
 import { PHENO_STAGES, type PhenologyState } from '../simulation/phenology'
 import { LIMITING_FACTORS } from '../simulation/physiology'
 import type { DayTally, HistoryRecord, PlantJournal } from '../simulation/plantSession'
@@ -278,7 +279,7 @@ function seat(was: PlantRun, bed: Bed, ecosystem: boolean): Individual[] {
   return bed.plants.map(({ parent, ...planting }) => {
     const known = was.plot.find((p) => p.id === planting.id)
     const { eco, ...plant }: Individual = known ? { ...known, species: planting.species } : createIndividual(planting, bed.soilProfile)
-    return ecosystem ? { ...plant, eco: { ...(eco ?? createMember(plant.species, plant.seed)), parent } } : plant
+    return ecosystem ? { ...plant, eco: { ...(eco ?? createMember(phenotypeOf(plant).ecology, plant.seed)), parent } } : plant
   })
 }
 

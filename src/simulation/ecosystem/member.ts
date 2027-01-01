@@ -3,7 +3,7 @@
  * reserve, its age, and the table of how each species lives, seeds and dies ({@link SPECIES_ECOLOGY}).
  */
 import { DAYS_PER_YEAR } from '../solar'
-import { ROOT_SPEED, SEEDLING_ROOT_DEPTH, rootSystem } from '../SoilField'
+import { ROOT_SPEED, SEEDLING_ROOT_DEPTH, type RootSystemDef } from '../SoilField'
 import { hash01 } from '../LSystem'
 import type { SpeciesId } from '../species'
 import type { PhenoStage } from '../phenology'
@@ -153,20 +153,18 @@ export const SPECIES_ECOLOGY: Record<SpeciesId, SpeciesEcology> = {
 export const RESERVE_DAYS = 14
 
 /** The reserve after `days` of growing at `rate` (0–1) in air at `temperature`. */
-export function stepReserve(reserve: number, species: SpeciesId, rate: number, temperature: number, stage: PhenoStage, days: number): number {
-  const upkeep = SPECIES_ECOLOGY[species].respiration * Math.pow(2, (temperature - 15) / 10) * (stage === 'dormant' ? 0.3 : 1)
+export function stepReserve(reserve: number, e: SpeciesEcology, rate: number, temperature: number, stage: PhenoStage, days: number): number {
+  const upkeep = e.respiration * Math.pow(2, (temperature - 15) / 10) * (stage === 'dormant' ? 0.3 : 1)
   return Math.max(0, Math.min(1, reserve + ((rate - upkeep) * days) / RESERVE_DAYS))
 }
 
 /** The root front after `days` of growing at `rate`: the slice's law, without its hardpans. */
-export function deepenRoots(rootDepth: number, species: SpeciesId, rate: number, days: number): number {
-  const { maxDepth } = rootSystem(species)
+export function deepenRoots(rootDepth: number, { maxDepth }: RootSystemDef, rate: number, days: number): number {
   return Math.min(maxDepth, rootDepth + ROOT_SPEED * rate * (1 - rootDepth / (maxDepth + 0.05)) * days)
 }
 
 /** How a plant enters an ecosystem. Its lifespan is drawn from its seed. */
-export function createMember(species: SpeciesId, seed: number, over: Partial<EcoPlant> = {}): EcoPlant {
-  const years = SPECIES_ECOLOGY[species].lifespanYears
+export function createMember({ lifespanYears }: SpeciesEcology, seed: number, over: Partial<EcoPlant> = {}): EcoPlant {
   return {
     light: 1,
     lightMean: 1,
@@ -177,7 +175,7 @@ export function createMember(species: SpeciesId, seed: number, over: Partial<Eco
     rootDepth: SEEDLING_ROOT_DEPTH,
     reserve: 0.6,
     // (an annual that never gets to flower still does not outlive its second winter)
-    lifespan: (years ?? 1.5) * (0.7 + 0.6 * hash01(seed ^ 0x51f15e)) * DAYS_PER_YEAR,
+    lifespan: (lifespanYears ?? 1.5) * (0.7 + 0.6 * hash01(seed ^ 0x51f15e)) * DAYS_PER_YEAR,
     ripe: false,
     offspring: 0,
     parent: null,

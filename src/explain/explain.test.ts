@@ -6,12 +6,13 @@ import { createLytic } from '../simulation/parasite/lytic/sandbox'
 import { createWorld, DEFAULT_CONFIG, stepWorld } from '../simulation/parasite/world'
 import { FIXED_STEP_CLOCKS } from '../simulation/parasite/fixedStep'
 import { IN_LEAF } from '../simulation/phenology'
+import { SPECIES_PHYSIOLOGY } from '../simulation/physiology'
 import { explainGem } from './gem'
 import { explainLytic, explainParasite } from './parasite'
 import { explainPlant, type PlantExplainState } from './plant'
 
 const weather = { temperature: 24, humidity: 0.7, light: 0.9, wind: 1 }
-const plant: PlantExplainState = { species: 'sunflower', waterStatus: 1, nutrientStatus: 1, soil: { supply: 1 } }
+const plant: PlantExplainState = { species: 'sunflower', physiology: SPECIES_PHYSIOLOGY.sunflower, waterStatus: 1, nutrientStatus: 1, soil: { supply: 1 } }
 
 describe('explainPlant', () => {
   const first = (s: Partial<PlantExplainState>, w: Partial<typeof weather> = {}) =>

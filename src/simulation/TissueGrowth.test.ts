@@ -24,14 +24,15 @@ import {
   type TissueInputs,
   type TissueState,
 } from './TissueGrowth'
+import type { SpeciesId } from './species'
 
 const GOOD: TissueInputs = { temperature: 22, light: 0.85, water: 0.9 }
 const DROUGHT: TissueInputs = { ...GOOD, water: 0.2 }
 
 /** Runs the sim in frame-sized steps, the way the store ticks it. */
-function run(state: TissueState, env: TissueInputs, days: number, species = 'oak', dt = 0.05): TissueState {
+function run(state: TissueState, env: TissueInputs, days: number, species: SpeciesId = 'oak', dt = 0.05): TissueState {
   let s = state
-  for (let t = 0; t < days - 1e-9; t += dt) s = stepTissue(s, species, env, Math.min(dt, days - t))
+  for (let t = 0; t < days - 1e-9; t += dt) s = stepTissue(s, SPECIES_TISSUE[species], env, Math.min(dt, days - t))
   return s
 }
 
@@ -123,30 +124,30 @@ describe('cell cycle', () => {
 
 describe('stepTissue', () => {
   it('does nothing when no time passes', () => {
-    const s = createTissueState('oak')
-    expect(stepTissue(s, 'oak', GOOD, 0)).toBe(s)
-    expect(stepTissue(s, 'oak', GOOD, -1)).toBe(s)
+    const s = createTissueState(SPECIES_TISSUE.oak)
+    expect(stepTissue(s, SPECIES_TISSUE.oak, GOOD, 0)).toBe(s)
+    expect(stepTissue(s, SPECIES_TISSUE.oak, GOOD, -1)).toBe(s)
   })
 
   it('never mutates its input (deep-frozen state steps cleanly)', () => {
-    const s = deepFreeze(run(createTissueState('oak'), GOOD, 30))
-    expect(() => stepTissue(s, 'oak', GOOD, 1)).not.toThrow()
-    const next = stepTissue(s, 'oak', GOOD, 1)
+    const s = deepFreeze(run(createTissueState(SPECIES_TISSUE.oak), GOOD, 30))
+    expect(() => stepTissue(s, SPECIES_TISSUE.oak, GOOD, 1)).not.toThrow()
+    const next = stepTissue(s, SPECIES_TISSUE.oak, GOOD, 1)
     expect(next).not.toBe(s)
     expect(next.t).toBeCloseTo(s.t + 1)
   })
 
   it('is deterministic for a given seed and input history', () => {
-    const a = run(createTissueState('oak', 7), GOOD, 25)
-    const b = run(createTissueState('oak', 7), GOOD, 25)
+    const a = run(createTissueState(SPECIES_TISSUE.oak, 7), GOOD, 25)
+    const b = run(createTissueState(SPECIES_TISSUE.oak, 7), GOOD, 25)
     expect(b).toEqual(a)
-    const other = run(createTissueState('oak', 8), GOOD, 25)
+    const other = run(createTissueState(SPECIES_TISSUE.oak, 8), GOOD, 25)
     expect(other).not.toEqual(a)
   })
 
   it('gives the same result whether the days arrive in big or small slices', () => {
-    const fine = run(createTissueState('oak'), GOOD, 6, 'oak', 0.02)
-    const coarse = stepTissue(createTissueState('oak'), 'oak', GOOD, 6)
+    const fine = run(createTissueState(SPECIES_TISSUE.oak), GOOD, 6, 'oak', 0.02)
+    const coarse = stepTissue(createTissueState(SPECIES_TISSUE.oak), SPECIES_TISSUE.oak, GOOD, 6)
     // progress is carried across divisions, so step size only moves a division
     // across the 6-day boundary, never changes the rate
     expect(Math.abs(coarse.divisions - fine.divisions)).toBeLessThanOrEqual(2)
@@ -154,7 +155,7 @@ describe('stepTissue', () => {
   })
 
   it('divides cambial cells and makes xylem and phloem in the right ratio', () => {
-    const s = run(createTissueState('oak'), GOOD, SEASON_DAYS * 0.8)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 0.8)
     expect(s.divisions).toBeGreaterThan(FILE_COUNT * 8)
     const xylem = xylemCount(s)
     const phloem = phloemBorn(s)
@@ -165,7 +166,7 @@ describe('stepTissue', () => {
   })
 
   it('keeps the cambial cell alive and in range after dividing', () => {
-    const s = run(createTissueState('oak'), GOOD, 15)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, 15)
     for (const f of s.files) {
       expect(f.cambium.cycle).toBeGreaterThanOrEqual(0)
       expect(f.cambium.cycle).toBeLessThan(1)
@@ -175,7 +176,7 @@ describe('stepTissue', () => {
   })
 
   it('bounds memory: old wood leaves the window and old phloem is crushed', () => {
-    const s = run(createTissueState('oak'), GOOD, SEASON_DAYS * 5)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 5)
     for (const f of s.files) {
       expect(f.xylem.length).toBeLessThanOrEqual(WINDOW_CELLS)
       expect(f.phloem.length).toBeLessThanOrEqual(PHLOEM_KEEP)
@@ -184,13 +185,13 @@ describe('stepTissue', () => {
   })
 
   it('opens a new ring each season', () => {
-    const s = run(createTissueState('oak'), GOOD, SEASON_DAYS * 3 + 1)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 3 + 1)
     expect(s.rings.map((r) => r.index)).toEqual([0, 1, 2, 3])
     expect(stemMetrics(s).ringsComplete).toBe(3)
   })
 
   it('lays earlywood (big cells) before latewood (small cells) within a ring', () => {
-    const s = run(createTissueState('oak'), GOOD, SEASON_DAYS * 0.95)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 0.95)
     const cells = s.files[0].xylem.filter((c) => c.ring === 0)
     expect(cells.length).toBeGreaterThan(6)
     const first = cells.slice(0, 3).reduce((a, c) => a + c.target, 0) / 3
@@ -201,7 +202,7 @@ describe('stepTissue', () => {
   })
 
   it('makes ring-porous oak earlywood vessel-rich and latewood vessel-poor', () => {
-    const s = run(createTissueState('oak'), GOOD, SEASON_DAYS * 0.95)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 0.95)
     const cells = s.files.flatMap((f) => f.xylem).filter((c) => c.ring === 0)
     const earlyV = cells.filter((c) => c.early && c.variant === 'vessel').length / cells.filter((c) => c.early).length
     const lateV = cells.filter((c) => !c.early && c.variant === 'vessel').length / cells.filter((c) => !c.early).length
@@ -210,12 +211,12 @@ describe('stepTissue', () => {
   })
 
   it('has no vessels in a fern (tracheids only)', () => {
-    const s = run(createTissueState('fern'), GOOD, SEASON_DAYS, 'fern')
+    const s = run(createTissueState(SPECIES_TISSUE.fern), GOOD, SEASON_DAYS, 'fern')
     expect(s.files.flatMap((f) => f.xylem).some((c) => c.variant === 'vessel')).toBe(false)
   })
 
   it('matures xylem: enlarges, thickens its wall, then completes', () => {
-    const s = run(createTissueState('oak'), GOOD, 12)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, 12)
     const f = s.files[0]
     const oldest = f.xylem[0]
     expect(oldest.maturity).toBe(1)
@@ -226,13 +227,13 @@ describe('stepTissue', () => {
 
 describe('weather stress', () => {
   it('drought slows division: far fewer cells in the same time', () => {
-    const wet = run(createTissueState('oak'), GOOD, 12)
-    const dry = run(createTissueState('oak'), DROUGHT, 12)
+    const wet = run(createTissueState(SPECIES_TISSUE.oak), GOOD, 12)
+    const dry = run(createTissueState(SPECIES_TISSUE.oak), DROUGHT, 12)
     expect(dry.divisions).toBeLessThan(wet.divisions * 0.5)
   })
 
   it('severe drought arrests the cambium at a checkpoint', () => {
-    const parched = run(createTissueState('oak'), { ...GOOD, water: 0.05 }, 20)
+    const parched = run(createTissueState(SPECIES_TISSUE.oak), { ...GOOD, water: 0.05 }, 20)
     const arrestedBefore = parched.divisions
     const later = run(parched, { ...GOOD, water: 0.05 }, 10)
     // every cell either sits in G1 or at the G2/M checkpoint, so nothing divides
@@ -248,29 +249,29 @@ describe('weather stress', () => {
       const cells = s.files.flatMap((f) => f.xylem).filter((c) => c.maturity >= 1 && c.early)
       return cells.reduce((a, c) => a + c.size, 0) / cells.length
     }
-    const wet = run(createTissueState('oak'), GOOD, 14)
+    const wet = run(createTissueState(SPECIES_TISSUE.oak), GOOD, 14)
     // mildly dry: division continues but cells cannot swell
-    const mild = run(createTissueState('oak'), { ...GOOD, water: 0.4 }, 14)
+    const mild = run(createTissueState(SPECIES_TISSUE.oak), { ...GOOD, water: 0.4 }, 14)
     expect(meanSize(mild)).toBeLessThan(meanSize(wet) * 0.85)
   })
 
   it('drought narrows the ring and the stem ends up thinner', () => {
-    const wet = stemMetrics(run(createTissueState('oak'), GOOD, SEASON_DAYS * 1.5))
-    const dry = stemMetrics(run(createTissueState('oak'), DROUGHT, SEASON_DAYS * 1.5))
+    const wet = stemMetrics(run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 1.5))
+    const dry = stemMetrics(run(createTissueState(SPECIES_TISSUE.oak), DROUGHT, SEASON_DAYS * 1.5))
     expect(dry.lastRingWidth).toBeGreaterThan(0)
     expect(dry.lastRingWidth).toBeLessThan(wet.lastRingWidth * 0.5)
     expect(dry.stemRadius).toBeLessThan(wet.stemRadius)
   })
 
   it('records drought as stress on the ring, and none when well watered', () => {
-    const wet = ringProfile(run(createTissueState('oak'), GOOD, SEASON_DAYS * 0.9))[0]
-    const dry = ringProfile(run(createTissueState('oak'), DROUGHT, SEASON_DAYS * 0.9))[0]
+    const wet = ringProfile(run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 0.9))[0]
+    const dry = ringProfile(run(createTissueState(SPECIES_TISSUE.oak), DROUGHT, SEASON_DAYS * 0.9))[0]
     expect(wet.stress).toBeLessThan(0.05)
     expect(dry.stress).toBeGreaterThan(0.7)
   })
 
   it('stops dividing in the cold, and resumes when it warms', () => {
-    const cold = run(createTissueState('oak'), { ...GOOD, temperature: 0 }, 15)
+    const cold = run(createTissueState(SPECIES_TISSUE.oak), { ...GOOD, temperature: 0 }, 15)
     const base = cold.divisions
     const warm = run(cold, GOOD, 6)
     expect(warm.divisions).toBeGreaterThan(base + FILE_COUNT)
@@ -278,7 +279,7 @@ describe('weather stress', () => {
 
   it('rests the cambium in the dormant tail of every season', () => {
     const start = SEASON_DAYS * (1 - DORMANT_FRACTION)
-    const at = run(createTissueState('oak'), GOOD, start + 1) // 1 day to let in-flight mitoses finish
+    const at = run(createTissueState(SPECIES_TISSUE.oak), GOOD, start + 1) // 1 day to let in-flight mitoses finish
     const during = run(at, GOOD, SEASON_DAYS - start - 1.2)
     expect(during.divisions - at.divisions).toBeLessThanOrEqual(FILE_COUNT)
     // and growth picks up again in the next season
@@ -287,7 +288,7 @@ describe('weather stress', () => {
   })
 
   it('reports status for the panel', () => {
-    const s = createTissueState('oak')
+    const s = createTissueState(SPECIES_TISSUE.oak)
     expect(tissueStatus(s, GOOD).id).toBe('active')
     expect(tissueStatus(s, { ...GOOD, water: 0.3 }).id).toBe('slowed')
     expect(tissueStatus(s, { ...GOOD, water: 0.05 }).id).toBe('arrested')
@@ -298,7 +299,7 @@ describe('weather stress', () => {
 
 describe('layout and aggregates', () => {
   it('lays cells end to end around the cambium, with no gaps or overlaps', () => {
-    const s = run(createTissueState('oak'), GOOD, 15)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, 15)
     for (const f of s.files) {
       const items: { kind: string; x0: number; x1: number }[] = []
       layoutFile(f, (kind, x0, x1) => items.push({ kind, x0, x1 }))
@@ -316,7 +317,7 @@ describe('layout and aggregates', () => {
       layoutFile(s.files[0], (k) => set.add(k))
       return set
     }
-    const young = createTissueState('oak')
+    const young = createTissueState(SPECIES_TISSUE.oak)
     expect(kinds(young)).toContain('pith')
     expect(kinds(young)).toContain('primaryXylem')
     const old = run(young, GOOD, SEASON_DAYS * 5)
@@ -325,7 +326,7 @@ describe('layout and aggregates', () => {
   })
 
   it('keeps ring widths consistent with the cells, including wood that left the window', () => {
-    const s = run(createTissueState('oak'), GOOD, SEASON_DAYS * 6)
+    const s = run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 6)
     const rings = ringProfile(s)
     expect(rings[0].inner).toBe(PRIMARY_RADIUS)
     for (let i = 1; i < rings.length; i++) expect(rings[i].inner).toBeCloseTo(rings[i - 1].outer)
@@ -340,13 +341,13 @@ describe('layout and aggregates', () => {
   })
 
   it('thickens the stem as it ages', () => {
-    const a = stemMetrics(run(createTissueState('oak'), GOOD, SEASON_DAYS))
-    const b = stemMetrics(run(createTissueState('oak'), GOOD, SEASON_DAYS * 3))
+    const a = stemMetrics(run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS))
+    const b = stemMetrics(run(createTissueState(SPECIES_TISSUE.oak), GOOD, SEASON_DAYS * 3))
     expect(b.stemRadius).toBeGreaterThan(a.stemRadius)
   })
 
   it('counts cells per cycle phase across the files', () => {
-    const m = stemMetrics(createTissueState('oak'))
+    const m = stemMetrics(createTissueState(SPECIES_TISSUE.oak))
     const total = Object.values(m.phaseCounts).reduce((a, b) => a + b, 0)
     expect(total).toBe(FILE_COUNT)
   })

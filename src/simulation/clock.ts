@@ -36,6 +36,7 @@
 import { stepCrystal, type CrystalState } from './CrystalGrowth'
 import type { GemstoneId, GeologyState } from './GemstonePresets'
 import { stageOf } from './LSystemMorph'
+import { phenotypeOf, type Phenotype } from './phenotype'
 import { createPhysiology, followSoil, growthFactors, stepPhysiology, transpiration } from './physiology'
 import { createSoilState, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import { createTissueState, stepTissue, tissueSeason, type TissueState } from './TissueGrowth'
@@ -184,7 +185,8 @@ export type PlantFields = Pick<
 
 /** The documented seedling: day 0, the species' seedling height, iteration 2, 85 % turgid, full calcium, fresh tissue and soil. */
 export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): PlantFields {
-  const plant = createPhysiology(species)
+  const { physiology, roots, tissue } = phenotypeOf({ species })
+  const plant = createPhysiology(physiology)
   return {
     time: 0,
     age: 0,
@@ -197,8 +199,8 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
     lsystemProgress: plant.lsystemProgress,
     lsystemIterations: stageOf(plant.lsystemProgress),
     phenology: plant.phenology,
-    tissue: createTissueState(species),
-    soil: createSoilState(soilProfile, species),
+    tissue: createTissueState(tissue),
+    soil: createSoilState(soilProfile, roots),
   }
 }
 
@@ -217,28 +219,30 @@ export function createSeedling(species: SpeciesId, soilProfile: SoilProfileId): 
  * develops in lockstep with biomass and height. Nothing sets it from outside.
  *
  * `season` is what the climate says of the time of the year (null: hand-set weather, no
- * seasons). The climate itself is advanced once for the whole bed, by `stepGarden`.
+ * seasons). The climate itself is advanced once for the whole bed, by `stepGarden`, which also
+ * passes the focused plant's own phenotype; on its own the plant is its species' mean.
  */
 export function stepPlant(
   s: PlantSnapshot,
   days: number = PLANT_STEP_DAYS,
   season: SeasonInput | null = seasonOf(s.climate),
+  { physiology, roots, tissue }: Phenotype = phenotypeOf({ species: s.species }),
 ): PlantSnapshot {
   if (!(days > 0) || !Number.isFinite(days)) return s
-  const { species, weather, waterStatus, soilProfile } = s
+  const { weather, waterStatus, soilProfile } = s
 
-  const grown = stepPhysiology(s, weather, days, season)
-  const { temperature: tempFactor, rate } = growthFactors(species, weather, waterStatus, s.nutrientStatus, s.phenology, s.stomata)
+  const grown = stepPhysiology(physiology, s, weather, days, season)
+  const { temperature: tempFactor, rate } = growthFactors(physiology, weather, waterStatus, s.nutrientStatus, s.phenology, s.stomata)
 
   // roots draw on the soil; the soil decides how much of the demand they meet
   const soil = stepSoil(
     s.soil,
     soilProfile,
     weather,
-    { species, biomass: s.biomass, growth: rate, activity: tempFactor * waterStatus, transpiration: transpiration(species, weather, s.stomata, leafArea(s.phenology)) },
+    { root: roots, biomass: s.biomass, growth: rate, activity: tempFactor * waterStatus, transpiration: transpiration(physiology, weather, s.stomata, leafArea(s.phenology)) },
     days,
   )
-  const plant = followSoil(grown, soil, days)
+  const plant = followSoil(physiology, grown, soil, days)
 
   return {
     ...s,
@@ -257,7 +261,7 @@ export function stepPlant(
     // cambium divides on the same clock, driven by the same weather and turgor
     tissue: stepTissue(
       s.tissue,
-      species,
+      tissue,
       { temperature: weather.temperature, light: weather.light, water: waterStatus, season: tissueSeason(season, s.phenology) },
       days,
     ),

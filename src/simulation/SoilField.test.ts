@@ -12,6 +12,7 @@ import {
   rhizospherePco2,
   rootField,
   rootSystem,
+  SPECIES_ROOTS,
   silicaSolubility,
   SOIL_CELLS,
   SOIL_COLS,
@@ -47,7 +48,7 @@ function run(
   weather: (day: number) => SoilWeather,
   init?: (s: SoilState) => SoilState,
 ): { soil: SoilState; water: number; minWater: number } {
-  let soil = createSoilState(profile, 'sunflower')
+  let soil = createSoilState(profile, SPECIES_ROOTS.sunflower)
   if (init) soil = init(soil)
   let water = 0.85
   let minWater = 1
@@ -55,7 +56,7 @@ function run(
   const dt = 0.1
   for (let day = 0; day < days; day += dt) {
     const growth = 0.85 * water
-    const plant: SoilPlant = { species: 'sunflower', biomass, growth, activity: water }
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass, growth, activity: water }
     soil = stepSoil(soil, profile, weather(day), plant, dt)
     water += (soil.supply - water) * (1 - Math.exp(-dt))
     minWater = Math.min(minWater, water)
@@ -113,8 +114,8 @@ describe('roots', () => {
   })
 
   it('deepen while the plant grows and stall when it does not', () => {
-    const s0 = createSoilState('loam', 'sunflower')
-    const plant: SoilPlant = { species: 'sunflower', biomass: 0.5, growth: 1, activity: 1 }
+    const s0 = createSoilState('loam', SPECIES_ROOTS.sunflower)
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 0.5, growth: 1, activity: 1 }
     const grown = stepSoil(s0, 'loam', RAIN, plant, 5)
     const stalled = stepSoil(s0, 'loam', RAIN, { ...plant, growth: 0 }, 5)
     expect(grown.rootDepth).toBeGreaterThan(s0.rootDepth + 0.2)
@@ -133,10 +134,10 @@ describe('roots', () => {
   })
 
   it('a crust or hardpan that forms around established roots does not cut them off', () => {
-    const s0 = createSoilState('loam', 'sunflower') // seedling roots reach 0.3 m
+    const s0 = createSoilState('loam', SPECIES_ROOTS.sunflower) // seedling roots reach 0.3 m
     const cementCalcite = s0.cementCalcite.slice()
     for (let col = 0; col < SOIL_COLS; col++) cementCalcite[cellIndex(col, 0)] = 0.7 // evaporite crust
-    const plant: SoilPlant = { species: 'sunflower', biomass: 1, growth: 0.8, activity: 1 }
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 1, growth: 0.8, activity: 1 }
     const s = stepSoil({ ...s0, cementCalcite }, 'loam', RAIN, plant, 1)
     expect(s.blockedAt).toBeNull()
     expect(s.roots[cellIndex(SOIL_COLS / 2, 1)]).toBeGreaterThan(0.3)
@@ -148,8 +149,8 @@ describe('roots', () => {
 
 describe('water', () => {
   it('rain raises a surface cell while a dry spell lowers it', () => {
-    const s = deepFreeze(createSoilState('loam', 'sunflower'))
-    const plant: SoilPlant = { species: 'sunflower', biomass: 0.1, growth: 0, activity: 0 }
+    const s = deepFreeze(createSoilState('loam', SPECIES_ROOTS.sunflower))
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 0.1, growth: 0, activity: 0 }
     const wet = stepSoil(s, 'loam', RAIN, plant, 0.1)
     const dry = stepSoil(s, 'loam', DRY, plant, 0.1)
     const surface = cellIndex(0, 0)
@@ -159,8 +160,8 @@ describe('water', () => {
   })
 
   it('root uptake dries the crown neighborhood, not the unrooted edge', () => {
-    const s = deepFreeze(createSoilState('loam', 'sunflower'))
-    const plant: SoilPlant = { species: 'sunflower', biomass: 0.5, growth: 0, activity: 0 }
+    const s = deepFreeze(createSoilState('loam', SPECIES_ROOTS.sunflower))
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 0.5, growth: 0, activity: 0 }
     const rooted = stepSoil(s, 'loam', DRY, plant, 0.1)
     const unrooted = stepSoil({ ...s, roots: s.roots.map(() => 0) }, 'loam', DRY, plant, 0.1)
     const crown = cellIndex(SOIL_COLS / 2, 0)
@@ -178,14 +179,14 @@ describe('water', () => {
     const dry = run('loam', 90, () => DRY)
     expect(dry.soil.supply).toBeLessThan(0.8)
     expect(soilMetrics(dry.soil).rootZoneMoisture).toBeLessThan(0.3)
-    const plant: SoilPlant = { species: 'sunflower', biomass: 5, growth: 0.5, activity: 0.5 }
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 5, growth: 0.5, activity: 0.5 }
     const rained = stepSoil(dry.soil, 'loam', { ...DRY, precipitation: 8 }, plant, 2)
     expect(rained.supply).toBe(1)
   })
 
   it('no transpiration, no demand, however dry and bright the weather', () => {
-    const s = stepSoil(createSoilState('loam', 'oak'), 'loam', DRY, {
-      species: 'oak',
+    const s = stepSoil(createSoilState('loam', SPECIES_ROOTS.oak), 'loam', DRY, {
+      root: SPECIES_ROOTS.oak,
       biomass: 2,
       growth: 0,
       activity: 1,
@@ -197,8 +198,8 @@ describe('water', () => {
   })
 
   it('asks for water in proportion to what the leaves let out', () => {
-    const s0 = createSoilState('loam', 'sunflower')
-    const asked = (transpiration: number) => stepSoil(s0, 'loam', DRY, { species: 'sunflower', biomass: 1, growth: 0, activity: 1, transpiration }, 0.05).demand
+    const s0 = createSoilState('loam', SPECIES_ROOTS.sunflower)
+    const asked = (transpiration: number) => stepSoil(s0, 'loam', DRY, { root: SPECIES_ROOTS.sunflower, biomass: 1, growth: 0, activity: 1, transpiration }, 0.05).demand
     expect(asked(0.3)).toBeGreaterThan(0)
     expect(asked(0.6)).toBeCloseTo(2 * asked(0.3), 9)
   })
@@ -211,11 +212,11 @@ describe('water', () => {
   })
 
   it('cemented pores hold less water', () => {
-    const s0 = createSoilState('loam', 'sunflower')
+    const s0 = createSoilState('loam', SPECIES_ROOTS.sunflower)
     const cementSilica = s0.cementSilica.slice()
     cementSilica[cellIndex(3, 2)] = 0.6
     const s = stepSoil({ ...s0, cementSilica }, 'loam', { ...RAIN, precipitation: 10 }, {
-      species: 'sunflower',
+      root: SPECIES_ROOTS.sunflower,
       biomass: 0.1,
       growth: 0,
       activity: 1,
@@ -228,7 +229,7 @@ describe('water', () => {
 })
 
 describe('uptake sink field', () => {
-  const plant: SoilPlant = { species: 'sunflower', biomass: 2, growth: 0.6, activity: 0.8 }
+  const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 2, growth: 0.6, activity: 0.8 }
   const centroid = (s: SoilState) => {
     let w = 0
     let z = 0
@@ -264,7 +265,7 @@ describe('uptake sink field', () => {
   })
 
   it('follows the water: roots draw from deeper, wetter soil once the topsoil dries', () => {
-    const wet = createSoilState('loam', 'sunflower')
+    const wet = createSoilState('loam', SPECIES_ROOTS.sunflower)
     const advanced = stepSoil(wet, 'loam', DRY, { ...plant, growth: 1 }, 40) // grow roots first
     const moist = stepSoil(advanced, 'loam', DRY, plant, 0.1)
     const water = advanced.water.slice()
@@ -276,7 +277,7 @@ describe('uptake sink field', () => {
   })
 
   it('is zero when the plant is not transpiring', () => {
-    const s = stepSoil(createSoilState('loam', 'oak'), 'loam', { ...DRY, light: 0 }, { ...plant, species: 'oak' }, 1)
+    const s = stepSoil(createSoilState('loam', SPECIES_ROOTS.oak), 'loam', { ...DRY, light: 0 }, { ...plant, root: SPECIES_ROOTS.oak }, 1)
     expect(sum(s.uptakeField)).toBe(0)
   })
 
@@ -357,15 +358,15 @@ describe('mineral–root interactions', () => {
 describe('purity & determinism', () => {
   it('never mutates its input', () => {
     const s0 = deepFreeze(run('volcanic', 30, () => DRY).soil)
-    const plant: SoilPlant = { species: 'sunflower', biomass: 2, growth: 0.6, activity: 0.8 }
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 2, growth: 0.6, activity: 0.8 }
     expect(() => stepSoil(s0, 'volcanic', DRY, plant, 0.3)).not.toThrow()
     expect(() => stepSoil(s0, 'volcanic', RAIN, plant, 0.3)).not.toThrow()
     expectNotMutated(s0) // typed arrays cannot be frozen: compare them byte for byte
   })
 
   it('returns arrays of its own: none of the result aliases the input or the scratch the step reuses', () => {
-    const s0 = createSoilState('volcanic', 'sunflower')
-    const plant: SoilPlant = { species: 'sunflower', biomass: 2, growth: 0.6, activity: 0.8 }
+    const s0 = createSoilState('volcanic', SPECIES_ROOTS.sunflower)
+    const plant: SoilPlant = { root: SPECIES_ROOTS.sunflower, biomass: 2, growth: 0.6, activity: 0.8 }
     const a = stepSoil(s0, 'volcanic', DRY, plant, 0.05)
     const kept = Array.from(a.uptakeField)
     const b = stepSoil(a, 'volcanic', RAIN, plant, 0.05) // reuses the same scratch buffers
@@ -428,7 +429,7 @@ describe('purity & determinism', () => {
   })
 
   it('zero days is a no-op', () => {
-    const s0 = createSoilState('loam', 'rose')
-    expect(stepSoil(s0, 'loam', DRY, { species: 'rose', biomass: 1, growth: 1, activity: 1 }, 0)).toBe(s0)
+    const s0 = createSoilState('loam', SPECIES_ROOTS.rose)
+    expect(stepSoil(s0, 'loam', DRY, { root: SPECIES_ROOTS.rose, biomass: 1, growth: 1, activity: 1 }, 0)).toBe(s0)
   })
 })

@@ -38,19 +38,19 @@ describe('what moves the pores', () => {
   it('for every species: open on a mild day, down to the leak at night, held back by dry air and by drought', () => {
     for (const s of SPECIES) {
       const { leak } = SPECIES_PHYSIOLOGY[s].stomata
-      const mild = settledStomata(s, MILD, 1)
+      const mild = settledStomata(SPECIES_PHYSIOLOGY[s], MILD, 1)
       expect(mild, s).toBeGreaterThan(0.6)
-      expect(settledStomata(s, { ...MILD, light: 0 }, 1), s).toBeCloseTo(leak, 5)
-      expect(settledStomata(s, { ...MILD, humidity: 0.15 }, 1), s).toBeLessThan(mild)
-      expect(settledStomata(s, MILD, 0.4), s).toBeLessThan(mild)
-      expect(settledStomata(s, MILD, 0.05), s).toBeCloseTo(leak, 5)
+      expect(settledStomata(SPECIES_PHYSIOLOGY[s], { ...MILD, light: 0 }, 1), s).toBeCloseTo(leak, 5)
+      expect(settledStomata(SPECIES_PHYSIOLOGY[s], { ...MILD, humidity: 0.15 }, 1), s).toBeLessThan(mild)
+      expect(settledStomata(SPECIES_PHYSIOLOGY[s], MILD, 0.4), s).toBeLessThan(mild)
+      expect(settledStomata(SPECIES_PHYSIOLOGY[s], MILD, 0.05), s).toBeCloseTo(leak, 5)
     }
   })
 
   it('settles where the target is the aperture itself', () => {
     for (const s of SPECIES) {
-      const at = settledStomata(s, AFTERNOON, 0.9)
-      expect(leafState(s, AFTERNOON, 0.9, at).target, s).toBeCloseTo(at, 4)
+      const at = settledStomata(SPECIES_PHYSIOLOGY[s], AFTERNOON, 0.9)
+      expect(leafState(SPECIES_PHYSIOLOGY[s], AFTERNOON, 0.9, at).target, s).toBeCloseTo(at, 4)
     }
   })
 })
@@ -73,11 +73,11 @@ describe('the pores take time', () => {
 
   it('a step into the light opens them part way, and they settle where settledStomata says', () => {
     for (const s of SPECIES) {
-      let pores = stepStomata(s, MILD, 1, 0.1, PLANT_STEP_DAYS)
-      const rest = settledStomata(s, MILD, 1)
+      let pores = stepStomata(SPECIES_PHYSIOLOGY[s], MILD, 1, 0.1, PLANT_STEP_DAYS)
+      const rest = settledStomata(SPECIES_PHYSIOLOGY[s], MILD, 1)
       expect(pores, s).toBeGreaterThan(0.1)
       expect(pores, s).toBeLessThan(rest)
-      for (let i = 0; i < 48; i++) pores = stepStomata(s, MILD, 1, pores, PLANT_STEP_DAYS)
+      for (let i = 0; i < 48; i++) pores = stepStomata(SPECIES_PHYSIOLOGY[s], MILD, 1, pores, PLANT_STEP_DAYS)
       expect(Math.abs(pores - rest), s).toBeLessThan(0.02)
     }
     // the bamboo's grass stomata are the quick ones, the fern's the slow ones
@@ -96,17 +96,17 @@ describe('what they let out', () => {
   })
 
   it('transpiration scales with the leaves there are, and shutting saves water', () => {
-    const open = transpiration('sunflower', AFTERNOON, 0.9, 1)
-    expect(transpiration('sunflower', AFTERNOON, 0.9, 0.25)).toBeCloseTo(open / 4, 12)
-    expect(transpiration('sunflower', AFTERNOON, 0.2, 1)).toBeLessThan(0.4 * open)
+    const open = transpiration(SPECIES_PHYSIOLOGY.sunflower, AFTERNOON, 0.9, 1)
+    expect(transpiration(SPECIES_PHYSIOLOGY.sunflower, AFTERNOON, 0.9, 0.25)).toBeCloseTo(open / 4, 12)
+    expect(transpiration(SPECIES_PHYSIOLOGY.sunflower, AFTERNOON, 0.2, 1)).toBeLessThan(0.4 * open)
   })
 
   it('leaves lose water faster than the stem can lift it on a dry afternoon, however wet the soil', () => {
     expect(leafWaterStatus(1, sunflower.xylemCapacity / 2, sunflower)).toBe(1)
     expect(leafWaterStatus(1, sunflower.xylemCapacity * 2, sunflower)).toBeCloseTo(0.5, 12)
-    const settled = settledStomata('sunflower', AFTERNOON, 1)
-    expect(leafState('sunflower', AFTERNOON, 1, settled).water).toBeLessThan(0.85)
-    expect(leafState('sunflower', MILD, 1, settledStomata('sunflower', MILD, 1)).water).toBeGreaterThan(0.95)
+    const settled = settledStomata(SPECIES_PHYSIOLOGY.sunflower, AFTERNOON, 1)
+    expect(leafState(SPECIES_PHYSIOLOGY.sunflower, AFTERNOON, 1, settled).water).toBeLessThan(0.85)
+    expect(leafState(SPECIES_PHYSIOLOGY.sunflower, MILD, 1, settledStomata(SPECIES_PHYSIOLOGY.sunflower, MILD, 1)).water).toBeGreaterThan(0.95)
   })
 })
 
@@ -126,16 +126,16 @@ describe('what shutting costs', () => {
   })
 
   it('is what limits a watered sunflower on a dry afternoon, and nobody at night', () => {
-    const f = growthFactors('sunflower', AFTERNOON, 1, 1)
+    const f = growthFactors(SPECIES_PHYSIOLOGY.sunflower, AFTERNOON, 1, 1)
     expect(f.limiting).toBe('stomatal')
     expect(f.stomatal).toBeLessThan(0.85)
     expect(f.water).toBe(1)
-    expect(growthFactors('sunflower', { ...AFTERNOON, light: 0 }, 1, 1).limiting).toBe('dark')
+    expect(growthFactors(SPECIES_PHYSIOLOGY.sunflower, { ...AFTERNOON, light: 0 }, 1, 1).limiting).toBe('dark')
   })
 
   it('open pores grow and shut ones do not, everything else the same', () => {
-    const plant = { ...createPhysiology('oak'), waterStatus: 1 }
-    const grown = (stomata: number) => stepPhysiology({ ...plant, stomata }, MILD, PLANT_STEP_DAYS).biomass - plant.biomass
+    const plant = { ...createPhysiology(SPECIES_PHYSIOLOGY.oak), waterStatus: 1 }
+    const grown = (stomata: number) => stepPhysiology(SPECIES_PHYSIOLOGY.oak, { ...plant, stomata }, MILD, PLANT_STEP_DAYS).biomass - plant.biomass
     expect(grown(0)).toBe(0)
     expect(grown(0.3)).toBeGreaterThan(0)
     expect(grown(0.9)).toBeGreaterThan(grown(0.3))
@@ -174,8 +174,8 @@ describe('through the plant step', () => {
 
   it('leaves its input alone', () => {
     const weather = deepFreeze({ ...AFTERNOON })
-    const plant = deepFreeze(createPhysiology('rose'))
-    const next = stepPhysiology(plant, weather, PLANT_STEP_DAYS)
+    const plant = deepFreeze(createPhysiology(SPECIES_PHYSIOLOGY.rose))
+    const next = stepPhysiology(SPECIES_PHYSIOLOGY.rose, plant, weather, PLANT_STEP_DAYS)
     expect(next.stomata).not.toBe(plant.stomata)
     const snapshot = deepFreeze(start(AFTERNOON, 3))
     stepPlant(snapshot)
