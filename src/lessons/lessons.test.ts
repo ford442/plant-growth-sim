@@ -1,6 +1,6 @@
 /**
  * Every lesson can be finished. Each one is prepared and then, step by step, "done for you" and
- * run on the shared clock at one simulated day per second; its `waitFor` has to come true within
+ * run on the shared clock at the speed the lesson sets; its `waitFor` has to come true within
  * the step's `timeoutDays`. A retune that breaks a lesson fails here.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -13,19 +13,21 @@ import { tickSimulations } from '../stores/clockDriver'
 import { useLessonStore } from '../stores/lessonStore'
 import { useLyticStore } from '../stores/lyticStore'
 import { useModeStore } from '../stores/modeStore'
+import { useSimStore } from '../stores/simStore'
 import { useTimeStore } from '../stores/timeStore'
 import { MODES } from '../modes/registry'
 import type { Lesson } from './types'
 
-const FRAME = 0.1 // the longest frame the clocks accept: 0.1 day at 1 d/s
+const FRAME = 0.1 // the longest frame the clocks accept, seconds
 
 const all = [...PLANT_LESSON_LIST, ...GEM_LESSON_LIST, ...PARASITE_LESSON_LIST]
 
-/** Run the clock as the page would until `waitFor` is true, or `days` have passed. */
+/** Run the clock as the page would until `waitFor` is true, or `days` simulated days have passed at the speed that is set. */
 function run(lesson: Lesson, days: number): number | null {
-  for (let frame = 0; frame <= Math.ceil(days / FRAME); frame++) {
+  const perFrame = FRAME * useTimeStore.getState().speed
+  for (let frame = 0; frame <= Math.ceil(days / perFrame); frame++) {
     useLessonStore.getState().poll()
-    if (useLessonStore.getState().done) return frame * FRAME
+    if (useLessonStore.getState().done) return frame * perFrame
     if (useTimeStore.getState().isPlaying) tickSimulations(FRAME)
     if (lesson.mode === 'parasite') useLyticStore.getState().setActive(useModeStore.getState().scales.parasite === 'sandbox')
   }
@@ -70,6 +72,25 @@ describe('the lessons', () => {
       useLessonStore.getState().doIt()
       expect(run(lesson, lesson.steps[i].timeoutDays!), `step ${i + 1}`).not.toBeNull()
     }
+  })
+
+  it('takes one plant brought back for an undo, however many were felled', () => {
+    const lesson = PLANT_LESSONS.gardener
+    useLessonStore.getState().start(lesson)
+    const { plot, removePlant, undo } = useSimStore.getState()
+    for (const p of plot.slice(1, 3)) removePlant(p.id)
+    const step = lesson.steps.findIndex((s) => s.highlight?.includes('tool-undo'))
+    const done = () => {
+      useLessonStore.getState().poll()
+      return useLessonStore.getState().done
+    }
+    useLessonStore.getState().go(step)
+    expect(done()).toBe(false)
+    useLessonStore.getState().doIt()
+    expect(done()).toBe(true)
+    expect(useSimStore.getState().plot).toHaveLength(plot.length - 1)
+    undo()
+    expect(useSimStore.getState().plot).toHaveLength(plot.length)
   })
 
   it('only name scales their mode has', async () => {

@@ -49,9 +49,7 @@ export function water({ x, z }: Spot, stroke: number, pours = 1): void {
 
 export function undoLast(): void {
   const { undoable, undo } = useSimStore.getState()
-  if (!undoable) return
-  undo()
-  say(t.undone(dayOf(undoable.step)))
+  if (undoable) undo((step) => say(t.undone(dayOf(step))))
 }
 
 /** The whole simulated day a step falls in, as the readouts count them. */

@@ -115,6 +115,20 @@ export function listenToPointer(get: () => RootState, controls: Controls | null,
     const { aim } = tools()
     if (next.pours > 0 && aim?.spot) water(aim.spot, can.stroke, next.pours)
   })
+  /** Another tool is taken up. A press begun with the last one does nothing more, and the view stays put until it is over. */
+  const onTool = () => {
+    if (gesture.state === 'still' || gesture.state === 'held') {
+      clearTimeout(timer)
+      can = null
+      tools().setPouring(false)
+      gesture.hold()
+      orbit(false)
+    }
+    if (last && tools().aim) tools().setAim(aimAt(last))
+  }
+  const watchTool = useToolStore.subscribe((s, was) => {
+    if (s.tool !== was.tool) onTool()
+  })
   /** The hand comes off: whatever it held is let go. */
   const release = () => {
     clearTimeout(timer)
@@ -197,6 +211,7 @@ export function listenToPointer(get: () => RootState, controls: Controls | null,
     window.removeEventListener('blur', onBlur)
     pourWithTheClock()
     watchCursor()
+    watchTool()
     el.style.cursor = ''
     release()
     tools().setAim(null)

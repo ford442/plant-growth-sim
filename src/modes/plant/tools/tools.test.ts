@@ -130,6 +130,30 @@ describe('picking a plant', () => {
   })
 })
 
+describe('picking in a bed', () => {
+  it('only ever names a plant the ray really meets', () => {
+    // one plant that fills the view, and five more behind and beside it at scales that do not divide evenly
+    const places = [[0, 1.2, 2.753959558892947], [-3.2, -1.6, 0.11600340360586785], [2.6, 1, 0.267137347100434], [-2.4, 1.6, 0.29181673802862124], [3.4, -1.8, 0.08700255424092125], [0.2, -2.2, 0.2719477073916152]]
+    const plant = getMorphedPlant('sunflower', 2, 1000)
+    plant.setMorph(0)
+    const bed = places.map(([x, z, scale], i): Standing => ({ id: `p${i}`, x, z, yaw: i, scale, leafy: true, plant }))
+    const eye: Vec3 = [0, 7.5, 13]
+    let hits = 0
+    for (let i = -30; i <= 30; i++) {
+      for (let j = 0; j <= 60; j++) {
+        const to = [i * 0.02, j * 0.02 - 7.5, 1.2 - 13]
+        const l = Math.hypot(...to)
+        const d: Vec3 = [to[0] / l, to[1] / l, to[2] / l]
+        const found = pickPlant(eye, d, bed, 4e-3)
+        if (found === null) continue
+        hits++
+        expect(pickPlant(eye, d, bed.filter((s) => s.id === found), 4e-3), `ray ${i}, ${j} names ${found}`).toBe(found)
+      }
+    }
+    expect(hits).toBeGreaterThan(100)
+  })
+})
+
 describe('the ground', () => {
   it('is where a ray from above comes down', () => {
     expect(groundUnder([0, 5, 5], [0, -Math.SQRT1_2, -Math.SQRT1_2])!.z).toBeCloseTo(0)

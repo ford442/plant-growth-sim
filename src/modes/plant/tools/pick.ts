@@ -77,7 +77,8 @@ export function pickPlant(origin: Vec3, direction: Vec3, bed: readonly Standing[
     const { clusters, clusterBounds, segmentPose: p, leafPose: l } = plant
     const pad = slop * Math.hypot(...o)
     const blade = foliageScale(plant.top) * LEAF_LENGTH
-    let nearest = best / scale
+    const limit = best / scale
+    let nearest = limit
     for (let k = 0; k < clusters.count; k++) {
       if (enters(o, d, clusterBounds, k * 6, pad) >= nearest) continue
       for (let i = clusters.segmentStart[k]; i < clusters.segmentStart[k + 1]; i++) {
@@ -94,7 +95,8 @@ export function pickPlant(origin: Vec3, direction: Vec3, bed: readonly Standing[
         if (t < nearest) nearest = t
       }
     }
-    if (nearest * scale < best) {
+    // (not `nearest * scale < best`: with nothing hit, rounding alone can make that true)
+    if (nearest < limit) {
       best = nearest * scale
       found = id
     }

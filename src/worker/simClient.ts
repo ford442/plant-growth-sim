@@ -57,6 +57,10 @@ export class SimClient implements PlantRemote {
   private base: PlantRun | null = null
   private pending: { seq: number; event: PlantEvent }[] = []
   private seq = 0
+  /** Undos the worker has not answered, oldest first. */
+  private undos: { seq: number; done?: ((step: number) => void) | undefined }[] = []
+  /** What the worker would have taken back as of its last frame. */
+  private top: UndoTop | null = null
   private inbox: FrameMessage[] = []
   private spent: ArrayBuffer[] = []
   private readonly shared: Float64Array[] | null
@@ -112,10 +116,16 @@ export class SimClient implements PlantRemote {
   }
 
   /** Only the worker has the session of back then, so this shows when it answers. */
-  undo(): boolean {
+  undo(done?: (step: number) => void): boolean {
     if (this.state !== 'running' || !this.base) return false
-    this.post({ type: 'undo', epoch: this.epoch, seq: ++this.seq })
+    const seq = ++this.seq
+    this.undos.push({ seq, done })
+    this.post({ type: 'undo', epoch: this.epoch, seq })
     return true
+  }
+
+  get undoing(): boolean {
+    return this.undos.length > 0
   }
 
   load(run: PlantRun): void {
@@ -123,6 +133,8 @@ export class SimClient implements PlantRemote {
     this.epoch++
     this.base = run
     this.pending = []
+    this.undos = []
+    this.top = null
     this.saved = null
     this.asked = ''
     this.options.onUndo(null)
@@ -234,6 +246,12 @@ export class SimClient implements PlantRemote {
         changed ||= next !== this.base
         this.base = next
         this.settle(m.ack)
+        // every input and undo has a frame of its own, so the frame before told what this one took back
+        if (this.undos.length > 0 && this.undos[0].seq <= m.ack) {
+          const { done } = this.undos.shift()!
+          if (this.top) done?.(this.top.step)
+        }
+        this.top = m.undo
         this.options.onUndo(m.undo)
       }
       if (data instanceof ArrayBuffer) this.spent.push(data)

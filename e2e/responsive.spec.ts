@@ -171,11 +171,13 @@ test('the garden tools by touch: a tap acts, a long press shows, one finger stil
     finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }] })
 
   // one finger turns the view, and sows nothing
+  await waitForIdle(page)
   const before = await capture(page)
   await touch('touchStart')
   for (const dx of [20, 50, 90]) await touch('touchMove', dx)
   await touch('touchEnd')
-  await expect.poll(async () => (await capture(page)).equals(before), { message: 'the view did not turn' }).toBe(false)
+  await waitForIdle(page)
+  expect((await capture(page)).equals(before), 'the view did not turn').toBe(false)
   await expect(plants).toHaveCount(6)
 
   // a long press says what a tap would do, and does nothing
