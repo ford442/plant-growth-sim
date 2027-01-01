@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { stepTierLadder } from '../rendering/lod/adaptiveLod'
-import { DEFAULT_QUALITY, QUALITY_TARGET_FPS, QUALITY_TIERS, qualityFromSearch, type QualityTier } from '../rendering/quality'
+import { DEFAULT_QUALITY, QUALITY_TARGET_FPS, QUALITY_TIERS, governedTiers, qualityFromSearch, type QualityTier } from '../rendering/quality'
 
 /**
  * Times a tier may be stepped down from before the governor stops going back up to it. A
@@ -14,6 +14,9 @@ export interface QualityState {
   quality: QualityTier
   /** The governor moves the tier; off when `?quality=` pins one. */
   auto: boolean
+  /** `ultra` was asked for. The governor then starts there, and may still step down from it. */
+  ultra: boolean
+  setUltra: (on: boolean) => void
   /** Evidence carried between samples (`stepTierLadder`). */
   lowSeconds: number
   highSeconds: number
@@ -28,13 +31,15 @@ const pinned = typeof window === 'undefined' ? null : qualityFromSearch(window.l
 export const useQualityStore = create<QualityState>((set, get) => ({
   quality: pinned ?? DEFAULT_QUALITY,
   auto: pinned === null,
+  ultra: pinned === 'ultra',
+  setUltra: (ultra) => set({ ultra, quality: ultra ? 'ultra' : 'high', lowSeconds: 0, highSeconds: 0, drops: {} }),
   lowSeconds: 0,
   highSeconds: 0,
   drops: {},
   sample: (fps) => {
-    const { auto, quality, lowSeconds, highSeconds, drops } = get()
+    const { auto, ultra, quality, lowSeconds, highSeconds, drops } = get()
     if (!auto) return
-    const step = stepTierLadder(QUALITY_TIERS, { tier: quality, fps, targetFps: QUALITY_TARGET_FPS, lowSeconds, highSeconds })
+    const step = stepTierLadder(governedTiers(ultra), { tier: quality, fps, targetFps: QUALITY_TARGET_FPS, lowSeconds, highSeconds })
     const counters = { lowSeconds: step.lowSeconds, highSeconds: step.highSeconds }
     const next = step.nextTier
     if (!next) set(counters)

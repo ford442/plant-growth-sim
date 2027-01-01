@@ -47,13 +47,13 @@ rendererFactory({backend, capability})        (R3F `gl` factory; Canvas is re-ke
         │
 RendererLifecycle                reports describeRenderer(gl) → 'webgl' | 'webgpu' | 'webgl2-nodes'
         │
-useLeafNodeMaterial()            if describeRenderer !== 'webgl': import('./tsl/leafNodeMaterial')
-                                 else / on failure: null → PlantViewer draws meshStandardMaterial
+useLeafMaterial()                the classic leaf (leafMaterial.ts) at once;
+                                 if describeRenderer !== 'webgl': import('./tsl/leafNodeMaterial') replaces it
 ```
 
 Files: `src/rendering/{probeGraphicsCapability,createRenderer,rendererPreference,RendererLifecycle}`,
 `src/stores/rendererStore.ts`, `src/components/RendererPanel.tsx`,
-`src/modes/plant/drawing/{leafAppearance,useLeafNodeMaterial}.ts`, `src/modes/plant/drawing/tsl/leafNodeMaterial.ts`.
+`src/modes/plant/drawing/{leafAppearance,leafMaterial,useLeafMaterial}.ts`, `src/modes/plant/drawing/tsl/leafNodeMaterial.ts`.
 
 `ActiveRenderer` is what is *really* running, which can differ from what was
 asked for: `webgl` (classic), `webgpu` (native device), `webgl2-nodes`
@@ -74,6 +74,10 @@ flutter from those UVs, so any blade mesh must keep that layout).
 | Translucency | `thicknessColorNode` = leaf colour pushed yellow-green, scaled by hydration |
 | Wetness | roughness 0.7 → 0.16 and ~22 % darker as it rises |
 | Wind flutter | `positionNode`: tip-weighted, per-leaf phase from `hash(instanceIndex)`, along the leaf normal |
+
+The classic leaf draws the same from the same numbers (`LEAF_LOOK`, `leafAppearance()`), all but the
+flutter, so the two renderers differ in the transmitted light only: an approximation of its own in
+`leafMaterial.ts`, for the directional light alone.
 
 Autumn is per leaf: the material mixes in the instance attributes `leafSeason` (pigment, cover)
 and `leafTone` that `PlantLayers` writes, the same two the classic leaf reads (`leafMaterial.ts`).

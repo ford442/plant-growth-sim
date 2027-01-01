@@ -6,7 +6,7 @@
  */
 import type { LabHook } from './labHookTypes'
 import { capturePng } from './rendering/capture'
-import { frameStats, renderIdle } from './rendering/frameStats'
+import { environmentName, frameStats, renderIdle } from './rendering/frameStats'
 import { motion } from './rendering/motion'
 import { tickSimulations } from './stores/clockDriver'
 import { useRendererStore } from './stores/rendererStore'
@@ -21,6 +21,7 @@ const lab: LabHook = {
   depth: () => useRendererStore.getState().depth,
   frames: () => frameStats.frames,
   idle: renderIdle,
+  environment: environmentName,
   run: (seconds) => {
     const { speed } = useTimeStore.getState()
     useTimeStore.setState({ isPlaying: true, speed: 1 })

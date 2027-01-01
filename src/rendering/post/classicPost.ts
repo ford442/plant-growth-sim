@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
+import { MSAA_SAMPLES } from '../createRenderer'
 import type { PostSettings } from './settings'
 import { AO_BLUR_FRAGMENT, AO_FRAGMENT, BLOOM_DOWN_FRAGMENT, BLOOM_SOURCE_FRAGMENT, BLOOM_UP_FRAGMENT, COMPOSITE_FRAGMENT, FULLSCREEN_VERTEX } from './shaders'
 
@@ -50,7 +51,7 @@ export class ClassicPost {
   ) {
     const context = gl.getContext()
     this.scene = new THREE.WebGLRenderTarget(1, 1, {
-      samples: context.getContextAttributes()?.antialias ? Math.min(4, gl.capabilities.maxSamples) : 0,
+      samples: Math.min(MSAA_SAMPLES, gl.capabilities.maxSamples),
       colorSpace: THREE.SRGBColorSpace,
       // plain bytes: the materials write encoded colour, and the GPU must not encode it again
       internalFormat: 'RGBA8',

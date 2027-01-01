@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
 import { useAdaptiveLod } from '../../rendering/lod/useAdaptiveLod'
@@ -14,8 +14,8 @@ import type { ViewScale } from '../../simulation/scales'
 import { GardenView } from './garden/GardenView'
 import { BedView } from './drawing/BedView'
 import { CellularView } from './CellularView'
-import { LeafView } from './LeafView'
 import { getMorphedPlant } from './drawing/MorphedPlant'
+import { GroundLayer } from './drawing/GroundLayer'
 import { PlantCameraRig } from './drawing/PlantCameraRig'
 import { HERO_DETAIL, createView, readView, type PlantLayers } from './drawing/PlantLayers'
 import { PlantMeshes } from './drawing/PlantMeshes'
@@ -29,10 +29,13 @@ import { WILT, plantColors, woodState } from './drawing/plantColors'
 import { PLANT_LOD } from './drawing/plantLod'
 import { plantSun } from './drawing/plantSun'
 import { plantSceneBounds } from './drawing/sceneBounds'
-import { useLeafNodeMaterial } from './drawing/useLeafNodeMaterial'
+import { useLeafMaterial } from './drawing/useLeafMaterial'
 import { useViewedRecord, viewedPhenologyNow, viewedProgressNow, viewedRecordNow } from './drawing/viewedHistory'
 import { SoilView } from './soil/SoilView'
 import type { SoilOverlay } from './soil/palette'
+
+/** A chunk of its own, fetched when the view is opened: the first load has no room to spare (`e2e/network.spec.ts`). */
+const LeafView = lazy(() => import('./LeafView').then((module) => ({ default: module.LeafView })))
 
 interface Props {
   scale: ViewScale
@@ -117,23 +120,17 @@ function ArchitectureView({ ground = true }: { ground?: boolean }) {
   const wilted = waterStatus < WILT
   const colors = useMemo(() => plantColors(def, wilted ? 0 : 1, wood), [def, wilted, wood])
 
-  // TSL leaf (WebGPURenderer only, see docs/design/webgpu-tsl.md). It does its own
-  // water-stress tint continuously, so it takes the species colour, not `colors.leaf`.
-  const nodeLeaf = useLeafNodeMaterial(colors.healthyLeaf)
+  // it does its own water-stress tint continuously, so it takes the species colour, not `colors.leaf`
+  const leaf = useLeafMaterial(colors.healthyLeaf)
 
   return (
     <>
       <group ref={group}>
-        <PlantMeshes plant={plant} detail={HERO_DETAIL} colors={colors} leafMaterial={nodeLeaf?.material} onLayers={keepLayers} />
+        <PlantMeshes plant={plant} detail={HERO_DETAIL} colors={colors} leafMaterial={leaf.material} onLayers={keepLayers} />
       </group>
       {ground && <LeafLitter plant={plant} owner={`${species}:${seed}:${viewed?.day ?? 'live'}`} onLitter={keepLitter} />}
-      {/* ground disk (left out over the soil slice, which it would hide) */}
-      {ground && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <circleGeometry args={[3.5, 48]} />
-          <meshStandardMaterial color="#1a2a1a" roughness={0.95} />
-        </mesh>
-      )}
+      {/* (left out over the soil slice, which it would hide) */}
+      {ground && <GroundLayer aroundFocus />}
       {ground && <RainLayer radius={plantRadius} />}
     </>
   )
@@ -161,7 +158,11 @@ export function PlantViewer({ scale, soilOverlay = 'moisture', soilFlow = true }
       {scale === 'macro' && <BedView />}
       {scale === 'garden' && <GardenView />}
       {scale === 'architecture' && <ArchitectureView />}
-      {scale === 'leaf' && <LeafView />}
+      {scale === 'leaf' && (
+        <Suspense fallback={null}>
+          <LeafView />
+        </Suspense>
+      )}
       {scale === 'cellular' && <CellularView />}
       {scale === 'roots' && <RootsView overlay={soilOverlay} flow={soilFlow} />}
     </group>

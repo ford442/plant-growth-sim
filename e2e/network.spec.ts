@@ -39,6 +39,8 @@ test('a plant-only load requests the entry, the vendor chunks, the sim worker, t
   for (const extra of ['icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest']) requested.delete(extra)
   expect([...requested].sort()).toEqual([
     '/',
+    // the textured ground under the plants, which the first load has no room for
+    'assets/Ground.js',
     // the growth charts, after the first paint
     'assets/GrowthPanel.js',
     'assets/index.css',

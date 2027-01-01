@@ -1,6 +1,10 @@
 /** Which cells of the shared soil can be seen, and what colour they are (pure; `SoilBlock.tsx` draws them). */
+import { Color } from 'three'
 import { rampColor } from '../../../simulation/color'
 import type { GardenOverlay } from '../../../simulation/ecosystem/overlay'
+import { hash01 } from '../../../simulation/LSystem'
+import type { SoilProfileId } from '../../../simulation/SoilField'
+import { WET_SOIL, soilAt, soilWetness } from '../drawing/soilLook'
 import type { SoilGrid } from '../../../simulation/ecosystem/soilKernel'
 import { GARDEN_WIDTH } from '../../../simulation/ecosystem/volume'
 import { OVERLAYS, SAFE_STOPS, type OverlayDef, type SoilOverlay } from '../soil/palette'
@@ -25,15 +29,16 @@ export const maxExposed = ({ nx, nz, nk }: SoilGrid) => nx * nz + 2 * (nx + nz) 
 /**
  * The cells of the block that show, when everything in front of row `keep` is cut away: the top,
  * the back, the two ends and the section. (Its underside is never in view.) Indices in kernel order.
+ * Without `top`, the faces alone: something else covers them.
  */
-export function exposedCells({ nx, nz, nk }: SoilGrid, keep: number): Uint32Array {
+export function exposedCells({ nx, nz, nk }: SoilGrid, keep: number, top = true): Uint32Array {
   const rows = Math.max(1, Math.min(nz, Math.round(keep)))
   const out = new Uint32Array(maxExposed({ nx, nz, nk }))
   let n = 0
   for (let k = 0; k < nk; k++) {
     for (let z = 0; z < rows; z++) {
       for (let x = 0; x < nx; x++) {
-        if (k === 0 || x === 0 || x === nx - 1 || z === 0 || z === rows - 1) out[n++] = (k * nz + z) * nx + x
+        if ((top && k === 0) || x === 0 || x === nx - 1 || z === 0 || z === rows - 1) out[n++] = (k * nz + z) * nx + x
       }
     }
   }
@@ -45,6 +50,22 @@ const SAFE_AS: Record<GardenOverlay, SoilOverlay> = { water: 'moisture', uptake:
 
 export const gardenStops = (overlay: GardenOverlay, safe: boolean): [number, string][] =>
   safe ? SAFE_STOPS[SAFE_AS[overlay]] : GARDEN_OVERLAYS[overlay].stops
+
+/** How much two neighbouring cells of bare soil differ in brightness. */
+const MOTTLE = 0.3
+
+/** Bare soil in linear RGB, into `out` at `at`: `depth` metres down with `water` (share of the pores) in it. */
+export function writeSoilColor(profile: SoilProfileId, depth: number, water: number, cell: number, out: Float32Array, at: number): void {
+  const key = `${profile}:${depth.toFixed(3)}`
+  let dry = soils.get(key)
+  if (!dry) {
+    const c = new Color(soilAt(profile, depth))
+    soils.set(key, (dry = [c.r, c.g, c.b]))
+  }
+  const lit = (1 - (1 - WET_SOIL) * soilWetness(water)) * (1 + MOTTLE * (hash01(cell) - 0.5))
+  for (let k = 0; k < 3; k++) out[at + k] = dry[k] * lit
+}
+const soils = new Map<string, [number, number, number]>()
 
 const ramps = new Map<string, Uint8Array>()
 

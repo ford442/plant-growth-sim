@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GARDEN_GRID } from '../../../simulation/ecosystem/soilKernel'
-import { exposedCells, GARDEN_OVERLAY_IDS, maxExposed, overlayRamp } from './soilVoxels'
+import { exposedCells, GARDEN_OVERLAY_IDS, maxExposed, overlayRamp, writeSoilColor } from './soilVoxels'
 
 describe('the soil block', () => {
   const grid = { nx: 8, nz: 6, nk: 4 }
@@ -19,6 +19,23 @@ describe('the soil block', () => {
     expect(Math.max(...cells.map((c) => c.z))).toBe(2)
     expect(cells.filter((c) => c.z === 2)).toHaveLength(8 * 4) // the cut face, all of it
     expect([...exposedCells(grid, 0)].map(at).every((c) => c.z === 0)).toBe(true) // never cut to nothing
+  })
+
+  it('leaves the top to the ground when no overlay is picked, but not the faces', () => {
+    const faces = [...exposedCells(grid, 3, false)]
+    expect(faces).toEqual([...exposedCells(grid, 3)].filter((i) => at(i).k > 0 || at(i).x % 7 === 0 || at(i).z % 2 === 0))
+    expect(faces.map(at).filter((c) => c.z === 2)).toHaveLength(8 * 4)
+  })
+
+  it('draws bare soil darker where it is wet, and as rock far down', () => {
+    const out = new Float32Array(9)
+    writeSoilColor('loam', 0.1, 0.1, 5, out, 0)
+    writeSoilColor('loam', 0.1, 0.9, 5, out, 3)
+    writeSoilColor('loam', 2.3, 0.1, 5, out, 6)
+    for (let k = 0; k < 3; k++) {
+      expect(out[3 + k]).toBeLessThan(0.6 * out[k])
+      expect(out[6 + k]).toBeGreaterThan(out[k])
+    }
   })
 
   it('is a small part of the volume', () => {

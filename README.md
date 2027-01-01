@@ -61,7 +61,7 @@ The C++ soil kernel is optional. Without it the JavaScript kernel is used, with 
 npm run build:wasm   # needs emsdk, version in native/emsdk-version.txt
 ```
 
-Address switches: `?renderer=webgpu`, `?quality=low|medium|high` (pins render quality, which otherwise follows the frame rate), `?lod=low|medium|high|ultra`, `?debug=1` (frame statistics), `?fresh` (a new session), `?lesson=<id>` (open on a lesson). A paused scene stops rendering until you touch it.
+Address switches: `?renderer=webgpu`, `?quality=low|medium|high|ultra` (pins render quality, which otherwise follows the frame rate), `?lod=low|medium|high|ultra`, `?debug=1` (frame statistics), `?fresh` (a new session), `?lesson=<id>` (open on a lesson). A paused scene stops rendering until you touch it.
 
 ## How it is built
 

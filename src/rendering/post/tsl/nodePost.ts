@@ -66,9 +66,22 @@ export function createNodePost(gl: THREE.WebGLRenderer, settings: PostSettings):
     built = { scene, camera }
   }
 
+  /**
+   * The frames drawn before this took over went through a multisampled target of three's own, which
+   * it would keep for good: with the pass there is to be one, the pass's. (It makes it again if it
+   * ever needs it.)
+   */
+  const dropOwnTarget = () => {
+    const own = renderer as unknown as { _canvasTarget?: object; _frameBufferTargets?: Map<object, { dispose: () => void }> }
+    if (own._canvasTarget) own._frameBufferTargets?.get(own._canvasTarget)?.dispose()
+  }
+
   return {
     render: (_, scene, camera) => {
-      if (built?.scene !== scene || built.camera !== camera) build(scene, camera)
+      if (built?.scene !== scene || built.camera !== camera) {
+        dropOwnTarget()
+        build(scene, camera)
+      }
       follow()
       pipeline!.render()
     },

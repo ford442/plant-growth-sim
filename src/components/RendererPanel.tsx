@@ -1,5 +1,6 @@
 import type { ActiveRenderer, RendererBackend } from '../rendering'
 import { useModeStore } from '../stores/modeStore'
+import { useQualityStore } from '../stores/qualityStore'
 import { useRendererStore } from '../stores/rendererStore'
 import { useSimStatusStore, type SimStatus } from '../stores/simStatusStore'
 import { m } from '../i18n'
@@ -30,6 +31,8 @@ export function RendererPanel() {
   const setPreference = useRendererStore((s) => s.setPreference)
   const mode = useModeStore((s) => s.mode)
   const sim = useSimStatusStore()
+  const ultra = useQualityStore((s) => s.ultra)
+  const setUltra = useQualityStore((s) => s.setUltra)
 
   return (
     <div className="panel renderer-panel">
@@ -57,6 +60,10 @@ export function RendererPanel() {
       <p className="small muted" data-testid="renderer-status" data-active={active ?? ''}>
         {statusLine(active, preference)}
       </p>
+      <label className="soil-toggle">
+        <input type="checkbox" checked={ultra} onChange={(e) => setUltra(e.target.checked)} />
+        {m.renderer.ultra}
+      </label>
       <p className="small muted" data-testid="sim-status" data-where={sim.where} data-soil={sim.soil}>
         {simLine(sim)}
       </p>

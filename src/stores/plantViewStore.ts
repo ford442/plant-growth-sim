@@ -15,9 +15,9 @@ export interface PlantViewState {
   /** Animated water particles (soil → root → stem). */
   soilFlow: boolean
   setSoilFlow: (on: boolean) => void
-  /** What the garden view's voxels show, and how much of the block's front is cut away, 0–1. */
-  gardenOverlay: GardenOverlay
-  setGardenOverlay: (o: GardenOverlay) => void
+  /** What the garden view's voxels show (`none`: the ground as it looks), and how much of the block's front is cut away, 0–1. */
+  gardenOverlay: GardenOverlay | 'none'
+  setGardenOverlay: (o: GardenOverlay | 'none') => void
   gardenCut: number
   setGardenCut: (cut: number) => void
   /**
@@ -40,7 +40,7 @@ export const usePlantViewStore = create<PlantViewState>((set) => ({
   setSoilOverlay: (soilOverlay) => set({ soilOverlay }),
   soilFlow: true,
   setSoilFlow: (soilFlow) => set({ soilFlow }),
-  gardenOverlay: 'water',
+  gardenOverlay: 'none',
   setGardenOverlay: (gardenOverlay) => set({ gardenOverlay }),
   gardenCut: 0,
   setGardenCut: (gardenCut) => set({ gardenCut }),

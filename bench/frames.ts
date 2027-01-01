@@ -30,11 +30,16 @@ const VIEWS: View[] = [
 ]
 
 const VARIANTS = [
-  { name: 'before', query: 'depth=log&post=off' },
+  { name: 'before', query: 'depth=log&post=off&msaa=canvas' },
   { name: 'after', query: '' },
 ]
-/** Plants that receive shadows (`?shadows=plants`) are not the default: only these views, only at `high`. */
-const SHADOWS = { name: 'plants receive shadows', query: 'shadows=plants', views: ['plant/macro', 'plant/garden', 'plant/architecture', 'plant/garden, 32 plants'] }
+/** Questions about one choice, asked at `high` of a few views only. */
+const CHOICES = [
+  // (`ultra` has them; the other tiers only with this switch)
+  { name: 'plants receive shadows', query: 'shadows=plants', views: ['plant/macro', 'plant/garden', 'plant/architecture', 'plant/garden, 32 plants'] },
+  // the canvas's own multisampled buffer as well as the post pass's (roots have no pass, so there it is that one or ours)
+  { name: 'the canvas is multisampled too', query: 'msaa=canvas', views: ['plant/garden', 'plant/architecture', 'plant/roots', 'gem/formation'] },
+]
 
 /** Days of growth before anything is timed, and seconds a mode's own simulation gets once it is open. */
 const GROWN = 60
@@ -115,7 +120,7 @@ async function main() {
   }
 
   for (const { name, query } of VARIANTS) await time(name, query, views, QUALITY_TIERS)
-  await time(SHADOWS.name, SHADOWS.query, views.filter((v) => SHADOWS.views.includes(v.name)), ['high'])
+  for (const { name, query, views: only } of CHOICES) await time(name, query, views.filter((v) => only.includes(v.name)), ['high'])
 
   const { gpu, size, timer } = machine!
   print(`GPU: ${gpu}`)
@@ -130,12 +135,13 @@ async function main() {
     const high = at('high', 'after')!
     print(`| ${name} | ${QUALITY_TIERS.map((t) => `${cost(at(t, 'before'))} | ${cost(at(t, 'after'))}`).join(' | ')} | ${high.calls} | ${high.triangles.toLocaleString('en')} |`)
   }
-  const shaded = views.filter((v) => SHADOWS.views.includes(v.name))
-  if (shaded.length) {
+  for (const choice of CHOICES) {
+    const asked = views.filter((v) => choice.views.includes(v.name))
+    if (asked.length === 0) continue
     print()
-    print('| at `high` | plants do not receive shadows | plants do |')
+    print(`| at \`high\` | as it is | ${choice.name} |`)
     print('| --- | -: | -: |')
-    for (const { name } of shaded) print(`| ${name} | ${cost(results.get(key(name, 'high', 'after')))} | ${cost(results.get(key(name, 'high', SHADOWS.name)))} |`)
+    for (const { name } of asked) print(`| ${name} | ${cost(results.get(key(name, 'high', 'after')))} | ${cost(results.get(key(name, 'high', choice.name)))} |`)
   }
   document.title = 'done: frame cost'
 }

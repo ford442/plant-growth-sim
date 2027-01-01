@@ -114,24 +114,28 @@ function SoilControls() {
   const setOverlay = usePlantViewStore((s) => s.setGardenOverlay)
   const cut = usePlantViewStore((s) => s.gardenCut)
   const setCut = usePlantViewStore((s) => s.setGardenCut)
-  const o = GARDEN_OVERLAYS[overlay]
+  const o = overlay === 'none' ? null : GARDEN_OVERLAYS[overlay]
   const colourSafe = useDisplayStore((s) => s.colourSafe)
   return (
     <div className="soil-overlay">
       <div className="soil-chips" role="group" aria-label={m.garden.soilShows}>
-        {GARDEN_OVERLAY_IDS.map((id) => (
+        {(['none', ...GARDEN_OVERLAY_IDS] as const).map((id) => (
           <button key={id} className={`soil-chip small ${id === overlay ? 'active' : ''}`} aria-pressed={id === overlay} onClick={() => setOverlay(id)}>
-            {GARDEN_OVERLAYS[id].label}
+            {id === 'none' ? m.garden.noOverlay : GARDEN_OVERLAYS[id].label}
           </button>
         ))}
       </div>
-      <div className="soil-ramp" style={{ background: `linear-gradient(90deg, ${gardenStops(overlay, colourSafe).map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})` }} />
-      <div className="soil-ramp-ticks">
-        {o.ticks.map((t, i) => (
-          <span key={i}>{t}</span>
-        ))}
-      </div>
-      <p className="tissue-note">{o.hint}</p>
+      {o && overlay !== 'none' && (
+        <>
+          <div className="soil-ramp" style={{ background: `linear-gradient(90deg, ${gardenStops(overlay, colourSafe).map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ')})` }} />
+          <div className="soil-ramp-ticks">
+            {o.ticks.map((t, i) => (
+              <span key={i}>{t}</span>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="tissue-note">{o ? o.hint : m.garden.noOverlayHint}</p>
       <div className="control">
         <label>
           <span>{m.garden.cut}</span>

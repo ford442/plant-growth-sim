@@ -45,8 +45,12 @@ export interface RendererOptions {
  * The one flag missing is the kind of depth buffer, which depends on the device: `depthBuffer.ts`.
  */
 export const CONTEXT_FLAGS = {
-  /** MSAA on the default framebuffer: branches and leaf edges alias badly without it. */
-  antialias: true,
+  /**
+   * No MSAA on the canvas: every frame is drawn into the app's own multisampled buffer
+   * ({@link MSAA_SAMPLES}) and resolved from there (`post/`), so there is one such buffer whether
+   * or not a post pass runs. `?msaa=canvas` puts it back on the canvas ({@link canvasMsaa}).
+   */
+  antialias: false,
   /** Opaque canvas. Each mode paints its own `<color attach="background">`, and no mode composites over the page. */
   alpha: false,
   powerPreference: 'high-performance',
@@ -56,6 +60,15 @@ export const CONTEXT_FLAGS = {
   /** Off until something needs a stencil (e.g. a clip plane or section cap); saves memory and a clear. */
   stencil: false,
 } as const
+
+/** Samples per pixel the scene is drawn with, on either renderer: branches and leaf edges alias badly without. */
+export const MSAA_SAMPLES = 4
+
+/**
+ * `?msaa=canvas`: a multisampled canvas, as it was before (and a second such buffer in the post
+ * pass). The frame bench's "before"; only the classic renderer has it.
+ */
+export const canvasMsaa = (search: string): boolean => new URLSearchParams(search).get('msaa') === 'canvas'
 
 /**
  * Output pipeline, chosen rather than inherited (R3F would pick ACES filmic).
@@ -108,7 +121,7 @@ export function configureOutput(renderer: unknown): void {
 
 /** Returns an R3F-compatible `gl` prop: `gl={rendererFactory(opts)}`. */
 export function rendererFactory({ backend, capability }: RendererOptions): GLProps {
-  const { antialias, powerPreference } = capability.envelope
+  const { powerPreference } = capability.envelope
   const search = typeof window === 'undefined' ? '' : window.location.search
 
   return async (props: { canvas: unknown }): Promise<THREE.WebGLRenderer> => {
@@ -120,7 +133,8 @@ export function rendererFactory({ backend, capability }: RendererOptions): GLPro
         const { WebGPURenderer } = await import('three/webgpu')
         const renderer = new WebGPURenderer({
           canvas,
-          antialias,
+          // its canvas is never multisampled: this is the buffer it draws the scene into
+          samples: MSAA_SAMPLES,
           alpha: CONTEXT_FLAGS.alpha,
           depth: CONTEXT_FLAGS.depth,
           stencil: CONTEXT_FLAGS.stencil,
@@ -142,8 +156,10 @@ export function rendererFactory({ backend, capability }: RendererOptions): GLPro
 
     return new THREE.WebGLRenderer({
       canvas,
-      // plant/gem always asked for MSAA; keep that regardless of probe tier
       ...CONTEXT_FLAGS,
+      antialias: canvasMsaa(search),
+      // the canvas only ever receives a finished picture: the depth buffer is the app's too
+      depth: canvasMsaa(search),
       ...depthFlags(pickDepthMode(capability.clipControl, search)),
     })
   }

@@ -1,7 +1,8 @@
 /**
  * Screenshot baselines: a new session, a fixed number of steps, then the 3D view (no HTML over
  * it, so no fonts), at a pinned size. The simulation is deterministic per step count; the
- * tolerance is for the rasteriser. Re-record with `npx playwright test visual --update-snapshots` on Linux.
+ * tolerance is for the rasteriser. Re-record with `npx playwright test visual --update-snapshots=all` on Linux
+ * (without `=all` a picture inside the tolerance keeps its old file).
  */
 import { MODES, capture, expect, openLab, pinViewport, selectView, test, waitForIdle } from './fixtures'
 

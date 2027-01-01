@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { STUDIO, blendSky, describeRenderer, skyDistance, skyLight, type SkyLight } from '../../../rendering'
+import { STUDIO, SkyEnvironment, blendSky, describeRenderer, skyDistance, skyLight, type EnvironmentFilter, type SkyLight } from '../../../rendering'
+import { QUALITY } from '../../../rendering/quality'
+import { useQualityStore } from '../../../stores/qualityStore'
 import { useSimStore } from '../../../stores/simStore'
 import { useTimeStore } from '../../../stores/timeStore'
 import { easeFraction } from './cameraFit'
@@ -15,17 +17,40 @@ const SETTLED = 1e-3
 
 /**
  * The climate's light on the plant views: works out {@link plantSun} for the frame and paints
- * the sky, the fog and the strength of the environment map with it. Mount it before anything
- * that reads `plantSun`. With manual weather there is no sky and the light is the studio's.
+ * the sky, the fog and the environment map with it. Mount it before anything that reads
+ * `plantSun`. With manual weather there is no sky: the light is the studio's and the environment
+ * the mode's fixed map.
  */
 export function SunRig() {
   const scene = useThree((s) => s.scene)
-  const nodeRenderer = describeRenderer(useThree((s) => s.gl)) !== 'webgl'
+  const gl = useThree((s) => s.gl)
+  const nodeRenderer = describeRenderer(gl) !== 'webgl'
   const manual = useSimStore((s) => s.climate.manual)
   const classic = useMemo(createSky, [])
   const [node, setNode] = useState<Sky | null>(null)
+  /** The sky's image-based light: null without a climate, and until the node renderer's filter has loaded. */
+  const environment = useRef<SkyEnvironment | null>(null)
+  /** The mode's fixed map, whose place it has taken. */
+  const fixed = useRef<THREE.Texture | null>(null)
 
   useEffect(() => () => classic.dispose(), [classic])
+  useEffect(() => {
+    if (manual) return
+    let alive = true
+    let own: SkyEnvironment | null = null
+    const start = (filter: EnvironmentFilter) => void (own = environment.current = new SkyEnvironment(filter))
+    if (!nodeRenderer) start(new THREE.PMREMGenerator(gl))
+    else
+      import('./tsl/skyNodeMaterial')
+        .then((m) => alive && start(m.nodeEnvironmentFilter(gl)))
+        .catch(() => {}) // the sky below comes from the same file, and says so
+    return () => {
+      alive = false
+      environment.current = null
+      if (own?.texture && scene.environment === own.texture) scene.environment = fixed.current
+      own?.dispose()
+    }
+  }, [scene, gl, nodeRenderer, manual])
   useEffect(() => {
     if (!nodeRenderer) return
     let alive = true
@@ -64,6 +89,13 @@ export function SunRig() {
       return
     }
     const target = skyLight(useSimStore.getState().climate, useTimeStore.getState().speed)
+    const baked = environment.current
+    // (not before the fixed map is there: `<Environment>` puts back what it found, which must not be this one)
+    if (baked && scene.environment) {
+      if (scene.environment !== baked.texture) fixed.current = scene.environment
+      baked.follow(target, QUALITY[useQualityStore.getState().quality].skyStep)
+      scene.environment = baked.texture
+    }
     const now = plantSun.current
     if (now === STUDIO || skyDistance(now, target) < SETTLED) {
       if (now === STUDIO || skyDistance(now, target) > 0) plantSun.current = target
