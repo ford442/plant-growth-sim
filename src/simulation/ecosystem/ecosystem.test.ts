@@ -26,7 +26,7 @@ function bedOf(plants: { species: SpeciesId; x: number; z: number; grown?: Parti
   const plot = plants.map(({ species, x, z, grown, rootDepth }, i) => ({
     ...createIndividual({ id: `p${i}`, species, seed: 1000 + i, x, z }, 'loam'),
     ...grown,
-    eco: createMember(species, 1000 + i, rootDepth ? { rootDepth } : {}),
+    eco: createMember(SPECIES_ECOLOGY[species], 1000 + i, rootDepth ? { rootDepth } : {}),
   }))
   // (selecting is what puts a plant's fields at the top level, so start on another)
   return applyPlantEvent({ ...s, plot: [...plot], focusId: 'nobody' }, { kind: 'focus', id: 'p0' })
@@ -193,7 +193,7 @@ describe('life and death', () => {
 
   it('throws seeds the way the species does: at its feet, down the wind, or by a runner', () => {
     const away = (species: SpeciesId, wind = 2.6, height = 1.5) => {
-      const r = Array.from({ length: 400 }, (_, n) => disperse(7, n, species, height, wind))
+      const r = Array.from({ length: 400 }, (_, n) => disperse(7, n, SPECIES_ECOLOGY[species], height, wind))
       const mean = r.reduce((a, [x, z]) => [a[0] + x / 400, a[1] + z / 400], [0, 0])
       return { mean: r.reduce((a, [x, z]) => a + Math.hypot(x, z) / 400, 0), drift: Math.hypot(...mean), max: Math.max(...r.map(([x, z]) => Math.hypot(x, z))) }
     }

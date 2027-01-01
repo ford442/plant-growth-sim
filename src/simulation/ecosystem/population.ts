@@ -13,8 +13,9 @@ import { hash01 } from '../LSystem'
 import { DAYS_PER_YEAR, dayOfYear } from '../solar'
 import type { SpeciesId } from '../species'
 import type { Individual } from '../individual'
-import { SPECIES_PHYSIOLOGY } from '../physiology'
-import { SPECIES_ECOLOGY } from './member'
+import { phenotypeOf } from '../phenotype'
+import type { SpeciesPhysiology } from '../physiology'
+import type { SpeciesEcology } from './member'
 import { MAX_SOIL_PLANTS } from './soilKernel'
 import { GARDEN_RADIUS } from './volume'
 
@@ -67,22 +68,21 @@ const crosses = (day: number, on: number) => Math.floor(dayOfYear(day - 0.5)) ==
 
 /** Is this the day the plant lets its seeds go? */
 export function releases(p: Individual, day: number): boolean {
-  const e = SPECIES_ECOLOGY[p.species]
+  const { ecology: e, physiology } = phenotypeOf(p)
   if (p.biomass < e.maturity || p.phenology.stage === 'dead') return false
   // a plant that flowers has nothing to shed until it has
-  if (SPECIES_PHYSIOLOGY[p.species].phenology.flowering !== null && !p.eco!.ripe) return false
+  if (physiology.phenology.flowering !== null && !p.eco!.ripe) return false
   return e.releaseDay === null || crosses(day, e.releaseDay)
 }
 
 /** How many seeds: in proportion to the size of the plant and what it has in reserve. */
 export function seedCount(p: Individual): number {
-  const e = SPECIES_ECOLOGY[p.species]
+  const e = phenotypeOf(p).ecology
   return Math.min(e.maxSeeds, Math.floor(e.seedsPerBiomass * p.biomass * p.eco!.reserve))
 }
 
 /** Where seed number `n` comes down, relative to the stem, m. `wind` in m/s. */
-export function disperse(root: number, n: number, species: SpeciesId, height: number, wind: number): [number, number] {
-  const e = SPECIES_ECOLOGY[species]
+export function disperse(root: number, n: number, e: SpeciesEcology, height: number, wind: number): [number, number] {
   const [u, v] = [chance(root, STREAM.angle, n), chance(root, STREAM.distance, n)]
   let angle = 2 * Math.PI * u
   let r: number
@@ -106,8 +106,9 @@ export function disperse(root: number, n: number, species: SpeciesId, height: nu
 /** The seeds `p` sends out today that land in the bed. `n` is the number of the first. */
 export function shedSeeds(root: number, n: number, p: Individual, wind: number, day: number): Seed[] {
   const seeds: Seed[] = []
+  const { ecology } = phenotypeOf(p)
   for (let i = 0; i < seedCount(p); i++) {
-    const [dx, dz] = disperse(root, n + i, p.species, p.height, wind)
+    const [dx, dz] = disperse(root, n + i, ecology, p.height, wind)
     const [x, z] = [p.x + dx, p.z + dz]
     if (Math.hypot(x, z) > GARDEN_RADIUS) continue
     seeds.push({ n: n + i, species: p.species, seed: childSeed(p.seed, p.eco!.offspring + i), parent: p.id, generation: p.eco!.generation + 1, x, z, day })
@@ -125,28 +126,28 @@ const REST_DAYS = 60
 /** Warmest normal below which nothing germinates, on top of the species' own minimum, °C. */
 const SPROUT_WARMTH = 5
 
-/** Could seeds of this species come up at this time of the year? */
-export function sproutSeason(species: SpeciesId, season: SeasonInput): boolean {
-  return !season.shortening && season.normal >= SPECIES_PHYSIOLOGY[species].tMin + SPROUT_WARMTH
+/** Could seeds of such a plant come up at this time of the year? */
+export function sproutSeason(p: SpeciesPhysiology, season: SeasonInput): boolean {
+  return !season.shortening && season.normal >= p.tMin + SPROUT_WARMTH
 }
 
-export const seedExpired = (s: Seed, day: number) => day - s.day > (SPECIES_ECOLOGY[s.species].seedYears + 0.25) * DAYS_PER_YEAR
+export const seedExpired = (s: Seed, day: number) => day - s.day > (phenotypeOf(s).ecology.seedYears + 0.25) * DAYS_PER_YEAR
 
-const rested = (s: Seed, day: number) => SPECIES_ECOLOGY[s.species].dispersal === 'rhizome' || day - s.day >= REST_DAYS
+const rested = (s: Seed, e: SpeciesEcology, day: number) => e.dispersal === 'rhizome' || day - s.day >= REST_DAYS
 
 /** Chance that a seed on this spot establishes in one spring: moist topsoil × light at the ground. */
-export function establishment(species: SpeciesId, moisture: number, light: number): number {
-  const e = SPECIES_ECOLOGY[species]
+export function establishment(e: SpeciesEcology, moisture: number, light: number): number {
   return e.vigour * smoothstep(0.2, 0.45, moisture) * smoothstep(0.4 * e.seedlingLight, 1.6 * e.seedlingLight, clamp01(light))
 }
 
 /** Does this seed come up today? `spot` is asked for the ground there only when the draw could succeed. */
 export function sprouts(root: number, s: Seed, day: number, season: SeasonInput, spot: () => { moisture: number; light: number; room: boolean }): boolean {
-  if (!rested(s, day) || !sproutSeason(s.species, season)) return false
+  const { ecology, physiology } = phenotypeOf(s)
+  if (!rested(s, ecology, day) || !sproutSeason(physiology, season)) return false
   const u = chance(root, STREAM.sprout, Math.imul(s.n, 1009) + Math.floor(day)) * SPRING_DAYS
-  if (u >= SPECIES_ECOLOGY[s.species].vigour) return false
+  if (u >= ecology.vigour) return false
   const here = spot()
-  return here.room && u < establishment(s.species, here.moisture, here.light)
+  return here.room && u < establishment(ecology, here.moisture, here.light)
 }
 
 // ---------------------------------------------------------------------------

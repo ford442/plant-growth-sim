@@ -15,7 +15,7 @@ import type { SpeciesForm } from '../architecture/form'
 import { growArchitecture } from '../architecture/grow'
 import { SPECIES_PLANS, isForm } from '../architecture/species'
 import { BLADE_LENGTH, DEFAULT_PLANT_SEED, generateLSystem, hash01, interpretLSystem, type LSystemDef, type RuleSpecies, type Segment } from '../LSystem'
-import { iterationCeiling } from '../physiology'
+import { iterationCeiling, SPECIES_PHYSIOLOGY } from '../physiology'
 import { stageOf } from '../LSystemMorph'
 import type { SpeciesId } from '../species'
 import { GARDEN_WIDTH } from './volume'
@@ -116,7 +116,7 @@ function formCrown(form: SpeciesForm, stage: number): Float32Array {
  */
 export function crownOf(species: SpeciesId, progress: number): Crown {
   const plan = SPECIES_PLANS[species]
-  const stage = Math.min(stageOf(progress), iterationCeiling(species), isForm(plan) ? Infinity : CROWN_STAGE)
+  const stage = Math.min(stageOf(progress), iterationCeiling(SPECIES_PHYSIOLOGY[species]), isForm(plan) ? Infinity : CROWN_STAGE)
   const key = `${species}:${stage}`
   let crown = crowns.get(key)
   if (!crown) {

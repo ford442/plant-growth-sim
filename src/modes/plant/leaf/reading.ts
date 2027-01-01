@@ -2,6 +2,7 @@
 import { timeLapse } from '../../../rendering/sky'
 import { leafArea } from '../../../simulation/phenology'
 import { growthFactors, leafState, settledStomata, type LeafState, type PhysiologyWeather } from '../../../simulation/physiology'
+import { focusPhenotype } from '../../../simulation/plot'
 import { readoutWeather } from '../../../stores/dayWeather'
 import type { SimState } from '../../../stores/simStore'
 import { lightShare } from '../../../explain/plantNow'
@@ -24,8 +25,9 @@ export interface LeafReading extends LeafState {
 type LeafPlant = Pick<SimState, 'species' | 'climate' | 'weather' | 'waterStatus' | 'stomata' | 'phenology' | 'plot' | 'focusId'>
 
 function readAt(s: LeafPlant, weather: PhysiologyWeather, stomata: number): Omit<LeafReading, 'leaves' | 'midday'> {
-  const f = growthFactors(s.species, weather, s.waterStatus, 1, undefined, stomata)
-  return { ...leafState(s.species, weather, s.waterStatus, stomata), stomata, fixing: f.temperature * f.light * f.stomatal, carbon: f.stomatal, light: weather.light }
+  const p = focusPhenotype(s).physiology
+  const f = growthFactors(p, weather, s.waterStatus, 1, undefined, stomata)
+  return { ...leafState(p, weather, s.waterStatus, stomata), stomata, fixing: f.temperature * f.light * f.stomatal, carbon: f.stomatal, light: weather.light }
 }
 
 /**
@@ -38,7 +40,7 @@ export function leafReading(s: LeafPlant, speed: number): LeafReading {
   const leaves = leafArea(s.phenology)
   const lapse = s.climate.manual ? 0 : timeLapse(speed)
   const noon = lapse > 0 ? shaded(readoutWeather(s)) : null
-  const settled = noon ? readAt(s, noon, settledStomata(s.species, noon, s.waterStatus)) : null
+  const settled = noon ? readAt(s, noon, settledStomata(focusPhenotype(s).physiology, noon, s.waterStatus)) : null
   if (settled && lapse === 1) return { ...settled, leaves, midday: true }
   const live = readAt(s, shaded(s.weather), s.stomata)
   if (!settled) return { ...live, leaves, midday: false }

@@ -112,9 +112,9 @@ describe('stepPhenology', () => {
     expect(seasonalGrowth(IN_LEAF)).toBe(1)
     expect(leafArea(IN_LEAF)).toBe(1)
     const good = { temperature: 22, light: 0.8, wind: 1, humidity: 0.6 }
-    const active = growthFactors('oak', good, 1, 1)
-    expect(growthFactors('oak', good, 1, 1, IN_LEAF)).toEqual(active)
-    const resting = growthFactors('oak', { ...good, temperature: -10 }, 1, 1, { ...IN_LEAF, stage: 'dormant', leaf: 0 })
+    const active = growthFactors(SPECIES_PHYSIOLOGY.oak, good, 1, 1)
+    expect(growthFactors(SPECIES_PHYSIOLOGY.oak, good, 1, 1, IN_LEAF)).toEqual(active)
+    const resting = growthFactors(SPECIES_PHYSIOLOGY.oak, { ...good, temperature: -10 }, 1, 1, { ...IN_LEAF, stage: 'dormant', leaf: 0 })
     expect(resting.rate).toBe(0)
     expect(resting.limiting).toBe('dormant') // not "cold": warmth alone would not help
   })
@@ -133,7 +133,7 @@ describe('nextPhenologyEvent', () => {
     for (const species of SPECIES) {
       const real = life(species, 365)
       const c = createClimate()
-      const next = nextPhenologyEvent(species, plantedPhenology(SPECIES_PHYSIOLOGY[species].phenology, seasonOf(c)), c)
+      const next = nextPhenologyEvent(SPECIES_PHYSIOLOGY[species].phenology, plantedPhenology(SPECIES_PHYSIOLOGY[species].phenology, seasonOf(c)), c)
       if (real.changes.length < 2) {
         expect(next).toBeNull()
         continue
@@ -145,8 +145,8 @@ describe('nextPhenologyEvent', () => {
 
   it('has nothing to say of a dead plant or without seasons', () => {
     const c = createClimate()
-    expect(nextPhenologyEvent('sunflower', { ...IN_LEAF, stage: 'dead' }, c)).toBeNull()
-    expect(nextPhenologyEvent('oak', IN_LEAF, { ...c, manual: true })).toBeNull()
+    expect(nextPhenologyEvent(SPECIES_PHYSIOLOGY.sunflower.phenology, { ...IN_LEAF, stage: 'dead' }, c)).toBeNull()
+    expect(nextPhenologyEvent(SPECIES_PHYSIOLOGY.oak.phenology, IN_LEAF, { ...c, manual: true })).toBeNull()
   })
 })
 

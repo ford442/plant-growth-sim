@@ -14,8 +14,9 @@
  */
 import { PLANT_STEP_DAYS, stepPlant, type PlantSnapshot } from './clock'
 import { stageOf } from './LSystemMorph'
+import { phenotypeOf, type Phenotype } from './phenotype'
 import { followSoil, growthFactors, stepPhysiology, transpiration } from './physiology'
-import { rootField, rootSystem, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
+import { rootField, stepSoil, type SoilProfileId, type SoilState } from './SoilField'
 import type { SpeciesId } from './species'
 import { stepTissue, tissueSeason, type TissueInputs } from './TissueGrowth'
 import type { WeatherState } from './weather'
@@ -56,6 +57,16 @@ export function focusSeed(s: { plot: readonly Individual[]; focusId: string }): 
   return (s.plot.find((p) => p.id === s.focusId) ?? s.plot[0]).seed
 }
 
+/**
+ * The numbers the focused plant lives by, for what reads or steps the top level. A species chosen
+ * since the last step is at the top level only, and a plant of another species has none of the old
+ * one's differences.
+ */
+export function focusPhenotype(s: { species: SpeciesId; plot: readonly Individual[]; focusId: string }): Phenotype {
+  const ind = s.plot.find((p) => p.id === s.focusId)
+  return phenotypeOf(ind?.species === s.species ? ind : { species: s.species })
+}
+
 /** A new seedling in `slot`; `season` (null: no climate) decides whether a deciduous one goes in bare. */
 export function plantIndividual(
   slot: number,
@@ -91,16 +102,17 @@ export function stepIndividual(
   season: SeasonInput | null = null,
 ): Individual {
   if (!(days > 0) || !Number.isFinite(days)) return ind
-  const grown = stepPhysiology(ind, weather, days, season)
-  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata)
+  const { physiology, roots, tissue } = phenotypeOf(ind)
+  const grown = stepPhysiology(physiology, ind, weather, days, season)
+  const { temperature, rate } = growthFactors(physiology, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata)
   const soil = stepSoil(
     ind.soil,
     soilProfile,
     weather,
-    { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, transpiration: transpiration(ind.species, weather, ind.stomata, leafArea(ind.phenology)) },
+    { root: roots, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, transpiration: transpiration(physiology, weather, ind.stomata, leafArea(ind.phenology)) },
     days,
   )
-  const plant = followSoil(grown, soil, days)
+  const plant = followSoil(physiology, grown, soil, days)
   return {
     ...ind,
     ...plant,
@@ -108,7 +120,7 @@ export function stepIndividual(
     soil,
     tissue: stepTissue(
       ind.tissue,
-      ind.species,
+      tissue,
       { temperature: weather.temperature, light: weather.light, water: ind.waterStatus, season: tissueSeason(season, ind.phenology) },
       days,
     ),
@@ -202,7 +214,7 @@ export function stepGarden(s: GardenSnapshot, days: number = PLANT_STEP_DAYS, op
   if (climate !== s.climate) s = { ...s, climate, weather: climateWeather(climate!, days) }
   const season = seasonOf(climate)
   if (s.ecosystem) return stepEcosystem(s as GardenSnapshot & { ecosystem: EcosystemState }, days, season, options)
-  const next = stepPlant(s, days, season)
+  const next = stepPlant(s, days, season, focusPhenotype(s))
   // one pass over the bed: the focus takes the fields `stepPlant` just advanced, the rest step on their own
   const plot = s.plot.map((ind) =>
     ind.id === s.focusId ? withFocusFields(ind, next) : stepIndividual(ind, s.weather, s.soilProfile, days, season),
@@ -241,7 +253,7 @@ function stepEcosystem(
     if (!portraits) return next
     const own = shaded(weather, ind.eco)
     const air: TissueInputs = { temperature: weather.temperature, light: own.light, water: ind.waterStatus, season: tissueSeason(season, ind.phenology) }
-    next.tissue = stepTissue(ind.tissue, ind.species, air, days)
+    next.tissue = stepTissue(ind.tissue, phenotypeOf(ind).tissue, air, days)
     if (ind.id === focusId) next.soil = stepSlice(ind, g.ecosystem, own, soilProfile, days, settling || focusId !== s.focusId)
     return next
   })
@@ -256,15 +268,16 @@ function stepEcosystem(
  */
 function stepSlice(ind: Individual, eco: EcosystemState, weather: WeatherState, profile: SoilProfileId, days: number, moved: boolean) {
   const { rootDepth, supply, nutrient } = ind.eco!
+  const { physiology, roots } = phenotypeOf(ind)
   const before = moved ? sliceNow(ind, eco) : { ...ind.soil, rootDepth }
-  const { temperature, rate } = growthFactors(ind.species, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata)
-  const plant = { species: ind.species, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, transpiration: transpiration(ind.species, weather, ind.stomata, leafArea(ind.phenology)) }
+  const { temperature, rate } = growthFactors(physiology, weather, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata)
+  const plant = { root: roots, biomass: ind.biomass, growth: rate, activity: temperature * ind.waterStatus, transpiration: transpiration(physiology, weather, ind.stomata, leafArea(ind.phenology)) }
   return { ...stepSoil(before, profile, weather, plant, days), supply, nutrient }
 }
 
 /** A plant's slice brought up to date with the shared soil and its own roots: what focusing it shows at once. */
 export function sliceNow(ind: Individual, eco: EcosystemState): SoilState {
   const { rootDepth, supply, nutrient } = ind.eco!
-  const { roots, fronts, reach, blockedAt } = rootField(rootSystem(ind.species), rootDepth, ind.soil.cementSilica, ind.soil.cementCalcite, ind.soil.rootReach)
+  const { roots, fronts, reach, blockedAt } = rootField(phenotypeOf(ind).roots, rootDepth, ind.soil.cementSilica, ind.soil.cementCalcite, ind.soil.rootReach)
   return { ...ind.soil, rootDepth, supply, nutrient, water: sliceWater(eco, ind, ind.soil), roots, rootFront: fronts, rootReach: reach, blockedAt }
 }

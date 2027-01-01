@@ -30,12 +30,12 @@ const ideal = (s: SpeciesId): PhysiologyWeather => ({
 })
 
 /** A seedling held at full turgor and nutrition (as under steady rain), its stomata wide open. */
-const wetSeedling = (s: SpeciesId): PhysiologyState => ({ ...createPhysiology(s), waterStatus: 1, stomata: 1 })
+const wetSeedling = (s: SpeciesId): PhysiologyState => ({ ...createPhysiology(SPECIES_PHYSIOLOGY[s]), waterStatus: 1, stomata: 1 })
 
 /** `n` kernel steps of `days` each, water held where it is. */
 function run(from: PhysiologyState, weather: PhysiologyWeather, n: number, days = 1 / 30): PhysiologyState {
   let s = from
-  for (let i = 0; i < n; i++) s = stepPhysiology(s, weather, days)
+  for (let i = 0; i < n; i++) s = stepPhysiology(SPECIES_PHYSIOLOGY[s.species], s, weather, days)
   return s
 }
 
@@ -80,12 +80,12 @@ describe('the species table', () => {
   it('never schedules past the architecture segment budget', () => {
     for (const s of SPECIES) {
       const cap = stageCap(SPECIES_PLANS[s])
-      expect(iterationCeiling(s), s).toBeLessThanOrEqual(cap)
-      expect(iterationCeiling(s), s).toBeLessThanOrEqual(SPECIES_PHYSIOLOGY[s].maxIterations)
-      expect(iterationCeiling(s), s).toBeGreaterThanOrEqual(MIN_ITERATIONS)
+      expect(iterationCeiling(SPECIES_PHYSIOLOGY[s]), s).toBeLessThanOrEqual(cap)
+      expect(iterationCeiling(SPECIES_PHYSIOLOGY[s]), s).toBeLessThanOrEqual(SPECIES_PHYSIOLOGY[s].maxIterations)
+      expect(iterationCeiling(SPECIES_PHYSIOLOGY[s]), s).toBeGreaterThanOrEqual(MIN_ITERATIONS)
     }
     // bamboo: iteration 7 would be 78 125 segments; the budget stops it at 5
-    expect(iterationCeiling('bamboo')).toBe(5)
+    expect(iterationCeiling(SPECIES_PHYSIOLOGY.bamboo)).toBe(5)
   })
 })
 
@@ -143,7 +143,7 @@ describe('responses', () => {
 describe('growth under the same ideal weather', () => {
   it('runs at relative rate 1 at the optimum, in full light, wet and still', () => {
     for (const s of SPECIES) {
-      const f = growthFactors(s, ideal(s), 1, 1)
+      const f = growthFactors(SPECIES_PHYSIOLOGY[s], ideal(s), 1, 1)
       expect(f.rate, s).toBeCloseTo(1, 12)
       expect(f.limiting, s).toBe('none')
     }
@@ -172,7 +172,7 @@ describe('growth under the same ideal weather', () => {
       let state = wetSeedling(s)
       let last = state.height
       for (let i = 0; i < 400; i++) {
-        state = stepPhysiology(state, ideal(s), 0.5) // 200 days at rate 1
+        state = stepPhysiology(SPECIES_PHYSIOLOGY[state.species], state, ideal(s), 0.5) // 200 days at rate 1
         expect(state.height, s).toBeGreaterThanOrEqual(last)
         expect(state.height, s).toBeLessThanOrEqual(p.heightMax)
         last = state.height
@@ -213,8 +213,8 @@ describe('limits', () => {
 
   it('at 15 m/s wind the lodging coefficient cuts growth by exactly that fraction', () => {
     for (const s of SPECIES) {
-      const calm = stepPhysiology(wetSeedling(s), ideal(s), 1)
-      const gale = stepPhysiology(wetSeedling(s), { ...ideal(s), wind: 15 }, 1)
+      const calm = stepPhysiology(SPECIES_PHYSIOLOGY[s], wetSeedling(s), ideal(s), 1)
+      const gale = stepPhysiology(SPECIES_PHYSIOLOGY[s], wetSeedling(s), { ...ideal(s), wind: 15 }, 1)
       const p = SPECIES_PHYSIOLOGY[s]
       expect(gale.biomass - 0.1, s).toBeCloseTo((calm.biomass - 0.1) * (1 - p.windLodging), 10)
       expect(gale.lsystemProgress - MIN_ITERATIONS, s).toBeCloseTo(
@@ -230,14 +230,14 @@ describe('limits', () => {
 
   it('a thirsty sunflower stops at a water status an oak still grows at', () => {
     const w = 0.3
-    expect(growthFactors('sunflower', ideal('sunflower'), w, 1).rate).toBe(0)
-    const oak = growthFactors('oak', ideal('oak'), w, 1)
+    expect(growthFactors(SPECIES_PHYSIOLOGY.sunflower, ideal('sunflower'), w, 1).rate).toBe(0)
+    const oak = growthFactors(SPECIES_PHYSIOLOGY.oak, ideal('oak'), w, 1)
     expect(oak.water).toBeGreaterThan(0.2)
     expect(oak.rate).toBeGreaterThan(0.1) // its stomata are partly shut as well
   })
 
   it('dry air slows a fern more than an oak', () => {
-    const dry = (s: SpeciesId) => growthFactors(s, { ...ideal(s), humidity: 0.3 }, 1, 1).rate
+    const dry = (s: SpeciesId) => growthFactors(SPECIES_PHYSIOLOGY[s], { ...ideal(s), humidity: 0.3 }, 1, 1).rate
     expect(dry('fern')).toBeLessThan(dry('oak'))
   })
 
@@ -245,7 +245,7 @@ describe('limits', () => {
     const s = 'sunflower'
     const p = SPECIES_PHYSIOLOGY[s]
     const at = (w: Partial<PhysiologyWeather>, water = 1, nutrient = 1) =>
-      growthFactors(s, { ...ideal(s), ...w }, water, nutrient).limiting
+      growthFactors(SPECIES_PHYSIOLOGY[s], { ...ideal(s), ...w }, water, nutrient).limiting
     expect(at({})).toBe('none')
     expect(at({ temperature: p.tOpt - 12 })).toBe('cold')
     expect(at({ temperature: p.tOpt + 10 })).toBe('heat')
@@ -263,10 +263,10 @@ describe('water follows the soil', () => {
   it('falls under drought (low soil supply) and recovers under rain (full supply)', () => {
     for (const s of SPECIES) {
       let plant = wetSeedling(s)
-      for (let i = 0; i < 30 * 20; i++) plant = followSoil(plant, { supply: 0.2, nutrient: 1 }, 1 / 30)
+      for (let i = 0; i < 30 * 20; i++) plant = followSoil(SPECIES_PHYSIOLOGY[plant.species], plant, { supply: 0.2, nutrient: 1 }, 1 / 30)
       expect(plant.waterStatus, s).toBeLessThan(0.3)
       const dry = plant.waterStatus
-      for (let i = 0; i < 30 * 20; i++) plant = followSoil(plant, { supply: 1, nutrient: 1 }, 1 / 30)
+      for (let i = 0; i < 30 * 20; i++) plant = followSoil(SPECIES_PHYSIOLOGY[plant.species], plant, { supply: 1, nutrient: 1 }, 1 / 30)
       expect(plant.waterStatus, s).toBeGreaterThan(dry)
       expect(plant.waterStatus, s).toBeGreaterThan(0.95)
     }
@@ -274,21 +274,21 @@ describe('water follows the soil', () => {
 
   it('stays inside [0.05, 1] whatever the soil says', () => {
     let plant = wetSeedling('oak')
-    for (let i = 0; i < 400; i++) plant = followSoil(plant, { supply: 0, nutrient: 0 }, 1)
+    for (let i = 0; i < 400; i++) plant = followSoil(SPECIES_PHYSIOLOGY[plant.species], plant, { supply: 0, nutrient: 0 }, 1)
     expect(plant.waterStatus).toBeGreaterThanOrEqual(0.05)
-    plant = followSoil(plant, { supply: 7, nutrient: 7 }, 100)
+    plant = followSoil(SPECIES_PHYSIOLOGY[plant.species], plant, { supply: 7, nutrient: 7 }, 100)
     expect(plant.waterStatus).toBeLessThanOrEqual(1)
     expect(plant.nutrientStatus).toBeLessThanOrEqual(1)
   })
 
   it('an oak buffers water longer than a sunflower', () => {
-    const after = (s: SpeciesId) => followSoil(wetSeedling(s), { supply: 0, nutrient: 1 }, 2).waterStatus
+    const after = (s: SpeciesId) => followSoil(SPECIES_PHYSIOLOGY[s], wetSeedling(s), { supply: 0, nutrient: 1 }, 2).waterStatus
     expect(after('oak')).toBeGreaterThan(after('sunflower'))
   })
 
   it('does not touch growth', () => {
     const a = wetSeedling('rose')
-    const b = followSoil(a, { supply: 0.1, nutrient: 0.1 }, 1)
+    const b = followSoil(SPECIES_PHYSIOLOGY[a.species], a, { supply: 0.1, nutrient: 0.1 }, 1)
     expect({ h: b.height, m: b.biomass, p: b.lsystemProgress }).toEqual({ h: a.height, m: a.biomass, p: a.lsystemProgress })
   })
 })
@@ -300,13 +300,13 @@ describe('architecture development', () => {
       let plant = wetSeedling(s)
       let last = stageOf(plant.lsystemProgress)
       for (let i = 0; i < 30 * 160; i++) {
-        plant = stepPhysiology(plant, ideal(s), 1 / 30)
+        plant = stepPhysiology(SPECIES_PHYSIOLOGY[plant.species], plant, ideal(s), 1 / 30)
         const stage = stageOf(plant.lsystemProgress)
         expect(stage, s).toBeGreaterThanOrEqual(last)
-        expect(stage, s).toBeLessThanOrEqual(iterationCeiling(s))
+        expect(stage, s).toBeLessThanOrEqual(iterationCeiling(SPECIES_PHYSIOLOGY[s]))
         last = stage
       }
-      expect(last, s).toBe(iterationCeiling(s))
+      expect(last, s).toBe(iterationCeiling(SPECIES_PHYSIOLOGY[s]))
 
       // pace: one iteration per iterationEveryDays of ideal weather
       const oneStep = run(wetSeedling(s), ideal(s), 30 * 3, 1 / 30) // 3 days
@@ -319,7 +319,7 @@ describe('architecture development', () => {
       let plant = wetSeedling(s)
       let d = 0
       while (stageOf(plant.lsystemProgress) < n && d < 400) {
-        plant = stepPhysiology(plant, ideal(s), 0.1)
+        plant = stepPhysiology(SPECIES_PHYSIOLOGY[plant.species], plant, ideal(s), 0.1)
         d += 0.1
       }
       return d
@@ -338,10 +338,10 @@ describe('purity', () => {
   it('stepPhysiology and followSoil return new objects and leave their input alone', () => {
     const plant = Object.freeze(wetSeedling('oak'))
     const weather = Object.freeze(ideal('oak'))
-    const grown = stepPhysiology(plant, weather, 0.1)
+    const grown = stepPhysiology(SPECIES_PHYSIOLOGY[plant.species], plant, weather, 0.1)
     expect(grown).not.toBe(plant)
     expect(grown.height).toBeGreaterThan(plant.height)
-    const wetted = followSoil(plant, Object.freeze({ supply: 0.1, nutrient: 0.5 }), 1)
+    const wetted = followSoil(SPECIES_PHYSIOLOGY[plant.species], plant, Object.freeze({ supply: 0.1, nutrient: 0.5 }), 1)
     expect(wetted).not.toBe(plant)
     expect(plant.waterStatus).toBe(1)
   })

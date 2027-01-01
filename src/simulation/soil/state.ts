@@ -3,11 +3,10 @@
  * and the plant, and how a new slice is filled.
  */
 
-import type { SpeciesId } from '../species'
 import { cellIndex, SOIL_CELLS, SOIL_COLS, SOIL_ROWS } from './grid'
 import { calciteSolubility, silicaSolubility } from './solution'
 import { SOIL_PROFILES, type SoilMineral, type SoilProfileId } from './profiles'
-import { rootField, rootSystem, SEEDLING_ROOT_DEPTH } from './roots'
+import { rootField, SEEDLING_ROOT_DEPTH, type RootSystemDef } from './roots'
 
 export interface SoilNodule {
   id: number
@@ -73,7 +72,8 @@ export interface SoilWeather {
 }
 
 export interface SoilPlant {
-  species: SpeciesId
+  /** Its root system: how deep, how wide, how it thins out. */
+  root: RootSystemDef
   /** Relative plant size (biomass); scales transpiration demand. */
   biomass: number
   /** Weather-driven relative growth rate 0–1; drives root extension. */
@@ -89,7 +89,7 @@ export interface SoilPlant {
 
 export function createSoilState(
   profileId: SoilProfileId,
-  species: SpeciesId,
+  root: RootSystemDef,
   seed = 2024,
   temperature = 18,
 ): SoilState {
@@ -112,7 +112,6 @@ export function createSoilState(
   }
   const cementSilica = new Float64Array(SOIL_CELLS)
   const cementCalcite = new Float64Array(SOIL_CELLS)
-  const root = rootSystem(species)
   const field = rootField(root, SEEDLING_ROOT_DEPTH, cementSilica, cementCalcite)
   return {
     t: 0,

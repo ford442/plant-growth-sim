@@ -20,7 +20,8 @@
 import { CLIMATE_PRESETS, type ClimateState, type SeasonInput } from '../climate'
 import { createIndividual, type Individual } from '../individual'
 import { leafArea } from '../phenology'
-import { followSoil, growBy, growthFactors, SPECIES_PHYSIOLOGY, transpiration } from '../physiology'
+import { phenotypeOf } from '../phenotype'
+import { followSoil, growBy, growthFactors, transpiration } from '../physiology'
 import { solarPosition, sunVector } from '../solar'
 import type { SoilProfileId } from '../SoilField'
 import { SPECIES_IDS, type SpeciesId } from '../species'
@@ -178,7 +179,7 @@ export function createEcosystem(plot: readonly Individual[], soilProfile: SoilPr
 
 /** Every plant of a bed that is becoming an ecosystem: its roots are as deep as its own slice had them. */
 export const joinEcosystem = (plot: readonly Individual[]): Individual[] =>
-  plot.map((p) => ({ ...p, eco: createMember(p.species, p.seed, { rootDepth: p.soil.rootDepth, supply: p.waterStatus, nutrient: p.nutrientStatus }) }))
+  plot.map((p) => ({ ...p, eco: createMember(phenotypeOf(p).ecology, p.seed, { rootDepth: p.soil.rootDepth, supply: p.waterStatus, nutrient: p.nutrientStatus }) }))
 
 /** …and of one that stops being one: each goes back to its own slice, with the roots it has. */
 export const leaveEcosystem = (plot: readonly Individual[]): Individual[] =>
@@ -204,13 +205,14 @@ const LIGHT_MEMORY = 4
 /** One plant step of one member. The clock passes the plant step; its tissue and slice are stepped by `plot.ts`. */
 export function stepMember(ind: Individual, weather: WeatherState, season: SeasonInput | null, days: number): Individual {
   const eco = ind.eco!
+  const { physiology, ecology, roots } = phenotypeOf(ind)
   const own = shaded(weather, eco)
   // (at night, half of all steps, the answer is known without asking)
   const rate =
-    own.light <= SPECIES_PHYSIOLOGY[ind.species].lightCompensation
+    own.light <= physiology.lightCompensation
       ? 0
-      : growthFactors(ind.species, own, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata).rate
-  const plant = followSoil(growBy(ind, own, rate, days, season), eco, days)
+      : growthFactors(physiology, own, ind.waterStatus, ind.nutrientStatus, ind.phenology, ind.stomata).rate
+  const plant = followSoil(physiology, growBy(physiology, ind, own, rate, days, season), eco, days)
   const dead = ind.phenology.stage === 'dead'
   return {
     ...ind,
@@ -218,10 +220,10 @@ export function stepMember(ind: Individual, weather: WeatherState, season: Seaso
     age: ind.age + days,
     eco: {
       ...eco,
-      demand: dead ? 0 : eco.demand + waterDemand(ind.species, ind.biomass, eco.rootDepth, transpiration(ind.species, own, ind.stomata, leafArea(ind.phenology))) * days,
-      rootDepth: deepenRoots(eco.rootDepth, ind.species, rate, days),
+      demand: dead ? 0 : eco.demand + waterDemand(roots, ind.biomass, eco.rootDepth, transpiration(physiology, own, ind.stomata, leafArea(ind.phenology))) * days,
+      rootDepth: deepenRoots(eco.rootDepth, roots, rate, days),
       // without a calendar there is no year to survive
-      reserve: !season ? eco.reserve : dead ? Math.max(0, eco.reserve - DECAY_PER_DAY * days) : stepReserve(eco.reserve, ind.species, rate, weather.temperature, ind.phenology.stage, days),
+      reserve: !season ? eco.reserve : dead ? Math.max(0, eco.reserve - DECAY_PER_DAY * days) : stepReserve(eco.reserve, ecology, rate, weather.temperature, ind.phenology.stage, days),
       ripe: eco.ripe || (plant.phenology.flowered && !ind.phenology.flowered),
     },
   }
@@ -265,7 +267,7 @@ export function dueSoilStep(g: EcoGarden): { fields: VolumeFields; pore: Float32
   roots.count = plot.length
   const params = volumeParams(grid, soilProfile, eco.forcing, ECO_DAYS, roots)
   plot.forEach((p, i) => {
-    writeRoots(roots, i, grid, { species: p.species, x: p.x, z: p.z, rootDepth: p.eco!.rootDepth })
+    writeRoots(roots, i, grid, { root: phenotypeOf(p).roots, x: p.x, z: p.z, rootDepth: p.eco!.rootDepth })
     // as hard as it takes to meet the demand, if the soil gives what it gave last time
     const { demand, reach } = p.eco!
     roots.pull[i] = demand <= 0 ? 0 : reach > 0 ? Math.min(1, demand / ECO_DAYS / reach) : 1
@@ -358,7 +360,7 @@ function turnDay(g: EcoGarden, season: SeasonInput, day: number): EcoGarden {
         const id = `p${nextId++}`
         log = note(log, { day, id, species: s.species, what: 'born', parent: s.parent })
         const ind = createIndividual({ id, species: s.species, seed: s.seed, x: s.x, z: s.z }, g.soilProfile, season)
-        return { ...ind, eco: createMember(s.species, s.seed, { parent: s.parent, generation: s.generation }) }
+        return { ...ind, eco: createMember(phenotypeOf(s).ecology, s.seed, { parent: s.parent, generation: s.generation }) }
       }),
     ]
   }

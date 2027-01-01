@@ -16,8 +16,8 @@ import { advanceClock, advanceCrystal, createSeedling, MAX_FRAME_SECONDS, PLANT_
 import { createCrystalState, stepCrystal } from './CrystalGrowth'
 import { GEMSTONE_PRESETS } from './GemstonePresets'
 import { createPlot, stepGarden, stepIndividual, type GardenSnapshot } from './plot'
-import { createSoilState, stepSoil, type SoilState } from './SoilField'
-import { createTissueState, stepTissue } from './TissueGrowth'
+import { createSoilState, SPECIES_ROOTS, stepSoil, type SoilState } from './SoilField'
+import { createTissueState, SPECIES_TISSUE, stepTissue } from './TissueGrowth'
 import { createBehaviour, ODOUR_CELLS } from './parasite/behaviour'
 import { FIXED_STEP_CLOCKS } from './parasite/fixedStep'
 import { createWorld, DEFAULT_CONFIG, stepWorld, type ParasiteConfig } from './parasite/world'
@@ -71,8 +71,8 @@ const report: Record<string, number> = {}
 
 describe('cost of one step', () => {
   it('stepSoil (24 × 16 cells), one plant step', () => {
-    let soil: SoilState = createSoilState('loam', 'sunflower')
-    const plant = { species: 'sunflower' as const, biomass: 1, growth: 0.5, activity: 0.5, transpiration: 0.5 }
+    let soil: SoilState = createSoilState('loam', SPECIES_ROOTS.sunflower)
+    const plant = { root: SPECIES_ROOTS.sunflower, biomass: 1, growth: 0.5, activity: 0.5, transpiration: 0.5 }
     report['stepSoil (384 cells)'] = msPerCall(() => {
       soil = stepSoil(soil, 'loam', WEATHER, plant, PLANT_STEP_DAYS)
     })
@@ -80,10 +80,10 @@ describe('cost of one step', () => {
   })
 
   it('stepTissue (8 cambial files), one plant step', () => {
-    let tissue = createTissueState('sunflower')
+    let tissue = createTissueState(SPECIES_TISSUE.sunflower)
     const env = { temperature: 22, light: 0.85, water: 0.9 }
     report['stepTissue'] = msPerCall(() => {
-      tissue = stepTissue(tissue, 'sunflower', env, PLANT_STEP_DAYS)
+      tissue = stepTissue(tissue, SPECIES_TISSUE.sunflower, env, PLANT_STEP_DAYS)
     })
     expect(report['stepTissue']).toBeLessThan(0.5)
   })

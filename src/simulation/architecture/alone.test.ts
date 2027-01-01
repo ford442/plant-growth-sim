@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { createClimate } from '../climate'
-import { createMember } from '../ecosystem/member'
+import { createMember, SPECIES_ECOLOGY } from '../ecosystem/member'
 import { createIndividual } from '../individual'
 import { applyPlantEvent, createPlantSession, stepSession, type PlantSession } from '../plantSession'
 
@@ -19,7 +19,7 @@ const BEFORE: Record<number, [height: number, biomass: number, waterStatus: numb
 it('a sunflower with no neighbours grows as it did before it had a form', { timeout: 60_000 }, () => {
   const weather = { temperature: 20, humidity: 0.6, light: 0.85, precipitation: 0.1, wind: 1.2 }
   const garden = createPlantSession({ species: 'sunflower', soilProfile: 'loam', weather, climate: createClimate(), ecosystem: true }, { nx: 8, nz: 8, nk: 8 })
-  const alone = { ...createIndividual({ id: 'p0', species: 'sunflower', seed: 1000, x: 0, z: 0 }, 'loam'), eco: createMember('sunflower', 1000, {}) }
+  const alone = { ...createIndividual({ id: 'p0', species: 'sunflower', seed: 1000, x: 0, z: 0 }, 'loam'), eco: createMember(SPECIES_ECOLOGY.sunflower, 1000, {}) }
   let s: PlantSession = applyPlantEvent({ ...garden, plot: [alone], focusId: 'nobody' }, { kind: 'focus', id: 'p0' })
   for (let day = 1; day <= 90; day++) {
     for (let i = 0; i < 48; i++) s = stepSession(s, 1 / 48, { portraits: false })

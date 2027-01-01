@@ -3,6 +3,7 @@ import { m } from '../i18n'
 import { readoutWeather } from '../stores/dayWeather'
 import { useSimStore, type SimState } from '../stores/simStore'
 import { growthFactors, type GrowthFactors } from '../simulation/physiology'
+import { focusPhenotype } from '../simulation/plot'
 import { explainPlant } from './plant'
 
 /** Share of the sky's light the neighbours let through to the focused plant (1 outside an ecosystem). */
@@ -13,12 +14,12 @@ export const lightShare = (s: Pick<SimState, 'plot' | 'focusId'>): number =>
 export function plantFactors(s: SimState): GrowthFactors {
   const weather = readoutWeather(s)
   const share = lightShare(s)
-  return growthFactors(s.species, share < 1 ? { ...weather, light: weather.light * share } : weather, s.waterStatus, s.nutrientStatus, s.phenology)
+  return growthFactors(focusPhenotype(s).physiology, share < 1 ? { ...weather, light: weather.light * share } : weather, s.waterStatus, s.nutrientStatus, s.phenology)
 }
 
 export function explainPlantNow(): string[] {
   const s = useSimStore.getState()
-  return explainPlant({ ...s, share: lightShare(s), seasons: !s.climate.manual }, readoutWeather(s))
+  return explainPlant({ ...s, physiology: focusPhenotype(s).physiology, share: lightShare(s), seasons: !s.climate.manual }, readoutWeather(s))
 }
 
 /** The screen reader's status line: the sentences and the key numbers. */

@@ -26,12 +26,11 @@ import {
   WILT,
   parentFraction,
   rootSpread,
-  rootSystem,
+  type RootSystemDef,
   type SoilProfileId,
 } from '../SoilField'
 import { clamp01, smoothstep } from '../color'
 import { hash01 } from '../LSystem'
-import type { SpeciesId } from '../species'
 import type { WeatherState } from '../weather'
 import { MAX_SOIL_PLANTS, createRoots, gridCells, type SoilFields, type SoilGrid, type SoilRoots, type SoilStepParams } from './soilKernel'
 
@@ -131,7 +130,7 @@ export function createVolume(grid: SoilGrid, profile: SoilProfileId, seed: numbe
 // ---------------------------------------------------------------------------
 
 export interface RootedPlant {
-  species: SpeciesId
+  root: RootSystemDef
   x: number
   z: number
   rootDepth: number
@@ -152,7 +151,7 @@ const REACH = 2
 
 /** Fill row `p` of `roots` with a plant's root system: Gaussian outwards, exponential downwards to its root front. */
 export function writeRoots(roots: SoilRoots, p: number, grid: SoilGrid, plant: RootedPlant): void {
-  const def = rootSystem(plant.species)
+  const def = plant.root
   const { nx, nz, nk } = grid
   const [w, d, h] = [cellWidth(grid), GARDEN_WIDTH / nz, layerHeight(grid)]
   const spread = rootSpread(def, plant.rootDepth)
@@ -183,15 +182,15 @@ export const airDryness = (w: Pick<WeatherState, 'temperature' | 'humidity' | 'w
 /** Water a plant loses in the dark or when bare, as mm/day over its canopy: a dry soil shows at night too. */
 const MAINTENANCE = 0.25
 
-const canopyMetres = (species: SpeciesId, biomass: number, rootDepth: number) => {
+const canopyMetres = (root: RootSystemDef, biomass: number, rootDepth: number) => {
   const size = Math.min(1.6, 0.35 + biomass * 0.6)
-  const radius = rootSpread(rootSystem(species), rootDepth) * Math.min(1, size)
+  const radius = rootSpread(root, rootDepth) * Math.min(1, size)
   return { size, area: Math.PI * radius * radius }
 }
 
 /** Water a plant asks for, litres/day. `transpiration` is what its leaves let out (`physiology.ts`), as in the slice. */
-export function waterDemand(species: SpeciesId, biomass: number, rootDepth: number, transpiration: number): number {
-  const { size, area } = canopyMetres(species, biomass, rootDepth)
+export function waterDemand(root: RootSystemDef, biomass: number, rootDepth: number, transpiration: number): number {
+  const { size, area } = canopyMetres(root, biomass, rootDepth)
   return (DEMAND * transpiration + MAINTENANCE) * size * area
 }
 

@@ -39,7 +39,7 @@ function drawnPoints(species: SpeciesId, stage: number, t: number, height: numbe
 describe('a plant is drawn at its simulated height', () => {
   it('for every species, at every stage and between them', () => {
     for (const s of SPECIES) {
-      for (let stage = 2; stage <= iterationCeiling(s); stage++) {
+      for (let stage = 2; stage <= iterationCeiling(SPECIES_PHYSIOLOGY[s]); stage++) {
         for (const t of [0, 0.4, 1]) {
           const plant = getMorphedPlant(s, stage, SEED)
           plant.setMorph(t)
@@ -54,7 +54,7 @@ describe('a plant is drawn at its simulated height', () => {
 
   it('the stage step changes nothing: the end of one morph and the start of the next measure the same', () => {
     for (const s of SPECIES) {
-      for (let stage = 2; stage < iterationCeiling(s); stage++) {
+      for (let stage = 2; stage < iterationCeiling(SPECIES_PHYSIOLOGY[s]); stage++) {
         const a = getMorphedPlant(s, stage, SEED)
         const b = getMorphedPlant(s, stage + 1, SEED)
         a.setMorph(1)
@@ -92,7 +92,7 @@ describe('a plant is drawn at its simulated height', () => {
 describe('the architecture camera', () => {
   it('holds every species whole, from seedling to its iteration cap, in a wide and a narrow viewport', () => {
     for (const s of SPECIES) {
-      const cap = iterationCeiling(s)
+      const cap = iterationCeiling(SPECIES_PHYSIOLOGY[s])
       for (let stage = 2; stage <= cap; stage++) {
         const height = 0.12 + ((SPECIES_PHYSIOLOGY[s].heightMax - 0.12) * (stage - 2)) / (cap - 2)
         const { points, box } = drawnPoints(s, stage, 0.5, height)
@@ -122,7 +122,7 @@ describe('the architecture camera', () => {
     const v = new THREE.Vector3()
     for (const s of SPECIES) {
       const p = SPECIES_PHYSIOLOGY[s]
-      const cap = iterationCeiling(s)
+      const cap = iterationCeiling(SPECIES_PHYSIOLOGY[s])
       for (const dt of [1 / 60, 0.1]) {
         let height = p.height0
         let progress = 2

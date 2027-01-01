@@ -3,7 +3,7 @@ import { BED_LAYOUT, createPlot, focusSeed, slotSeed, stepGarden, stepIndividual
 import { useSimStore } from './simStore'
 import { useTimeStore } from './timeStore'
 import { stemMetrics } from '../simulation/TissueGrowth'
-import { createSoilState, soilMetrics } from '../simulation/SoilField'
+import { createSoilState, soilMetrics, SPECIES_ROOTS } from '../simulation/SoilField'
 import { PLANT_STEP_DAYS } from '../simulation/clock'
 import { deepFreeze, expectNotMutated } from '../testing/deepFreeze'
 
@@ -155,7 +155,7 @@ describe('the bed', () => {
     sim().setSoilProfile('volcanic')
     const before = sim()
     before.plot.forEach((ind, slot) => {
-      expect(ind.soil).toEqual(createSoilState('volcanic', ind.species, slot === 0 ? undefined : ind.seed))
+      expect(ind.soil).toEqual(createSoilState('volcanic', SPECIES_ROOTS[ind.species], slot === 0 ? undefined : ind.seed))
     })
     sim().tick(0.1) // 4 whole steps owed of 4.8
     sim().setFocus(before.plot[1].id)

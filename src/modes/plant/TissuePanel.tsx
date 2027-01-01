@@ -10,13 +10,13 @@ import {
   currentRing,
   seasonPhase,
   stemMetrics,
-  tissueSpecies,
   tissueStatus,
   type LimitingFactor,
   type StemMetrics,
   type TissueStatus,
   type TissueStatusId,
 } from '../../simulation/TissueGrowth'
+import { focusPhenotype } from '../../simulation/plot'
 import { Term } from '../../components/learn/Term'
 import { useDisplayStore } from '../../stores/displayStore'
 import { HEX, TISSUE_INFO } from './cellular/palette'
@@ -184,9 +184,8 @@ export function TissueHud() {
 
 export function TissuePanel() {
   useDisplayStore((s) => s.colourSafe) // the swatches read the palette in use
-  const species = useSimStore((s) => s.species)
+  const sp = useSimStore((s) => focusPhenotype(s).tissue)
   const { metrics, season, dayInSeason, date, divisions } = useTissueSnapshot()
-  const sp = tissueSpecies(species)
 
   return (
     <div className="panel tissue-panel">

@@ -37,7 +37,7 @@
 
 import * as cycle from './tissue/cycle'
 import * as math from './tissue/math'
-import { tissueSpecies, type TissueSpecies } from './tissue/species'
+import { SPECIES_TISSUE, type TissueSpecies } from './tissue/species'
 import type { RadialFile, RingRecord, TissueCell, TissueCellKind, TissueCellVariant, TissueSeason, TissueState } from './tissue/state'
 
 export * from './tissue/layout'
@@ -102,8 +102,7 @@ const newRing = (index: number): RingRecord => ({
   stress: 0,
 })
 
-export function createTissueState(species: string = 'sunflower', seed = 20260820): TissueState {
-  const sp = tissueSpecies(species)
+export function createTissueState(sp: TissueSpecies = SPECIES_TISSUE.sunflower, seed = 20260820): TissueState {
   const files: RadialFile[] = []
   for (let i = 0; i < FILE_COUNT; i++) {
     const f: RadialFile = {
@@ -228,12 +227,11 @@ interface StepContext {
  */
 export function stepTissue(
   state: TissueState,
-  species: string,
+  sp: TissueSpecies,
   env: TissueInputs,
   days: number,
 ): TissueState {
   if (!(days > 0)) return state
-  const sp = tissueSpecies(species)
 
   // Working copy: arrays are cloned, and any cell that changes is *replaced*,
   // so mature cells stay shared with the previous state.

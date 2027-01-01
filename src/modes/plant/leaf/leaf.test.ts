@@ -139,7 +139,7 @@ describe('the reading', () => {
     const leaf = leafReading(s, 1)
     expect(leaf.stomata).toBe(0.37)
     expect(leaf.midday).toBe(false)
-    expect(leaf.flux).toBeCloseTo(transpiration(s.species, bright, 0.37, 1), 12)
+    expect(leaf.flux).toBeCloseTo(transpiration(SPECIES_PHYSIOLOGY[s.species], bright, 0.37, 1), 12)
   })
 
   it('settles on noon when the days go by too fast to follow, and comes back when they slow', () => {

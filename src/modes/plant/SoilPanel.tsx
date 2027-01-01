@@ -7,13 +7,13 @@ import {
   geodeGeology,
   largestGeode,
   noduleLabel,
-  rootSystem,
   soilMetrics,
   SOIL_PROFILE_IDS,
   SOIL_PROFILES,
   type SoilMetrics,
   type SoilNodule,
 } from '../../simulation/SoilField'
+import { focusPhenotype } from '../../simulation/plot'
 import { OVERLAYS, overlayGradient, SOIL_OVERLAY_IDS, MINERAL_HEX, type SoilOverlay } from './soil/palette'
 import { GLOSSARY } from '../../content/glossary'
 import { Term } from '../../components/learn/Term'
@@ -113,12 +113,11 @@ interface Props {
 export function SoilPanel({ overlay, onOverlay, flow, onFlow }: Props) {
   const profileId = useSimStore((s) => s.soilProfile)
   const setProfile = useSimStore((s) => s.setSoilProfile)
-  const species = useSimStore((s) => s.species)
+  const roots = useSimStore((s) => focusPhenotype(s).roots)
   const setGemstone = useGemStore((s) => s.setGemstone)
   const setMode = useModeStore((s) => s.setMode)
   const snap = useSoilSnapshot()
   const profile = SOIL_PROFILES[profileId]
-  const roots = rootSystem(species)
   const m = snap.metrics
   const ov = OVERLAYS[overlay]
   const colourSafe = useDisplayStore((s) => s.colourSafe)

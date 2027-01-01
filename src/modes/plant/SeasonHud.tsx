@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CLIMATE_PRESETS, MONTH_STARTS, calendarDate, seasonName, type ClimatePresetId } from '../../simulation/climate'
 import type { PhenologyState } from '../../simulation/phenology'
 import { nextPhenologyEvent } from '../../simulation/phenologyForecast'
+import { focusPhenotype } from '../../simulation/plot'
 import { DAYS_PER_YEAR, dayLength, dayOfYear } from '../../simulation/solar'
 import type { SpeciesId } from '../../simulation/species'
 import { today } from '../../stores/dayWeather'
@@ -27,7 +28,8 @@ interface Reading {
 }
 
 function read(): Reading | null {
-  const { climate, species, phenology } = useSimStore.getState()
+  const s = useSimStore.getState()
+  const { climate, species, phenology } = s
   if (climate.manual) return null
   const d = today(climate)
   return {
@@ -42,7 +44,7 @@ function read(): Reading | null {
     rain: d.rain,
     species,
     phenology,
-    next: forecastText(nextPhenologyEvent(species, phenology, climate), phenology),
+    next: forecastText(nextPhenologyEvent(focusPhenotype(s).physiology.phenology, phenology, climate), phenology),
   }
 }
 

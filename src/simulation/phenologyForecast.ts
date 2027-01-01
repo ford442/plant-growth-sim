@@ -5,9 +5,7 @@
  * still bring the buds forward.
  */
 import { CLIMATE_PRESETS, diurnalWave, normalTemperature, seasonOf, type ClimateState } from './climate'
-import { stepPhenology, type PhenologyState, type PhenoStage } from './phenology'
-import { SPECIES_PHYSIOLOGY } from './physiology'
-import type { SpeciesId } from './species'
+import { stepPhenology, type PhenologySpec, type PhenologyState, type PhenoStage } from './phenology'
 
 export interface PhenologyEvent {
   /** The stage the plant enters. */
@@ -23,9 +21,8 @@ const HORIZON_DAYS = 400
 const SAMPLES = 4
 
 /** The next change of stage, or null: none within a year, no seasons, or the plant is dead. */
-export function nextPhenologyEvent(species: SpeciesId, phenology: PhenologyState, climate: ClimateState): PhenologyEvent | null {
+export function nextPhenologyEvent(spec: PhenologySpec, phenology: PhenologyState, climate: ClimateState): PhenologyEvent | null {
   if (climate.manual || phenology.stage === 'dead') return null
-  const spec = SPECIES_PHYSIOLOGY[species].phenology
   const preset = CLIMATE_PRESETS[climate.preset]
   const swing = preset.tDiurnal * (1 - 0.55 * preset.cloud)
   const step = 1 / SAMPLES

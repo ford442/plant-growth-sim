@@ -8,6 +8,7 @@
  */
 import type { SeasonInput } from '../climate'
 import { createIndividual, type Individual } from '../individual'
+import { phenotypeOf } from '../phenotype'
 import { SPECIES_PHYSIOLOGY } from '../physiology'
 import { rootSpread, rootSystem, SOIL_PROFILES, type SoilProfileId } from '../SoilField'
 import type { SpeciesId } from '../species'
@@ -43,7 +44,7 @@ export function sow<T extends EcoGarden>(g: T, species: SpeciesId, x: number, z:
   const { ecosystem: eco, soilProfile } = g
   const id = `p${eco.nextId}`
   const seed = childSeed(eco.seed ^ SOWN, eco.nextId)
-  const plant = { ...createIndividual({ id, species, seed, x, z }, soilProfile, season), eco: createMember(species, seed) }
+  const plant = { ...createIndividual({ id, species, seed, x, z }, soilProfile, season), eco: createMember(phenotypeOf({ species }).ecology, seed) }
   return {
     ...g,
     plot: [...g.plot, plant],
