@@ -48,8 +48,10 @@ export const useLessonStore = create<LessonState>((set, get) => ({
     const { lesson, step } = get()
     const s = lesson?.steps[step]
     if (!s?.setup) return
+    // read before, so that a step can wait for a change that `setup` makes at once
+    const mark = s.mark?.() ?? 0
     s.setup()
-    set({ mark: s.mark?.() ?? 0 })
+    set({ mark })
     get().poll()
   },
   poll: () => {

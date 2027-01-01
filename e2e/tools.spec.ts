@@ -170,3 +170,24 @@ test('with the plants in the worker: sown, watered, felled and undone while they
   }
   await expect(tool(page, 'undo')).toBeDisabled()
 })
+
+test('the palette is whole in a low or narrow window', async ({ page }) => {
+  await openLab(page, 'classic', 'low')
+  await selectView(page, MODES[0]!, 'macro')
+  await tool(page, 'plant').click() // with the species to sow, and what the tool says
+  for (const [width, height] of [[1280, 800], [1280, 560], [1280, 480], [820, 820], [700, 790], [700, 600], [620, 480]] as const) {
+    await page.setViewportSize({ width, height })
+    const cut = () =>
+      page.evaluate(() => {
+        const view = document.querySelector('.viewport')!.getBoundingClientRect()
+        const dial = document.querySelector('.season-hud')!.getBoundingClientRect()
+        return [...document.querySelectorAll('.tools .tool')].flatMap((el) => {
+          const r = el.getBoundingClientRect()
+          const out = r.left < view.left || r.right > view.right || r.top < view.top || r.bottom > view.bottom
+          const under = r.left < dial.right && r.right > dial.left && r.top < dial.bottom && r.bottom > dial.top
+          return out || under ? [`${el.textContent} ${out ? 'is cut off' : 'is under the season'}: ${Math.round(r.top)}–${Math.round(r.bottom)} of ${Math.round(view.top)}–${Math.round(view.bottom)}`] : []
+        })
+      })
+    await expect.poll(cut, { message: `at ${width} × ${height}` }).toEqual([])
+  }
+})

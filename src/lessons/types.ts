@@ -13,7 +13,7 @@ export interface LessonStepSpec<S> {
   inView?: boolean
   /** Do what the step asks ("Do it for me"). */
   setup?: (stores: S) => void
-  /** Has it happened? `mark` is what `mark()` read when the step began (or was done for you). */
+  /** Has it happened? `mark` is what `mark()` read when the step began (or just before it was done for you). */
   waitFor?: (stores: S, mark: number) => boolean
   mark?: (stores: S) => number
   /** The most simulated days `waitFor` takes after `setup`; a test holds the sim to it. */

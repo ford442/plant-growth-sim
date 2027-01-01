@@ -74,7 +74,8 @@ export function ToolPalette() {
           )}
           {tool === 'plant' && shared && <SpeciesPicker />}
           <p className="tool-said" role="status">
-            {said.text || (tool !== 'look' && shared ? t.hint[tool] : '')}
+            {/* a new element each time, so that the same words twice are read out twice */}
+            {said.text ? <span key={said.n}>{said.text}</span> : tool !== 'look' && shared ? t.hint[tool] : ''}
           </p>
         </div>
       </div>

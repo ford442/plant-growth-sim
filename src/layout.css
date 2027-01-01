@@ -316,39 +316,11 @@
     zoom: 0.7;
   }
 
-  /* the garden tools: a row along the foot of the view, with what they say above it */
-  .app .tools {
-    top: auto;
-    left: 6px;
-    right: 6px;
-    bottom: 6px;
-    transform: none;
-    flex-direction: column-reverse;
-    align-items: flex-end;
-    gap: 6px;
-  }
-  .app .tool-strip {
-    flex-direction: row;
-  }
-  .app .tool-undo {
-    margin: 0;
-    border-top-color: transparent;
-  }
-  .app .tool-side {
-    flex-direction: column-reverse;
-    align-items: flex-end;
-    max-width: none;
-  }
-  .app .tool-side > :is(p, .tool-box:not(.tool-species)) {
-    max-width: 200px;
-  }
-  .app .tool-species {
-    grid-template-columns: repeat(6, auto);
-  }
-  .app .viewport:has(.tools) :is(.season-hud:not(.compact), .toasts) {
+  /* the garden tools' row (below) is along the foot of the view */
+  .app .viewport:has(.tools) .season-hud:not(.compact) {
     bottom: 66px;
   }
-  .app .viewport:has(.tool-species) :is(.season-hud:not(.compact), .toasts) {
+  .app .viewport:has(.tool-species) .season-hud:not(.compact) {
     bottom: 126px;
   }
 
@@ -463,6 +435,47 @@
   .app .phase-diagram {
     max-width: 290px;
     margin-inline: auto;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* The garden tools where the view is too low for their column              */
+/* ------------------------------------------------------------------------ */
+@media (max-width: 600px), (max-height: 545px), (max-width: 820px) and (max-height: 800px) {
+  /* the garden tools: a row along the foot of the view, with what they say above it */
+  .app .tools {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    transform: none;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .app .tool-strip {
+    flex-direction: row;
+  }
+  .app .tool-undo {
+    margin: 0;
+    border-top-color: transparent;
+  }
+  .app .tool-side {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    max-width: none;
+  }
+  .app .tool-side > :is(p, .tool-box:not(.tool-species)) {
+    max-width: 200px;
+  }
+  .app .tool-species {
+    grid-template-columns: repeat(6, auto);
+  }
+  .app .viewport:has(.tools) .toasts {
+    bottom: 66px;
+  }
+  .app .viewport:has(.tool-species) .toasts {
+    bottom: 126px;
   }
 }
 

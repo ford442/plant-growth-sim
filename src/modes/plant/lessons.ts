@@ -224,7 +224,8 @@ const wilt = defineLesson(stores, {
 })
 
 /** Is there one of these among the inputs of the run? (A lesson begins with none; an undo takes them out again.) */
-const did = (s: Stores, kind: PlantEvent['kind']) => s.sim.getState().journal.events.some((e) => e.kind === kind)
+const did = (s: Stores, kind: PlantEvent['kind']) => times(s, kind) > 0
+const times = (s: Stores, kind: PlantEvent['kind']) => s.sim.getState().journal.events.filter((e) => e.kind === kind).length
 /** The plant being followed. */
 const followed = (s: Stores) => {
   const { plot, focusId } = s.sim.getState()
@@ -285,7 +286,9 @@ const gardener = defineLesson(stores, {
       highlight: at('tool-undo'),
       inView: true,
       setup: (s) => s.sim.getState().undo(),
-      waitFor: (s) => !did(s, 'remove'),
+      // (one plant back is enough, however many were felled)
+      mark: (s) => times(s, 'remove'),
+      waitFor: (s, felled) => times(s, 'remove') < felled || felled === 0,
       timeoutDays: 1,
     },
     { text: g.end },

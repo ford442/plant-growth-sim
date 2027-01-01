@@ -97,8 +97,11 @@ export interface SimState {
   waterPatch: (x: number, z: number, stroke: number, pours?: number) => void
   /** What {@link undo} would take back: the last sowing, watering or felling. Null: nothing. */
   undoable: UndoTop | null
-  /** Go back to just before the last of those: the bed, the clock and the journal, with everything since. */
-  undo: () => void
+  /**
+   * Go back to just before the last of those: the bed, the clock and the journal, with everything since.
+   * `done` hears the step it went back to, once it has (a worker answers later), or nothing if there was nothing to undo.
+   */
+  undo: (done?: (step: number) => void) => void
 
   /** Replace the whole plant session: a restored save, a replayed link, a new run. */
   load: (run: PlantRun) => void
@@ -191,8 +194,10 @@ export interface PlantRemote {
   tick: (dt: number, speed: number, playing: boolean) => void
   /** An input that changes the session. False: not taken, apply it here. */
   input: (ev: PlantEvent, stroke: number) => boolean
-  /** Take back the last action of a garden tool. False: not taken, do it here. */
-  undo: () => boolean
+  /** Take back the last action of a garden tool, and say when that is done. False: not taken, do it here. */
+  undo: (done?: (step: number) => void) => boolean
+  /** Is an undo on its way? Then the store still holds what it takes back. */
+  readonly undoing: boolean
   /** The store now holds this session: go on from it. */
   load: (run: PlantRun) => void
 }
@@ -237,7 +242,9 @@ export const useSimStore = create<SimState>((set, get) => {
     const s = get()
     const before = snapshotOf(s)
     const next = applyPlantEvent(before, ev, remote?.running)
-    if (next === before || remote?.input(ev, stroke)) return
+    // (while an undo is on its way, what changes nothing here may change the session it goes back to: the remote decides)
+    if (next === before && !remote?.undoing) return
+    if (remote?.input(ev, stroke) || next === before) return
     if (isToolEvent(ev)) past.push(runOf(s), ev, stroke)
     set({ ...next, journal: journalEvent(s.journal, ev, s.steps), undoable: past.top })
   }
@@ -263,10 +270,12 @@ export const useSimStore = create<SimState>((set, get) => {
     sowPlant: (species, x, z) => input({ kind: 'sow', species, x, z }),
     waterPatch: (x, z, stroke, pours = 1) => input({ kind: 'water', x, z, pours }, stroke),
     undoable: null,
-    undo: () => {
-      if (remote?.undo()) return
+    undo: (done) => {
+      if (remote?.undo(done)) return
       const before = past.pop()
-      if (before) set({ ...before, undoable: past.top })
+      if (!before) return
+      set({ ...before, undoable: past.top })
+      done?.(before.steps)
     },
     load: (run) => {
       past.clear()

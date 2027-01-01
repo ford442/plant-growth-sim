@@ -295,6 +295,48 @@ describe('the store on a worker', () => {
     expect(seen(there)).toEqual(seen(runOf(sim())))
   })
 
+  it('says which day each undo went back to, however fast they come', async () => {
+    const { port } = await attach()
+    useTimeStore.getState().pause()
+    await frames(3, port)
+    const at: number[] = []
+    for (const x of [-0.35, 0.9]) {
+      sim().sowPlant('oak', x, 4.6)
+      await frames(3, port)
+      at.push(sim().steps)
+      useTimeStore.getState().play()
+      await frames(6, port)
+      useTimeStore.getState().pause()
+      await frames(3, port)
+    }
+    expect(at[1]).toBeGreaterThan(at[0])
+    const back: number[] = []
+    for (let i = 0; i < 3; i++) sim().undo((step) => back.push(step)) // one more than there is to undo
+    expect(back).toEqual([])
+    await frames(3, port)
+    expect(back).toEqual([at[1], at[0]])
+    expect(sim().steps).toBe(at[0])
+  })
+
+  it('keeps an input made while an undo is on its way', async () => {
+    const { port } = await attach()
+    useTimeStore.getState().pause()
+    await frames(3, port)
+    const first = sim().focusId
+    sim().sowPlant('oak', -0.35, 4.6)
+    sim().setFocus('p2')
+    await frames(3, port)
+    sim().undo()
+    sim().setFocus('p2') // no change to what the page shows, but one to what the worker goes back to
+    await frames(3, port)
+    expect(sim().focusId).toBe('p2')
+    expect(sim().journal.events).toEqual([{ step: expect.any(Number), kind: 'focus', id: 'p2' }])
+    sim().setFocus('p2') // nothing is on its way any more
+    await frames(3, port)
+    expect(sim().journal.events).toHaveLength(1)
+    expect(first).not.toBe('p2')
+  })
+
   it('goes over to a loaded session, and forgets what was under way for the old one', async () => {
     const { port } = await attach()
     await frames(10, port)
